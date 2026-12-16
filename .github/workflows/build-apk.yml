@@ -9,6 +9,7 @@ on:
       - 'README.md'
       - 'docs/**'
       - 'netlify.toml'
+      - 'netlify/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 

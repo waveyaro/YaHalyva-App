@@ -447,7 +447,12 @@
 
   function resolveImageUrl(uri) {
     if (!uri) return "assets/img_hero_promo_1796315687994.jpg";
-    if (uri.startsWith("http://") || uri.startsWith("https://")) return uri;
+    if (uri.startsWith("http://") || uri.startsWith("https://")) {
+      if (/^http:\/\/(?:www\.)?promoter\.in\.ua/i.test(uri)) {
+        return "https://" + uri.slice(7);
+      }
+      return uri;
+    }
     const map = {
       "drawable:img_deal_samples": "assets/img_deal_samples_1796315687202.jpg",
       "drawable:img_deal_prizes": "assets/img_deal_prizes_1796315688180.jpg",
@@ -462,15 +467,15 @@
     if (resolved.startsWith("assets/")) {
       return `../app/src/main/res/drawable/${resolved.slice("assets/".length)}`;
     }
-    return "";
+    return "assets/img_deal_samples_1796315687202.jpg";
   }
 
   function resolveRawFallbackUrl(uri) {
     const resolved = resolveImageUrl(uri);
     if (resolved.startsWith("assets/")) {
-      return `https://raw.githubusercontent.com/waveyaro/YaHalyava-/main/app/src/main/res/drawable/${resolved.slice("assets/".length)}`;
+      return `https://raw.githubusercontent.com/waveyaro/YaHalyva-App/main/app/src/main/res/drawable/${resolved.slice("assets/".length)}`;
     }
-    return "";
+    return "https://raw.githubusercontent.com/waveyaro/YaHalyva-App/main/app/src/main/res/drawable/img_deal_samples_1796315687202.jpg";
   }
 
   window.handleYaHalyavaImgError = function (img) {
@@ -544,7 +549,7 @@
     const visual = document.getElementById("modalVisual");
     const modalLocalFallback = resolveLocalDrawableFallbackUrl(deal.imageUri);
     const modalRawFallback = resolveRawFallbackUrl(deal.imageUri);
-    visual.innerHTML = `<img src="${escapeHtml(resolveImageUrl(deal.imageUri))}" data-local-fallback="${escapeHtml(modalLocalFallback)}" data-raw-fallback="${escapeHtml(modalRawFallback)}" alt="${escapeHtml(deal.title)}" onerror="window.handleYaHalyavaImgError(this)" />`;
+    visual.innerHTML = `<img src="${escapeHtml(resolveImageUrl(deal.imageUri))}" referrerpolicy="no-referrer" data-local-fallback="${escapeHtml(modalLocalFallback)}" data-raw-fallback="${escapeHtml(modalRawFallback)}" alt="${escapeHtml(deal.title)}" onerror="window.handleYaHalyavaImgError(this)" />`;
 
     document.getElementById("modalBrand").textContent = deal.brandName || "YaHalyava";
     document.getElementById("modalExpiry").textContent = deal.expiresAtLabel || "";
@@ -605,7 +610,7 @@
     card.innerHTML = `
       ${ribbonHtml}
       <div class="card-visual">
-        <img src="${escapeHtml(resolveImageUrl(deal.imageUri))}" data-local-fallback="${escapeHtml(cardLocalFallback)}" data-raw-fallback="${escapeHtml(cardRawFallback)}" alt="${escapeHtml(deal.title)}" onerror="window.handleYaHalyavaImgError(this)" />
+        <img src="${escapeHtml(resolveImageUrl(deal.imageUri))}" referrerpolicy="no-referrer" data-local-fallback="${escapeHtml(cardLocalFallback)}" data-raw-fallback="${escapeHtml(cardRawFallback)}" alt="${escapeHtml(deal.title)}" onerror="window.handleYaHalyavaImgError(this)" />
         <div class="visual-top-row">
           <div class="visual-badges">
             ${deal.badge ? `<span class="badge-pill">${escapeHtml(deal.badge)}</span>` : ""}
@@ -1748,7 +1753,7 @@
         <span style="font-size:0.86em;color:var(--text-muted);">Акції підтягуються автоматично з Promoter.in.ua, YarPrint та GitHub.</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="secondary-btn" id="modalSyncRefreshBtn" type="button">Оновити акції зараз</button>
-          <a class="primary-btn" href="https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">Скачати APK</a>
+          <a class="primary-btn" href="https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">Скачати APK</a>
         </div>
       </div>
     `;

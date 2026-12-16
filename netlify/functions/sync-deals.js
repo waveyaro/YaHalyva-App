@@ -71,9 +71,18 @@ function extractPromoCode(text) {
   return "";
 }
 
+function normalizeRemoteImg(url) {
+  const clean = String(url || "").replace(/\\\//g, "/").trim();
+  if (!clean) return "";
+  if (/^http:\/\/(?:www\.)?promoter\.in\.ua/i.test(clean)) {
+    return "https://" + clean.slice(7);
+  }
+  return clean;
+}
+
 function firstImageFromHtml(html) {
   const m = String(html || "").match(/<img[^>]+(?:data-lazy-src|data-src|data-original|src)=["']([^"']+)["']/i);
-  return m && m[1] ? m[1].replace(/\\\//g, "/") : "";
+  return m && m[1] ? normalizeRemoteImg(m[1]) : "";
 }
 
 async function fetchWithTimeout(url, opts = {}, timeoutMs = 6000) {
@@ -117,6 +126,7 @@ async function fetchPromoterWpJson() {
     if (!imageUrl) {
       imageUrl = firstImageFromHtml(item?.content?.rendered || "") || firstImageFromHtml(item?.excerpt?.rendered || "");
     }
+    imageUrl = normalizeRemoteImg(imageUrl);
     const signal = `${titleRaw} ${excerptRaw} ${contentRaw}`;
     const category = detectCategory(signal);
     const badge = detectBadge(signal, idx);

@@ -27,8 +27,9 @@ object PromoterInUaSync {
     private const val BASE_URL = "https://promoter.in.ua"
     private const val RSS_URL = "$BASE_URL/feed/"
     private const val WP_JSON_URL = "$BASE_URL/wp-json/wp/v2/posts?per_page=12&_embed"
-    private const val CONNECT_TIMEOUT_MS = 5_500
-    private const val READ_TIMEOUT_MS = 7_500
+    private const val WP_JSON_LITE_URL = "$BASE_URL/wp-json/wp/v2/posts?per_page=12"
+    private const val CONNECT_TIMEOUT_MS = 9_000
+    private const val READ_TIMEOUT_MS = 15_000
     private const val MAX_ITEMS = 12
 
     private data class RawPost(
@@ -43,7 +44,7 @@ object PromoterInUaSync {
     suspend fun fetchBrandedDeals(): PromoterSyncResult = withContext(Dispatchers.IO) {
         val errors = mutableListOf<String>()
 
-        // Strategy 1: WordPress REST JSON (/wp-json/wp/v2/posts) — includes article images
+        // Strategy 1: WordPress REST JSON (/wp-json/wp/v2/posts?_embed) — includes article images
         try {
             val json = httpGetText(WP_JSON_URL)
             val rawPosts = parseWpJsonPosts(json)
@@ -59,6 +60,24 @@ object PromoterInUaSync {
             throw ce
         } catch (t: Throwable) {
             errors += "JSON: ${t.message ?: t::class.java.simpleName}"
+        }
+
+        // Strategy 1b: Lighter WordPress REST JSON without _embed (still contains content.rendered & yoast_head_json)
+        try {
+            val json = httpGetText(WP_JSON_LITE_URL)
+            val rawPosts = parseWpJsonPosts(json)
+            if (rawPosts.isNotEmpty()) {
+                return@withContext PromoterSyncResult(
+                    deals = rawPosts.take(MAX_ITEMS).mapIndexed { idx, post ->
+                        toBrandedHumorousDeal(post, idx)
+                    },
+                    sourceUsed = "WP_JSON_LITE"
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            errors += "JSON_LITE: ${t.message ?: t::class.java.simpleName}"
         }
 
         // Strategy 2: RSS 2.0 feed (/feed/)
@@ -110,8 +129,11 @@ object PromoterInUaSync {
             readTimeout = READ_TIMEOUT_MS
             requestMethod = "GET"
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Android 14; Mobile) YaHalyava/1.0")
-            setRequestProperty("Accept", "application/rss+xml, application/xml, application/json, text/html;q=0.9")
+            setRequestProperty(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+            )
+            setRequestProperty("Accept", "application/json, application/rss+xml, application/xml, text/html;q=0.9")
             setRequestProperty("Accept-Language", "uk-UA,uk;q=0.9,en;q=0.6")
         }
         return try {
@@ -598,7 +620,7 @@ object PromoterInUaSync {
         if (url.isBlank()) return null
         val lower = url.lowercase()
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) return null
-        if (lower.endsWith(".svg") || lower.contains("favicon") || lower.contains("cropped-") && lower.contains("logo")) {
+        if (lower.endsWith(".svg") || lower.contains("favicon") || (lower.contains("cropped-") && lower.contains("logo"))) {
             return null
         }
         return url
@@ -607,9 +629,16 @@ object PromoterInUaSync {
     private fun resolveAbsoluteUrl(raw: String): String {
         val trimmed = raw.trim()
         if (trimmed.isBlank() || trimmed.startsWith("data:", ignoreCase = true)) return ""
-        return runCatching {
+        val resolved = runCatching {
             URL(URL(BASE_URL), trimmed).toString()
         }.getOrDefault("")
+        return if (resolved.startsWith("http://promoter.in.ua", ignoreCase = true) ||
+            resolved.startsWith("http://www.promoter.in.ua", ignoreCase = true)
+        ) {
+            "https://" + resolved.removePrefix("http://")
+        } else {
+            resolved
+        }
     }
 
     private fun cleanTargetUrl(raw: String): String {

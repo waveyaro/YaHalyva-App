@@ -851,16 +851,24 @@ html[data-theme="dark"] .tool-alerts {
 
 .card-visual img {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  z-index: 0;
 }
 
 .card-visual::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
   background: linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.12) 60%, rgba(0,0,0,0.35) 100%);
 }
 
@@ -1219,7 +1227,10 @@ html[data-theme="dark"] .tool-alerts {
 /* Modals */
 .modal-backdrop {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(12, 14, 18, 0.72);
   display: grid;
   place-items: center;

@@ -104,7 +104,7 @@ class GitHubAutoSyncTest {
               "versionCode": 42,
               "versionName": "1.0.42",
               "commitSha": "abc123",
-              "apkUrl": "https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk",
+              "apkUrl": "https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk",
               "releaseNotes": "Оновлення контенту і виправлення"
             }
         """.trimIndent()
@@ -127,7 +127,7 @@ class GitHubAutoSyncTest {
               "assets": [
                 {
                   "name": "YaHalyava.apk",
-                  "browser_download_url": "https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk"
+                  "browser_download_url": "https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk"
                 }
               ]
             }

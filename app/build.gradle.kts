@@ -27,7 +27,7 @@ android {
     versionName = ciVersionName
 
     buildConfigField("String", "GITHUB_OWNER", "\"waveyaro\"")
-    buildConfigField("String", "GITHUB_REPO", "\"YaHalyava-\"")
+    buildConfigField("String", "GITHUB_REPO", "\"YaHalyva-App\"")
     buildConfigField("String", "GITHUB_BRANCH", "\"main\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

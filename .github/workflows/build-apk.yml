@@ -84,8 +84,8 @@ jobs:
             "versionName": "1.0.${{ github.run_number }}",
             "commitSha": "${{ github.sha }}",
             "branch": "${{ github.ref_name }}",
-            "apkUrl": "https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk",
-            "feedUrl": "https://raw.githubusercontent.com/waveyaro/YaHalyava-/main/portal-feed.json",
+            "apkUrl": "https://github.com/${{ github.repository }}/releases/latest/download/YaHalyava.apk",
+            "feedUrl": "https://raw.githubusercontent.com/${{ github.repository }}/main/portal-feed.json",
             "releaseNotes": "Автоматическая сборка YaHalyava v1.0.${{ github.run_number }}"
           }
           EOF

@@ -80,7 +80,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import androidx.compose.ui.platform.LocalContext
 import com.example.R
 import com.example.data.local.YarPrintSiteSync
 import com.example.data.model.PortalLanguage
@@ -705,15 +704,30 @@ fun DealMediaImage(
         }
         imageUri.isNotBlank() -> {
             val context = LocalContext.current
-            val imageModel: Any = if (imageUri.startsWith("http://") || imageUri.startsWith("https://")) {
+            val normalizedUri = if (
+                imageUri.startsWith("http://promoter.in.ua", ignoreCase = true) ||
+                imageUri.startsWith("http://www.promoter.in.ua", ignoreCase = true)
+            ) {
+                "https://" + imageUri.removePrefix("http://")
+            } else {
+                imageUri
+            }
+            val imageModel: Any = if (normalizedUri.startsWith("http://") || normalizedUri.startsWith("https://")) {
                 ImageRequest.Builder(context)
-                    .data(imageUri)
-                    .addHeader("User-Agent", "Mozilla/5.0 (Android 14; Mobile) YaHalyava/1.0")
-                    .addHeader("Referer", "https://promoter.in.ua/")
+                    .data(normalizedUri)
+                    .addHeader(
+                        "User-Agent",
+                        "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                    )
+                    .apply {
+                        if (normalizedUri.contains("promoter.in.ua", ignoreCase = true)) {
+                            addHeader("Referer", "https://promoter.in.ua/")
+                        }
+                    }
                     .crossfade(true)
                     .build()
             } else {
-                imageUri
+                normalizedUri
             }
             AsyncImage(
                 model = imageModel,

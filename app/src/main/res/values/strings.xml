@@ -10,6 +10,7 @@
     <string name="cd_bookmark_deal">Save deal</string>
     <string name="cd_deal_image">Offer preview image</string>
     <string name="cd_ad_banner">Advertisement banner</string>
+    <string name="cd_preview_item">Preview item</string>
     <string name="cd_edit_item">Edit item</string>
     <string name="cd_delete_item">Delete item</string>
     <string name="cd_pick_image">Pick image from gallery</string>

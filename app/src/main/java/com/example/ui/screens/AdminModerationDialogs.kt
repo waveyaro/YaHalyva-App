@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -152,6 +154,7 @@ fun AccountModerationBadgesRow(
 fun AdminAdvertiserCard(
     advertiser: AdvertiserEntity,
     language: PortalLanguage,
+    onPreview: () -> Unit = {},
     onAllowLogin: () -> Unit,
     onOpenBanDialog: () -> Unit,
     onEdit: () -> Unit,
@@ -159,6 +162,7 @@ fun AdminAdvertiserCard(
 ) {
     val status = advertiser.accessStatus()
     Surface(
+        onClick = onPreview,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
@@ -169,7 +173,9 @@ fun AdminAdvertiserCard(
                 AccountAccessStatus.PERMANENTLY_BLOCKED -> MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
             }
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_adv_card_${advertiser.id}")
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -206,6 +212,18 @@ fun AdminAdvertiserCard(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                OutlinedButton(
+                    onClick = onPreview,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("admin_preview_adv_${advertiser.id}")
+                ) {
+                    Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp), tint = EmeraldSecondary)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(adminPreviewLabel(language), color = EmeraldSecondary)
+                }
                 if (status != AccountAccessStatus.ACTIVE) {
                     Button(
                         onClick = onAllowLogin,

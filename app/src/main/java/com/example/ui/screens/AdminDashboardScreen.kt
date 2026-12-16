@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -232,6 +233,7 @@ fun AdminDashboardScreen(
     var presetMenuParentId by remember { mutableStateOf<Long?>(null) }
     var showMenuDialog by remember { mutableStateOf(false) }
     var previewingMenuItem by remember { mutableStateOf<MenuItemEntity?>(null) }
+    var previewTarget by remember { mutableStateOf<AdminPreviewTarget?>(null) }
 
     var editingCategoryButton by remember { mutableStateOf<CategoryButtonEntity?>(null) }
     var showCategoryDialog by remember { mutableStateOf(false) }
@@ -608,6 +610,7 @@ fun AdminDashboardScreen(
                             AdminDealRow(
                                 deal = deal,
                                 language = language,
+                                onPreview = { previewTarget = AdminPreviewTarget.Deal(deal) },
                                 onTogglePublish = { onSaveDeal(deal.copy(isPublished = !deal.isPublished)) },
                                 onEdit = {
                                     editingDeal = deal
@@ -672,6 +675,7 @@ fun AdminDashboardScreen(
                             AdminAdRow(
                                 ad = ad,
                                 language = language,
+                                onPreview = { previewTarget = AdminPreviewTarget.Ad(ad) },
                                 onToggleActive = { onSaveAd(ad.copy(isActive = !ad.isActive)) },
                                 onEdit = {
                                     editingAd = ad
@@ -721,6 +725,7 @@ fun AdminDashboardScreen(
                             AdminPricingPlanRow(
                                 plan = plan,
                                 language = language,
+                                onPreview = { previewTarget = AdminPreviewTarget.PricingPlan(plan) },
                                 onToggleActive = { onSavePricingPlan(plan.copy(isActive = !plan.isActive)) },
                                 onEdit = {
                                     editingPlan = plan
@@ -837,6 +842,7 @@ fun AdminDashboardScreen(
                             AdminCategoryButtonRow(
                                 button = catBtn,
                                 language = language,
+                                onPreview = { previewTarget = AdminPreviewTarget.CategoryButton(catBtn) },
                                 onToggleVisible = {
                                     onSaveCategoryButton(catBtn.copy(isVisible = !catBtn.isVisible))
                                 },
@@ -1013,6 +1019,7 @@ fun AdminDashboardScreen(
                             AdminSocialChannelRow(
                                 channel = channel,
                                 language = language,
+                                onPreview = { previewTarget = AdminPreviewTarget.SocialChannel(channel) },
                                 onToggleVisible = {
                                     onSaveSocialChannel(channel.copy(isVisible = !channel.isVisible))
                                 },
@@ -1330,75 +1337,71 @@ fun AdminDashboardScreen(
 
                                     holidays.forEach { holidayItem ->
                                         Surface(
+                                            onClick = { previewTarget = AdminPreviewTarget.Holiday(holidayItem) },
                                             shape = RoundedCornerShape(12.dp),
                                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("admin_holiday_card_${holidayItem.id}")
                                         ) {
-                                            Row(
+                                            Column(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                CustomIconOrEmoji(
-                                                    customIconUri = holidayItem.customIconUri,
-                                                    fallbackEmoji = holidayItem.badgeEmoji,
-                                                    contentDescription = holidayItem.displayTitle(language),
-                                                    sizeDp = 30
-                                                )
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = holidayItem.displayTitle(language),
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        fontWeight = FontWeight.Bold,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    CustomIconOrEmoji(
+                                                        customIconUri = holidayItem.customIconUri,
+                                                        fallbackEmoji = holidayItem.badgeEmoji,
+                                                        contentDescription = holidayItem.displayTitle(language),
+                                                        sizeDp = 30
                                                     )
-                                                    Text(
-                                                        text = "${holidayItem.dateRangeLabel()} • ${holidayItem.resolvedStyleTheme().title(language)}",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = holidayItem.displayTitle(language),
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = "${holidayItem.dateRangeLabel()} • ${holidayItem.resolvedStyleTheme().title(language)}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    Switch(
+                                                        checked = holidayItem.isEnabled,
+                                                        onCheckedChange = { checked ->
+                                                            onSaveHoliday(holidayItem.copy(isEnabled = checked))
+                                                        },
+                                                        modifier = Modifier.testTag("holiday_enabled_switch_${holidayItem.id}")
                                                     )
                                                 }
-                                                Switch(
-                                                    checked = holidayItem.isEnabled,
-                                                    onCheckedChange = { checked ->
-                                                        onSaveHoliday(holidayItem.copy(isEnabled = checked))
-                                                    },
-                                                    modifier = Modifier.testTag("holiday_enabled_switch_${holidayItem.id}")
-                                                )
-                                                IconButton(
-                                                    onClick = {
+                                                AdminRowActionBar(
+                                                    language = language,
+                                                    onPreview = { previewTarget = AdminPreviewTarget.Holiday(holidayItem) },
+                                                    onEdit = {
                                                         editingHoliday = holidayItem
                                                         showHolidayDialog = true
                                                     },
-                                                    modifier = Modifier
-                                                        .minimumInteractiveComponentSize()
-                                                        .testTag("edit_holiday_${holidayItem.id}")
-                                                ) {
-                                                    Icon(
-                                                        Icons.Rounded.Edit,
-                                                        contentDescription = stringResource(R.string.cd_edit_item)
-                                                    )
-                                                }
-                                                if (!holidayItem.isBuiltIn) {
-                                                    IconButton(
-                                                        onClick = { deletingHoliday = holidayItem },
-                                                        modifier = Modifier
-                                                            .minimumInteractiveComponentSize()
-                                                            .testTag("delete_holiday_${holidayItem.id}")
-                                                    ) {
-                                                        Icon(
-                                                            Icons.Rounded.Delete,
-                                                            contentDescription = stringResource(R.string.cd_delete_item),
-                                                            tint = MaterialTheme.colorScheme.error
-                                                        )
-                                                    }
-                                                }
+                                                    onDelete = if (!holidayItem.isBuiltIn) {
+                                                        { deletingHoliday = holidayItem }
+                                                    } else {
+                                                        null
+                                                    },
+                                                    previewTestTag = "preview_holiday_${holidayItem.id}",
+                                                    editTestTag = "edit_holiday_${holidayItem.id}",
+                                                    deleteTestTag = "delete_holiday_${holidayItem.id}"
+                                                )
                                             }
                                         }
                                     }
@@ -2091,6 +2094,70 @@ fun AdminDashboardScreen(
             }
         }
     }
+
+    previewTarget?.let { target ->
+        val enableLabel = PortalText.tr(language, "Увімкнути", "Aktivieren", "Enable", "הפעל", "Activer", "Включить")
+        AdminItemPreviewDialog(
+            target = target,
+            language = language,
+            allDeals = deals,
+            activeAds = ads.filter { it.isActive },
+            socialChannels = socialChannels,
+            onDismiss = { previewTarget = null },
+            onEdit = {
+                previewTarget = null
+                when (target) {
+                    is AdminPreviewTarget.Deal -> {
+                        editingDeal = target.item
+                        showDealDialog = true
+                    }
+                    is AdminPreviewTarget.Ad -> {
+                        editingAd = target.item
+                        showAdDialog = true
+                    }
+                    is AdminPreviewTarget.PricingPlan -> {
+                        editingPlan = target.item
+                        showPlanDialog = true
+                    }
+                    is AdminPreviewTarget.CategoryButton -> {
+                        editingCategoryButton = target.item
+                        showCategoryDialog = true
+                    }
+                    is AdminPreviewTarget.SocialChannel -> {
+                        editingSocialChannel = target.item
+                        showSocialDialog = true
+                    }
+                    is AdminPreviewTarget.Holiday -> {
+                        editingHoliday = target.item
+                        showHolidayDialog = true
+                    }
+                    else -> Unit
+                }
+            },
+            primaryActionLabel = when (target) {
+                is AdminPreviewTarget.Deal -> PortalText.tr(language, "Опублікувати", "Veröffentlichen", "Publish", "פרסם", "Publier", "Опубликовать")
+                is AdminPreviewTarget.CategoryButton,
+                is AdminPreviewTarget.SocialChannel -> PortalText.tr(language, "Показати", "Anzeigen", "Show", "הצג", "Afficher", "Показать")
+                else -> enableLabel
+            },
+            onPrimaryAction = {
+                when (target) {
+                    is AdminPreviewTarget.Deal -> onSaveDeal(target.item.copy(isPublished = true))
+                    is AdminPreviewTarget.Ad -> onSaveAd(target.item.copy(isActive = true))
+                    is AdminPreviewTarget.PricingPlan -> onSavePricingPlan(target.item.copy(isActive = true))
+                    is AdminPreviewTarget.CategoryButton -> onSaveCategoryButton(target.item.copy(isVisible = true))
+                    is AdminPreviewTarget.SocialChannel -> onSaveSocialChannel(target.item.copy(isVisible = true))
+                    is AdminPreviewTarget.Holiday -> onSaveHoliday(target.item.copy(isEnabled = true))
+                    else -> Unit
+                }
+                previewTarget = null
+                onShowMessage(
+                    PortalText.tr(language, "Оновлено", "Aktualisiert", "Updated", "עודכן", "Mis à jour", "Обновлено")
+                )
+            },
+            onShowMessage = onShowMessage
+        )
+    }
 }
 
 @Composable
@@ -2127,63 +2194,62 @@ private fun StatChipCard(
 private fun AdminDealRow(
     deal: DealEntity,
     language: PortalLanguage,
+    onPreview: () -> Unit,
     onTogglePublish: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val category = DealCategory.fromName(deal.category)
     Surface(
+        onClick = onPreview,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_deal_card_${deal.id}")
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${category.label(language)} • ${deal.brandName}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = EmeraldSecondary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = deal.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "${deal.viewsCount} ${PortalText.tr(language, "перегл.", "Aufrufe", "views", "צפיות", "vues", "просм.")} • " +
-                        if (deal.isPublished) "Live" else "Draft",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = deal.isPublished, onCheckedChange = { onTogglePublish() })
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
-                }
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = stringResource(R.string.cd_delete_item),
-                        tint = MaterialTheme.colorScheme.error
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${category.label(language)} • ${deal.brandName}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = EmeraldSecondary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = deal.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${deal.viewsCount} ${PortalText.tr(language, "перегл.", "Aufrufe", "views", "צפיות", "vues", "просм.")} • " +
+                            if (deal.isPublished) "Live" else "Draft",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Switch(checked = deal.isPublished, onCheckedChange = { onTogglePublish() })
             }
+            AdminRowActionBar(
+                language = language,
+                onPreview = onPreview,
+                onEdit = onEdit,
+                onDelete = onDelete,
+                previewTestTag = "preview_deal_${deal.id}",
+                editTestTag = "edit_deal_${deal.id}",
+                deleteTestTag = "delete_deal_${deal.id}"
+            )
         }
     }
 }
@@ -2192,6 +2258,7 @@ private fun AdminDealRow(
 private fun AdminAdRow(
     ad: AdPlacementEntity,
     language: PortalLanguage,
+    onPreview: () -> Unit,
     onToggleActive: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -2202,56 +2269,54 @@ private fun AdminAdRow(
     val timerLabel = formatAdRemainingLabel(ad.expiresAtMillis, now, language)
 
     Surface(
+        onClick = onPreview,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_ad_card_${ad.id}")
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${type.label(language)} • ⏱ $timerLabel",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = CoralPrimary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = ad.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "${slot.label(language)} • ${ad.clicksCount} ${PortalText.tr(language, "кліків", "Klicks", "clicks", "לחיצות", "clics", "кликов")}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = ad.isActive, onCheckedChange = { onToggleActive() })
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
-                }
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = stringResource(R.string.cd_delete_item),
-                        tint = MaterialTheme.colorScheme.error
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${type.label(language)} • ⏱ $timerLabel",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CoralPrimary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = ad.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${slot.label(language)} • ${ad.clicksCount} ${PortalText.tr(language, "кліків", "Klicks", "clicks", "לחיצות", "clics", "кликов")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Switch(checked = ad.isActive, onCheckedChange = { onToggleActive() })
             }
+            AdminRowActionBar(
+                language = language,
+                onPreview = onPreview,
+                onEdit = onEdit,
+                onDelete = onDelete,
+                previewTestTag = "preview_ad_${ad.id}",
+                editTestTag = "edit_ad_${ad.id}",
+                deleteTestTag = "delete_ad_${ad.id}"
+            )
         }
     }
 }
@@ -2260,65 +2325,63 @@ private fun AdminAdRow(
 private fun AdminPricingPlanRow(
     plan: AdPricingPlanEntity,
     language: PortalLanguage,
+    onPreview: () -> Unit,
     onToggleActive: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val unit = AdDurationUnit.fromName(plan.durationUnit)
     Surface(
+        onClick = onPreview,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_plan_card_${plan.id}")
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = plan.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${plan.priceUah}₴ • €${plan.priceEur} • $${plan.priceUsd} • ${plan.priceBtc}₿",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = EmeraldSecondary,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "${AdPlacementSlot.fromName(plan.slot).label(language)} • ${
-                        if (unit == AdDurationUnit.UNLIMITED) "∞" else "${plan.durationValue} ${unit.label(language)}"
-                    }",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = plan.isActive, onCheckedChange = { onToggleActive() })
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("edit_pricing_plan_${plan.id}")
-                ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
-                }
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = stringResource(R.string.cd_delete_item),
-                        tint = MaterialTheme.colorScheme.error
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = plan.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${plan.priceUah}₴ • €${plan.priceEur} • $${plan.priceUsd} • ${plan.priceBtc}₿",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = EmeraldSecondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${AdPlacementSlot.fromName(plan.slot).label(language)} • ${
+                            if (unit == AdDurationUnit.UNLIMITED) "∞" else "${plan.durationValue} ${unit.label(language)}"
+                        }",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Switch(checked = plan.isActive, onCheckedChange = { onToggleActive() })
             }
+            AdminRowActionBar(
+                language = language,
+                onPreview = onPreview,
+                onEdit = onEdit,
+                onDelete = onDelete,
+                previewTestTag = "preview_pricing_plan_${plan.id}",
+                editTestTag = "edit_pricing_plan_${plan.id}",
+                deleteTestTag = "delete_pricing_plan_${plan.id}"
+            )
         }
     }
 }
@@ -2343,7 +2406,7 @@ private fun AdminAdOrderRow(
     }
 
     Surface(
-        onClick = onEdit,
+        onClick = onPreview,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -2558,23 +2621,26 @@ private fun AdminAdOrderRow(
 private fun AdminCategoryButtonRow(
     button: CategoryButtonEntity,
     language: PortalLanguage,
+    onPreview: () -> Unit,
     onToggleVisible: () -> Unit,
     onEdit: () -> Unit,
     onDelete: (() -> Unit)?
 ) {
     Surface(
+        onClick = onPreview,
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_cat_btn_card_${button.categoryKey}")
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -2591,7 +2657,7 @@ private fun AdminCategoryButtonRow(
                         text = button.displayLabel(language),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
@@ -2604,30 +2670,17 @@ private fun AdminCategoryButtonRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = button.isVisible, onCheckedChange = { onToggleVisible() })
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("edit_cat_btn_${button.categoryKey}")
-                ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
-                }
-                if (onDelete != null) {
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(
-                            Icons.Rounded.Delete,
-                            contentDescription = stringResource(R.string.cd_delete_item),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
             }
+            AdminRowActionBar(
+                language = language,
+                onPreview = onPreview,
+                onEdit = onEdit,
+                onDelete = onDelete,
+                previewTestTag = "preview_cat_btn_${button.categoryKey}",
+                editTestTag = "edit_cat_btn_${button.categoryKey}",
+                deleteTestTag = "delete_cat_btn_${button.categoryKey}"
+            )
         }
     }
 }
@@ -2647,163 +2700,129 @@ private fun AdminMenuHierarchyCard(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_menu_card_${parent.id}")
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onPreview(parent) },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CustomIconOrEmoji(
-                        customIconUri = parent.customIconUri,
-                        fallbackEmoji = MenuIconKey.fromName(parent.iconKey).emoji,
-                        contentDescription = parent.title,
-                        sizeDp = 24
+                CustomIconOrEmoji(
+                    customIconUri = parent.customIconUri,
+                    fallbackEmoji = MenuIconKey.fromName(parent.iconKey).emoji,
+                    contentDescription = parent.title,
+                    sizeDp = 26
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = parent.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = parent.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${MenuActionType.fromName(parent.actionType).label(language)} • " +
-                                if (parent.isPublished && parent.isVisible) "Live" else "Draft",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (parent.isPublished && parent.isVisible) EmeraldSecondary else CoralPrimary
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = parent.isPublished && parent.isVisible,
-                        onCheckedChange = { onToggleVisible(parent) }
+                    Text(
+                        text = "${MenuActionType.fromName(parent.actionType).label(language)} • " +
+                            if (parent.isPublished && parent.isVisible) "Live" else "Draft",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (parent.isPublished && parent.isVisible) EmeraldSecondary else CoralPrimary
                     )
-                    IconButton(
-                        onClick = { onPreview(parent) },
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(
-                            Icons.Rounded.Visibility,
-                            contentDescription = "Preview",
-                            tint = EmeraldSecondary
-                        )
-                    }
-                    IconButton(
-                        onClick = { onEdit(parent) },
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
-                    }
-                    IconButton(
-                        onClick = { onDelete(parent) },
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(
-                            Icons.Rounded.Delete,
-                            contentDescription = stringResource(R.string.cd_delete_item),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
                 }
+                Switch(
+                    checked = parent.isPublished && parent.isVisible,
+                    onCheckedChange = { onToggleVisible(parent) }
+                )
             }
+            AdminRowActionBar(
+                language = language,
+                onPreview = { onPreview(parent) },
+                onEdit = { onEdit(parent) },
+                onDelete = { onDelete(parent) },
+                previewTestTag = "preview_menu_${parent.id}",
+                editTestTag = "edit_menu_${parent.id}",
+                deleteTestTag = "delete_menu_${parent.id}"
+            )
 
             if (children.isNotEmpty()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
                 children.forEach { child ->
-                    Row(
+                    Surface(
+                        onClick = { onPreview(child) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(start = 8.dp)
+                            .testTag("admin_submenu_card_${child.id}")
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SubdirectoryArrowRight,
-                                contentDescription = null,
-                                tint = CoralPrimary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            CustomIconOrEmoji(
-                                customIconUri = child.customIconUri,
-                                fallbackEmoji = MenuIconKey.fromName(child.iconKey).emoji,
-                                contentDescription = child.title,
-                                sizeDp = 20
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column {
-                                Text(
-                                    text = child.title,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = buildString {
-                                        append(if (child.isPublished && child.isVisible) "Live" else "Draft")
-                                        if (child.imageUri.isNotBlank()) append(" • 🖼")
-                                        val desc = child.actionValue.ifBlank {
-                                            MenuActionType.fromName(child.actionType).label(language)
-                                        }
-                                        append(" • $desc")
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (child.isPublished && child.isVisible) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    } else {
-                                        CoralPrimary
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
-                                checked = child.isPublished && child.isVisible,
-                                onCheckedChange = { onToggleVisible(child) }
-                            )
-                            IconButton(
-                                onClick = { onPreview(child) },
-                                modifier = Modifier.minimumInteractiveComponentSize()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    Icons.Rounded.Visibility,
-                                    contentDescription = "Preview",
-                                    tint = EmeraldSecondary
+                                    imageVector = Icons.Rounded.SubdirectoryArrowRight,
+                                    contentDescription = null,
+                                    tint = CoralPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                CustomIconOrEmoji(
+                                    customIconUri = child.customIconUri,
+                                    fallbackEmoji = MenuIconKey.fromName(child.iconKey).emoji,
+                                    contentDescription = child.title,
+                                    sizeDp = 22
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = child.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append(if (child.isPublished && child.isVisible) "Live" else "Draft")
+                                            if (child.imageUri.isNotBlank()) append(" • 🖼")
+                                            val desc = child.actionValue.ifBlank {
+                                                MenuActionType.fromName(child.actionType).label(language)
+                                            }
+                                            append(" • $desc")
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (child.isPublished && child.isVisible) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            CoralPrimary
+                                        },
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Switch(
+                                    checked = child.isPublished && child.isVisible,
+                                    onCheckedChange = { onToggleVisible(child) }
                                 )
                             }
-                            IconButton(
-                                onClick = { onEdit(child) },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.cd_edit_item))
-                            }
-                            IconButton(
-                                onClick = { onDelete(child) },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Delete,
-                                    contentDescription = stringResource(R.string.cd_delete_item),
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            }
+                            AdminRowActionBar(
+                                language = language,
+                                onPreview = { onPreview(child) },
+                                onEdit = { onEdit(child) },
+                                onDelete = { onDelete(child) },
+                                previewTestTag = "preview_submenu_${child.id}",
+                                editTestTag = "edit_submenu_${child.id}",
+                                deleteTestTag = "delete_submenu_${child.id}"
+                            )
                         }
                     }
                 }
@@ -2841,6 +2860,7 @@ private fun AdminMenuHierarchyCard(
 private fun AdminSocialChannelRow(
     channel: SocialChannelEntity,
     language: PortalLanguage,
+    onPreview: () -> Unit,
     onToggleVisible: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -2850,10 +2870,13 @@ private fun AdminSocialChannelRow(
     val (accentColor, icon) = socialPlatformStyle(platform)
 
     Surface(
+        onClick = onPreview,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_social_card_${channel.id}")
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -2884,7 +2907,7 @@ private fun AdminSocialChannelRow(
                         text = channel.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (channel.subtitle.isNotBlank()) {
@@ -2915,69 +2938,50 @@ private fun AdminSocialChannelRow(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
+                Surface(
+                    shape = RoundedCornerShape(99.dp),
+                    color = accentColor.copy(alpha = 0.14f)
                 ) {
+                    Text(
+                        text = type.label(language),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accentColor,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                if (channel.callsOnly) {
                     Surface(
                         shape = RoundedCornerShape(99.dp),
-                        color = accentColor.copy(alpha = 0.14f)
+                        color = AmberGold.copy(alpha = 0.2f),
+                        border = BorderStroke(1.dp, AmberGold)
                     ) {
                         Text(
-                            text = type.label(language),
+                            text = PortalText.tr(language, "Тільки дзвінки", "Nur Anrufe", "Calls Only", "שיחות בלבד", "Appels seuls", "Только звонки"),
                             style = MaterialTheme.typography.labelSmall,
-                            color = accentColor,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
-                    if (channel.callsOnly) {
-                        Surface(
-                            shape = RoundedCornerShape(99.dp),
-                            color = AmberGold
-                        ) {
-                            Text(
-                                text = PortalText.tr(language, "Тільки дзвінки", "Nur Anrufe", "Calls Only", "שיחות בלבד", "Appels seuls", "Только звонки"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF1A1C1E),
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("edit_social_${channel.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = stringResource(R.string.cd_edit_item)
-                        )
-                    }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("delete_social_${channel.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Delete,
-                            contentDescription = stringResource(R.string.cd_delete_item),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
                 }
             }
+
+            AdminRowActionBar(
+                language = language,
+                onPreview = onPreview,
+                onEdit = onEdit,
+                onDelete = onDelete,
+                previewTestTag = "preview_social_${channel.id}",
+                editTestTag = "edit_social_${channel.id}",
+                deleteTestTag = "delete_social_${channel.id}"
+            )
         }
     }
 }

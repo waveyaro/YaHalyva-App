@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -114,6 +116,7 @@ fun AdminCommunityManagementTab(
     var editingSubmission by remember { mutableStateOf<UserSubmissionEntity?>(null) }
     var editingGiveaway by remember { mutableStateOf<GiveawayEntity?>(null) }
     var showGiveawayDialog by remember { mutableStateOf(false) }
+    var previewTarget by remember { mutableStateOf<AdminPreviewTarget?>(null) }
 
     val pendingSubsCount = submissions.count { it.status == SubmissionStatus.PENDING.name }
     val filteredUsers = remember(users, userSearch) {
@@ -219,13 +222,16 @@ fun AdminCommunityManagementTab(
                 } else {
                     items(filteredUsers, key = { "adm_user_${it.id}" }) { user ->
                         Surface(
+                            onClick = { previewTarget = AdminPreviewTarget.User(user) },
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(
                                 1.dp,
                                 if (user.isActive) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
                             ),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("admin_user_card_${user.id}")
                         ) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
@@ -329,6 +335,18 @@ fun AdminCommunityManagementTab(
                                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    OutlinedButton(
+                                        onClick = { previewTarget = AdminPreviewTarget.User(user) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.65f)),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("admin_preview_user_${user.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp), tint = EmeraldSecondary)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(adminPreviewLabel(language), color = EmeraldSecondary)
+                                    }
                                     if (user.accessStatus() != AccountAccessStatus.ACTIVE) {
                                         Button(
                                             onClick = { onModerateUser(user.id, true, null, "") },
@@ -422,6 +440,7 @@ fun AdminCommunityManagementTab(
                         AdminAdvertiserCard(
                             advertiser = adv,
                             language = language,
+                            onPreview = { previewTarget = AdminPreviewTarget.Advertiser(adv) },
                             onAllowLogin = { onModerateAdvertiser(adv.id, true, null, "") },
                             onOpenBanDialog = { moderatingAdvertiser = adv },
                             onEdit = { editingAdvertiser = adv },
@@ -466,10 +485,13 @@ fun AdminCommunityManagementTab(
                         }
 
                         Surface(
+                            onClick = { previewTarget = AdminPreviewTarget.Submission(sub) },
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("admin_sub_card_${sub.id}")
                         ) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
@@ -532,6 +554,18 @@ fun AdminCommunityManagementTab(
                                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    OutlinedButton(
+                                        onClick = { previewTarget = AdminPreviewTarget.Submission(sub) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.65f)),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("admin_preview_sub_${sub.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp), tint = EmeraldSecondary)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(adminPreviewLabel(language), color = EmeraldSecondary)
+                                    }
                                     Button(
                                         onClick = { editingSubmission = sub },
                                         shape = RoundedCornerShape(10.dp),
@@ -595,10 +629,13 @@ fun AdminCommunityManagementTab(
                 items(giveaways, key = { "adm_gw_${it.id}" }) { gw ->
                     val participants = giveawayEntries.filter { it.giveawayId == gw.id }
                     Surface(
+                        onClick = { previewTarget = AdminPreviewTarget.Giveaway(gw, participants) },
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_gw_card_${gw.id}")
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -651,6 +688,18 @@ fun AdminCommunityManagementTab(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                OutlinedButton(
+                                    onClick = { previewTarget = AdminPreviewTarget.Giveaway(gw, participants) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.65f)),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("admin_preview_gw_${gw.id}")
+                                ) {
+                                    Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp), tint = EmeraldSecondary)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(adminPreviewLabel(language), color = EmeraldSecondary)
+                                }
                                 Button(
                                     onClick = { onDrawWinner(gw.id) },
                                     shape = RoundedCornerShape(10.dp),
@@ -770,6 +819,66 @@ fun AdminCommunityManagementTab(
                 onSaveGiveaway(gw)
                 showGiveawayDialog = false
             }
+        )
+    }
+
+    previewTarget?.let { target ->
+        val (primaryLabel, primaryAction) = when (target) {
+            is AdminPreviewTarget.User -> if (target.item.accessStatus() != AccountAccessStatus.ACTIVE) {
+                PortalText.tr(language, "Дозволити вхід", "Freigeben", "Allow Login", "אפשר כניסה", "Autoriser", "Разрешить вход") to {
+                    onModerateUser(target.item.id, true, null, "")
+                    previewTarget = null
+                }
+            } else {
+                null to null
+            }
+            is AdminPreviewTarget.Advertiser -> if (target.item.accessStatus() != AccountAccessStatus.ACTIVE) {
+                PortalText.tr(language, "Дозволити вхід", "Freigeben", "Allow Login", "אפשר כניסה", "Autoriser", "Разрешить вход") to {
+                    onModerateAdvertiser(target.item.id, true, null, "")
+                    previewTarget = null
+                }
+            } else {
+                null to null
+            }
+            is AdminPreviewTarget.Submission -> if (SubmissionStatus.fromName(target.item.status) == SubmissionStatus.PENDING) {
+                PortalText.tr(language, "Схвалити", "Freigeben", "Approve", "אשר", "Approuver", "Одобрить") to {
+                    onApproveSubmission(target.item)
+                    previewTarget = null
+                }
+            } else {
+                null to null
+            }
+            is AdminPreviewTarget.Giveaway -> if (target.entries.isNotEmpty()) {
+                PortalText.tr(language, "Обрати переможця", "Gewinner ziehen", "Draw Winner", "בחר זוכה", "Tirer au sort", "Выбрать победителя") to {
+                    onDrawWinner(target.item.id)
+                    previewTarget = null
+                }
+            } else {
+                null to null
+            }
+            else -> null to null
+        }
+
+        AdminItemPreviewDialog(
+            target = target,
+            language = language,
+            onDismiss = { previewTarget = null },
+            onEdit = {
+                previewTarget = null
+                when (target) {
+                    is AdminPreviewTarget.User -> editingUser = target.item
+                    is AdminPreviewTarget.Advertiser -> editingAdvertiser = target.item
+                    is AdminPreviewTarget.Submission -> editingSubmission = target.item
+                    is AdminPreviewTarget.Giveaway -> {
+                        editingGiveaway = target.item
+                        showGiveawayDialog = true
+                    }
+                    else -> Unit
+                }
+            },
+            primaryActionLabel = primaryLabel,
+            onPrimaryAction = primaryAction,
+            onShowMessage = onShowMessage
         )
     }
 }

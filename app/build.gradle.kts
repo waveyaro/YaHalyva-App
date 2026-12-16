@@ -17,12 +17,13 @@ android {
     applicationId = "com.aistudio.yahalyava.qxzrmk"
     minSdk = 24
     targetSdk = 36
+    val baseVersionCode = 200
     val ciVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull()
-      ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-      ?: 1
+      ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { baseVersionCode + it }
+      ?: baseVersionCode
     val ciVersionName = (project.findProperty("appVersionName") as? String)
       ?.takeIf { it.isNotBlank() }
-      ?: if (ciVersionCode > 1) "1.0.$ciVersionCode" else "1.0"
+      ?: "1.0.$ciVersionCode"
     versionCode = ciVersionCode
     versionName = ciVersionName
 

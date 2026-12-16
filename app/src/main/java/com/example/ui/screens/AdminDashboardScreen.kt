@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.local.GitHubSyncUiState
 import com.example.data.model.ActiveHolidayState
@@ -354,13 +355,21 @@ fun AdminDashboardScreen(
                             val secs = sessionRemainingSeconds % 60
                             "%02d:%02d".format(mins, secs)
                         }
-                        Text(
-                            text = timeText,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.testTag("admin_session_timer_text")
-                        )
+                        Column {
+                            Text(
+                                text = timeText,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.testTag("admin_session_timer_text")
+                            )
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("admin_app_version_text")
+                            )
+                        }
                     }
 
                     Row(

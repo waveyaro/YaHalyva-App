@@ -91,7 +91,7 @@ jobs:
       - name: Compute monotonic APK version
         run: |
           RUN_NUM="${GITHUB_RUN_NUMBER:-1}"
-          VERSION_CODE=$((RUN_NUM + 100))
+          VERSION_CODE=$((RUN_NUM + 200))
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "APP_VERSION_NAME=1.0.$VERSION_CODE" >> "$GITHUB_ENV"
           echo "Building version 1.0.$VERSION_CODE (versionCode=$VERSION_CODE)"
@@ -111,7 +111,7 @@ jobs:
             "versionName": "${{ env.APP_VERSION_NAME }}",
             "commitSha": "${{ github.sha }}",
             "branch": "${{ github.ref_name }}",
-            "apkUrl": "https://github.com/${{ github.repository }}/releases/latest/download/YaHalyava.apk",
+            "apkUrl": "https://github.com/${{ github.repository }}/releases/download/v${{ env.APP_VERSION_NAME }}/YaHalyava.apk",
             "feedUrl": "https://raw.githubusercontent.com/${{ github.repository }}/main/portal-feed.json",
             "apkSize": ${APK_SIZE},
             "apkSha256": "${APK_SHA256}",
@@ -132,12 +132,11 @@ jobs:
           retention-days: 90
 
       - name: Publish APK to GitHub Releases
-        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
+          tag_name: v${{ env.APP_VERSION_NAME }}
           target_commitish: ${{ github.sha }}
-          name: YaHalyava Latest APK (v${{ env.APP_VERSION_NAME }})
+          name: YaHalyava APK (v${{ env.APP_VERSION_NAME }})
           body: |
             Автоматическая сборка Android APK v${{ env.APP_VERSION_NAME }}.
             Скачайте файл **YaHalyava.apk** ниже в разделе Assets.
@@ -145,4 +144,5 @@ jobs:
           files: |
             YaHalyava.apk
             release-manifest.json
+          overwrite_files: true
           make_latest: true

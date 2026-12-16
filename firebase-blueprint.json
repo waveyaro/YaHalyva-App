@@ -1,0 +1,459 @@
+{
+  "entities": {
+    "CloudUserSubscription": {
+      "title": "CloudUserSubscription",
+      "description": "FCM registration token, topic preferences, and postal gift summary for a Google-authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in personalized gift alerts."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email (owner/admin access only)."
+        },
+        "fcmToken": {
+          "type": "string",
+          "description": "Latest Firebase Cloud Messaging registration token for this device."
+        },
+        "topicNewContent": {
+          "type": "boolean",
+          "description": "Subscribed to new site content & hot deals topic."
+        },
+        "topicSiteUpdates": {
+          "type": "boolean",
+          "description": "Subscribed to site and app updates topic."
+        },
+        "topicGiftAlerts": {
+          "type": "boolean",
+          "description": "Subscribed to personalized gift and giveaway alerts topic."
+        },
+        "alertsEnabled": {
+          "type": "boolean",
+          "description": "Master toggle for cloud and push alerts."
+        },
+        "giftInterests": {
+          "type": "string",
+          "description": "Optional user preferences for personalized gift matching."
+        },
+        "birthdayDayMonth": {
+          "type": "string",
+          "description": "Optional DD.MM birthday for holiday and birthday gift alerts."
+        },
+        "postalHint": {
+          "type": "string",
+          "description": "Optional city/post office hint for prize delivery."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "fcmToken",
+        "topicNewContent",
+        "topicSiteUpdates",
+        "topicGiftAlerts",
+        "alertsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PersonalizedAlert": {
+      "title": "PersonalizedAlert",
+      "description": "Real-time alert targeted to a specific user (personalized gift info, birthday match, or deal alert).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Target user UID matching parent users/{userId} wildcard."
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Authenticated UID of the creator or admin dispatching the alert."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["NEW_CONTENT", "SITE_UPDATE", "GIFT_INFO"],
+          "description": "Alert notification channel category."
+        },
+        "title": {
+          "type": "string",
+          "description": "Notification headline."
+        },
+        "body": {
+          "type": "string",
+          "description": "Notification body text."
+        },
+        "dealId": {
+          "type": "integer",
+          "description": "Optional linked local deal ID."
+        },
+        "promoCode": {
+          "type": "string",
+          "description": "Optional promo code included with the alert."
+        },
+        "targetUrl": {
+          "type": "string",
+          "description": "Optional destination URL."
+        },
+        "giftTag": {
+          "type": "string",
+          "description": "Optional personalized gift or giveaway badge."
+        },
+        "acknowledged": {
+          "type": "boolean",
+          "description": "Whether the user has read/acknowledged this alert."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "senderUid",
+        "category",
+        "title",
+        "body",
+        "acknowledged",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteBroadcastAlert": {
+      "title": "SiteBroadcastAlert",
+      "description": "Real-time broadcast alert for new site content, yarprint.pp.ua syncs, and app updates.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "Authenticated UID of the publisher."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["NEW_CONTENT", "SITE_UPDATE", "GIFT_INFO"],
+          "description": "Alert notification channel category."
+        },
+        "title": {
+          "type": "string",
+          "description": "Broadcast alert title."
+        },
+        "body": {
+          "type": "string",
+          "description": "Broadcast alert summary."
+        },
+        "dealId": {
+          "type": "integer",
+          "description": "Optional linked deal ID."
+        },
+        "promoCode": {
+          "type": "string",
+          "description": "Optional promo code."
+        },
+        "targetUrl": {
+          "type": "string",
+          "description": "Optional link URL."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether this alert is published to subscribers."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "authorUid",
+        "category",
+        "title",
+        "body",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FeedbackEntry": {
+      "title": "FeedbackEntry",
+      "description": "User-submitted issue report or feature suggestion stored in the top-level feedback collection for administrator review.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the registered author."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the submitting user."
+        },
+        "authorEmail": {
+          "type": "string",
+          "description": "Optional verified email of the submitting user (owner and admin access only)."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["ISSUE", "FEATURE"],
+          "description": "Feedback kind: issue report or feature suggestion."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["UI_UX", "DEALS", "ALERTS", "UPDATES", "OTHER"],
+          "description": "App area related to the feedback."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short summary title (3 to 120 characters)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Detailed description of the issue or feature idea (10 to 2000 characters)."
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "Optional app version string captured on submission."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["NEW", "IN_REVIEW", "PLANNED", "RESOLVED", "CLOSED"],
+          "description": "Admin moderation and review status."
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Optional administrator response or review note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "authorName",
+        "type",
+        "category",
+        "title",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HunterBadgeProfile": {
+      "title": "HunterBadgeProfile",
+      "description": "Playful German discount-hunter personality title and badge earned by an authenticated user in the Halyava Hunter Personality Quiz.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching parent users/{userId} wildcard."
+        },
+        "archetypeKey": {
+          "type": "string",
+          "enum": [
+            "sparfuchs",
+            "rabatt_ritter",
+            "gratis_guru",
+            "schnaeppchen_ninja",
+            "gutschein_graf"
+          ],
+          "description": "Deterministic quiz archetype identifier matching badgeId."
+        },
+        "germanTitle": {
+          "type": "string",
+          "description": "Playful German discount-hunter title (e.g. Der Turbo-Sparfuchs)."
+        },
+        "badgeLabel": {
+          "type": "string",
+          "description": "Short German badge label shown on user profile chips."
+        },
+        "badgeEmoji": {
+          "type": "string",
+          "description": "Badge emoji icon."
+        },
+        "germanMotto": {
+          "type": "string",
+          "description": "Humorous German hunter motto."
+        },
+        "timesEarned": {
+          "type": "integer",
+          "description": "Number of times the user unlocked this archetype."
+        },
+        "equipped": {
+          "type": "boolean",
+          "description": "Whether this badge is currently equipped as the user's active profile title."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "archetypeKey",
+        "germanTitle",
+        "badgeLabel",
+        "badgeEmoji",
+        "germanMotto",
+        "timesEarned",
+        "equipped",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PortalContentItem": {
+      "title": "PortalContentItem",
+      "description": "Live OTA portal publication, ad, giveaway, menu info material, or announcement pushed by admin to all devices without requiring APK re-downloads.",
+      "type": "object",
+      "properties": {
+        "syncKey": { "type": "string", "description": "Deterministic sync identifier matching document ID." },
+        "itemType": {
+          "type": "string",
+          "enum": ["DEAL", "AD", "GIVEAWAY", "MENU_INFO", "ANNOUNCEMENT"],
+          "description": "Kind of live OTA portal item."
+        },
+        "authorUid": { "type": "string", "description": "Authenticated admin Firebase UID." },
+        "title": { "type": "string", "description": "Item headline." },
+        "summary": { "type": "string", "description": "Short teaser or subtitle." },
+        "body": { "type": "string", "description": "Full material description or message." },
+        "published": { "type": "boolean", "description": "Whether the item is live on user devices." },
+        "featured": { "type": "boolean", "description": "Whether the deal is highlighted as featured." },
+        "category": { "type": "string", "description": "Optional deal category or menu action type." },
+        "badge": { "type": "string", "description": "Optional badge label." },
+        "brandName": { "type": "string", "description": "Optional branded publisher label." },
+        "promoCode": { "type": "string", "description": "Optional promo code." },
+        "targetUrl": { "type": "string", "description": "Optional destination URL." },
+        "imageUri": { "type": "string", "description": "Optional image URL or bundled drawable key." },
+        "expiresAtLabel": { "type": "string", "description": "Optional expiry or status label." },
+        "slot": { "type": "string", "description": "Optional ad placement slot." },
+        "adType": { "type": "string", "description": "Optional ad rendering type." },
+        "ctaLabel": { "type": "string", "description": "Optional call-to-action button label." },
+        "accentColor": { "type": "string", "description": "Optional ad accent preset." },
+        "emoji": { "type": "string", "description": "Optional giveaway or menu emoji." },
+        "minPointsRequired": { "type": "integer", "description": "Optional giveaway entry threshold." },
+        "heightDp": { "type": "integer", "description": "Optional ad banner height." },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "syncKey",
+        "itemType",
+        "authorUid",
+        "title",
+        "summary",
+        "body",
+        "published",
+        "featured",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudBookmark": {
+      "title": "CloudBookmark",
+      "description": "User-saved deal bookmark synced in real time across devices via Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID matching parent users/{userId} wildcard." },
+        "bookmarkKey": { "type": "string", "description": "Deterministic deal sync key or fallback key matching document ID." },
+        "dealId": { "type": "integer", "description": "Local Room deal ID when saved." },
+        "title": { "type": "string", "description": "Deal headline at bookmark time." },
+        "brandName": { "type": "string", "description": "Optional store or brand name." },
+        "promoCode": { "type": "string", "description": "Optional promo code." },
+        "targetUrl": { "type": "string", "description": "Optional deal URL." },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "bookmarkKey",
+        "dealId",
+        "title",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CloudUserSubscription" },
+      "description": "Per-user FCM token, alert topic preferences, and gift delivery summary."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/PersonalizedAlert" },
+      "description": "User-scoped personalized gift and deal alerts."
+    },
+    "/users/{userId}/hunter_badges/{badgeId}": {
+      "schema": { "$ref": "#/entities/HunterBadgeProfile" },
+      "description": "User-scoped German discount-hunter titles and badges earned from the Halyava Hunter Personality Quiz."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/CloudBookmark" },
+      "description": "User-scoped saved deal bookmarks synchronized across devices."
+    },
+    "/site_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SiteBroadcastAlert" },
+      "description": "Published real-time alerts for new site content and updates."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackEntry" },
+      "description": "Registered user issue reports and feature suggestions for administrator review."
+    },
+    "/portal_content/{itemId}": {
+      "schema": { "$ref": "#/entities/PortalContentItem" },
+      "description": "Live OTA publications, ads, giveaways, info pages, and announcements synced in real time across user devices."
+    }
+  }
+}

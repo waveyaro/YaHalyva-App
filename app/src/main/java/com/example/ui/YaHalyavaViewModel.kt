@@ -1,0 +1,1983 @@
+package com.example.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.AdminPreferencesRepository
+import com.example.data.local.ApkAutoUpdater
+import com.example.data.local.ApkDownloadStatus
+import com.example.data.local.GitHubAutoSyncManager
+import com.example.data.local.GitHubReleaseInfo
+import com.example.data.local.GitHubSyncUiState
+import com.example.data.local.YaHalyavaRepository
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import com.example.data.model.AccountAccessStatus
+import com.example.data.model.AccountModerationHelper
+import com.example.data.model.ActiveHolidayState
+import com.example.data.model.AdCurrency
+import com.example.data.model.AdOrderEntity
+import com.example.data.model.AdOrderStatus
+import com.example.data.model.AdPlacementEntity
+import com.example.data.model.AdPricingPlanEntity
+import com.example.data.model.AdvertiserEntity
+import com.example.data.model.CategoryButtonEntity
+import com.example.data.model.DealCategory
+import com.example.data.model.DealEntity
+import com.example.data.model.GiveawayEntity
+import com.example.data.model.GiveawayEntryEntity
+import com.example.data.model.HOLIDAY_MODE_AUTO
+import com.example.data.model.HolidayEntity
+import com.example.data.model.HolidayTheme
+import com.example.data.model.MenuItemEntity
+import com.example.data.model.PortalLanguage
+import com.example.data.model.SocialChannelEntity
+import com.example.data.model.ThemeMode
+import com.example.data.model.UserAccountEntity
+import com.example.data.model.UserSubmissionEntity
+import com.example.data.model.resolveActiveHolidayState
+import com.example.data.model.resolveEffectiveHoliday
+import com.example.firebase.CloudBookmarkEntry
+import com.example.firebase.CloudBookmarksRepository
+import com.example.firebase.PortalCloudContentRepository
+import com.example.firebase.PortalContentItem
+import com.example.firebase.PortalContentType
+import com.example.firebase.SocialAuthProfile
+import com.example.firebase.YaHalyavaAnalytics
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.example.ui.components.resolveModerationErrorMessage
+import java.util.Calendar
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+sealed interface RecoveryUiState {
+    data object Idle : RecoveryUiState
+    data class CodeGenerated(val email: String, val generatedCode: String) : RecoveryUiState
+    data object Completed : RecoveryUiState
+    data class Error(val messageKey: String) : RecoveryUiState
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class YaHalyavaViewModel(
+    private val repository: YaHalyavaRepository,
+    private val adminPrefs: AdminPreferencesRepository
+) : ViewModel() {
+
+    val language: StateFlow<PortalLanguage> = adminPrefs.portalLanguage
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PortalLanguage.UK)
+
+    val themeMode: StateFlow<ThemeMode> = adminPrefs.themeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
+
+    val defaultSessionMinutes: StateFlow<Int> = adminPrefs.adminSessionMinutes
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            AdminPreferencesRepository.DEFAULT_SESSION_MINUTES
+        )
+
+    val humorAutoRotate: StateFlow<Boolean> = adminPrefs.humorAutoRotate
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val humorIntervalSeconds: StateFlow<Int> = adminPrefs.humorIntervalSeconds
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            AdminPreferencesRepository.DEFAULT_HUMOR_INTERVAL_SECONDS
+        )
+
+    val holidayEffectsEnabled: StateFlow<Boolean> = adminPrefs.holidayEffectsEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    val holidayOverrideMode: StateFlow<String> = adminPrefs.holidayOverrideMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HOLIDAY_MODE_AUTO)
+
+    val adminEmail: StateFlow<String> = adminPrefs.adminEmail
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            AdminPreferencesRepository.DEFAULT_ADMIN_EMAIL
+        )
+
+    val autoUpdateAppMode: StateFlow<Boolean> = adminPrefs.autoUpdateAppMode
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    private val _selectedCategoryKey = MutableStateFlow(DealCategory.ALL.name)
+    val selectedCategoryKey: StateFlow<String> = _selectedCategoryKey.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _isAdminAuthenticated = MutableStateFlow(false)
+    val isAdminAuthenticated: StateFlow<Boolean> = _isAdminAuthenticated.asStateFlow()
+
+    private val _sessionRemainingSeconds = MutableStateFlow<Int?>(null)
+    val sessionRemainingSeconds: StateFlow<Int?> = _sessionRemainingSeconds.asStateFlow()
+
+    private val _authErrorKey = MutableStateFlow<String?>(null)
+    val authErrorKey: StateFlow<String?> = _authErrorKey.asStateFlow()
+
+    private val _recoveryState = MutableStateFlow<RecoveryUiState>(RecoveryUiState.Idle)
+    val recoveryState: StateFlow<RecoveryUiState> = _recoveryState.asStateFlow()
+
+    // Advertiser auth & recovery states
+    private val _advertiserAuthErrorKey = MutableStateFlow<String?>(null)
+    val advertiserAuthErrorKey: StateFlow<String?> = _advertiserAuthErrorKey.asStateFlow()
+
+    private val _advertiserRecoveryState = MutableStateFlow<RecoveryUiState>(RecoveryUiState.Idle)
+    val advertiserRecoveryState: StateFlow<RecoveryUiState> = _advertiserRecoveryState.asStateFlow()
+
+    // Regular user auth & recovery states
+    private val _userAuthErrorKey = MutableStateFlow<String?>(null)
+    val userAuthErrorKey: StateFlow<String?> = _userAuthErrorKey.asStateFlow()
+
+    private val _userRecoveryState = MutableStateFlow<RecoveryUiState>(RecoveryUiState.Idle)
+    val userRecoveryState: StateFlow<RecoveryUiState> = _userRecoveryState.asStateFlow()
+
+    private val _statusMessage = MutableStateFlow<String?>(null)
+    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+
+    private val _jokeIndex = MutableStateFlow(0)
+    val jokeIndex: StateFlow<Int> = _jokeIndex.asStateFlow()
+
+    private val _gitHubSyncState = MutableStateFlow(GitHubSyncUiState())
+    val gitHubSyncState: StateFlow<GitHubSyncUiState> = _gitHubSyncState.asStateFlow()
+
+    private val _isPromoterSyncing = MutableStateFlow(false)
+    val isPromoterSyncing: StateFlow<Boolean> = _isPromoterSyncing.asStateFlow()
+
+    private var timerJob: Job? = null
+    private var apkDownloadJob: Job? = null
+    private var pendingInstallAfterPermission = false
+    private var previousCloudBookmarkKeys: Set<String> = emptySet()
+
+    private val clockTickerFlow: Flow<Long> = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(15_000L)
+        }
+    }
+
+    val allHolidaysForAdmin: StateFlow<List<HolidayEntity>> = repository.allHolidays
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeHolidayState: StateFlow<ActiveHolidayState> = combine(
+        holidayEffectsEnabled,
+        holidayOverrideMode,
+        allHolidaysForAdmin,
+        language,
+        clockTickerFlow
+    ) { enabled, mode, holidays, lang, nowMillis ->
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        resolveActiveHolidayState(enabled, mode, holidays, lang, cal)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        ActiveHolidayState.fromBuiltInTheme(
+            resolveEffectiveHoliday(true, HOLIDAY_MODE_AUTO),
+            PortalLanguage.UK
+        )
+    )
+
+    val activeHoliday: StateFlow<HolidayTheme> = combine(
+        activeHolidayState,
+        MutableStateFlow(Unit)
+    ) { state, _ -> state.styleTheme }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            resolveEffectiveHoliday(true, HOLIDAY_MODE_AUTO)
+        )
+
+    val visibleCategoryButtons: StateFlow<List<CategoryButtonEntity>> = repository.visibleCategoryButtons
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allCategoryButtonsForAdmin: StateFlow<List<CategoryButtonEntity>> = repository.allCategoryButtons
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val visibleMenuItems: StateFlow<List<MenuItemEntity>> = repository.visibleMenuItems
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allMenuItemsForAdmin: StateFlow<List<MenuItemEntity>> = repository.allMenuItems
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val filteredDeals: StateFlow<List<DealEntity>> = combine(
+        repository.publishedDeals,
+        _selectedCategoryKey,
+        _searchQuery,
+        visibleCategoryButtons
+    ) { deals, categoryKey, query, categoryButtons ->
+        val trimmed = query.trim()
+        val selectedCustomButton = categoryButtons.firstOrNull { it.categoryKey == categoryKey }
+        val isBuiltInCategory = DealCategory.entries.any { it.name == categoryKey }
+
+        deals.filter { deal ->
+            val matchesCategory = when {
+                categoryKey == DealCategory.ALL.name -> true
+                isBuiltInCategory -> deal.category == categoryKey
+                selectedCustomButton != null -> {
+                    val kw = selectedCustomButton.filterKeyword.ifBlank { selectedCustomButton.customLabel }.trim()
+                    kw.isEmpty() ||
+                        deal.title.contains(kw, ignoreCase = true) ||
+                        deal.summary.contains(kw, ignoreCase = true) ||
+                        deal.description.contains(kw, ignoreCase = true) ||
+                        deal.brandName.contains(kw, ignoreCase = true) ||
+                        deal.promoCode.contains(kw, ignoreCase = true)
+                }
+                else -> true
+            }
+            val matchesQuery = trimmed.isEmpty() ||
+                deal.title.contains(trimmed, ignoreCase = true) ||
+                deal.summary.contains(trimmed, ignoreCase = true) ||
+                deal.description.contains(trimmed, ignoreCase = true) ||
+                deal.brandName.contains(trimmed, ignoreCase = true) ||
+                deal.promoCode.contains(trimmed, ignoreCase = true)
+            matchesCategory && matchesQuery
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val featuredDeals: StateFlow<List<DealEntity>> = repository.publishedDeals
+        .combine(MutableStateFlow(Unit)) { deals, _ -> deals.filter { it.isFeatured } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val bookmarkedDeals: StateFlow<List<DealEntity>> = repository.bookmarkedDeals
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allDealsForAdmin: StateFlow<List<DealEntity>> = repository.allDeals
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeAds: StateFlow<List<AdPlacementEntity>> = combine(
+        repository.activeAds,
+        clockTickerFlow
+    ) { ads, nowMillis ->
+        ads.filter { it.isCurrentlyLive(nowMillis) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allAdsForAdmin: StateFlow<List<AdPlacementEntity>> = repository.allAds
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activePricingPlans: StateFlow<List<AdPricingPlanEntity>> = repository.activePricingPlans
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allPricingPlansForAdmin: StateFlow<List<AdPricingPlanEntity>> = repository.allPricingPlans
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allAdOrdersForAdmin: StateFlow<List<AdOrderEntity>> = repository.allAdOrders
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val visibleSocialChannels: StateFlow<List<SocialChannelEntity>> = repository.visibleSocialChannels
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allSocialChannelsForAdmin: StateFlow<List<SocialChannelEntity>> = repository.allSocialChannels
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val currentAdvertiser: StateFlow<AdvertiserEntity?> = adminPrefs.advertiserSessionId
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null) else repository.observeAdvertiser(id)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val advertiserOrders: StateFlow<List<AdOrderEntity>> = adminPrefs.advertiserSessionId
+        .flatMapLatest { id ->
+            if (id == null) flowOf(emptyList()) else repository.observeOrdersForAdvertiser(id)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val currentUser: StateFlow<UserAccountEntity?> = adminPrefs.userSessionId
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null) else repository.observeUser(id)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val currentUserSubmissions: StateFlow<List<UserSubmissionEntity>> = adminPrefs.userSessionId
+        .flatMapLatest { id ->
+            if (id == null) flowOf(emptyList()) else repository.observeSubmissionsForUser(id)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activeGiveaways: StateFlow<List<GiveawayEntity>> = repository.activeGiveaways
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allGiveawayEntries: StateFlow<List<GiveawayEntryEntity>> = repository.allGiveawayEntries
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allUsersForAdmin: StateFlow<List<UserAccountEntity>> = repository.allUsers
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allAdvertisersForAdmin: StateFlow<List<AdvertiserEntity>> = repository.allAdvertisers
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allSubmissionsForAdmin: StateFlow<List<UserSubmissionEntity>> = repository.allUserSubmissions
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allGiveawaysForAdmin: StateFlow<List<GiveawayEntity>> = repository.allGiveaways
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        viewModelScope.launch {
+            repository.ensureSeeded()
+            val savedFeedVersion = adminPrefs.lastGitHubFeedVersion.first()
+            val savedSyncMillis = adminPrefs.lastGitHubSyncMillis.first()
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                lastFeedVersion = savedFeedVersion,
+                lastSyncMillis = savedSyncMillis
+            )
+            val currentLang = adminPrefs.portalLanguage.first()
+            repository.syncFromYarPrintSite(currentLang)
+            launch { syncPromoterInUaInternal(manual = false) }
+            syncGitHubInternal(manual = false)
+        }
+
+        // Background zero-APK auto-sync (GitHub + Promoter.in.ua -> YaHalyava) every 5 minutes while app is active
+        viewModelScope.launch {
+            while (true) {
+                delay(5 * 60_000L)
+                launch { syncPromoterInUaInternal(manual = false) }
+                syncGitHubInternal(manual = false)
+            }
+        }
+
+        // Enforce active session moderation immediately if admin bans/blocks signed-in user or advertiser
+        viewModelScope.launch {
+            currentUser.collectLatest { user ->
+                if (user != null && user.accessStatus() != AccountAccessStatus.ACTIVE) {
+                    adminPrefs.setUserSessionId(null)
+                    val key = if (user.accessStatus() == AccountAccessStatus.TEMP_BANNED) {
+                        AccountModerationHelper.encodeTempBanError(user.banUntilMillis ?: System.currentTimeMillis(), user.banReason)
+                    } else {
+                        AccountModerationHelper.encodePermanentBlockError(user.banReason)
+                    }
+                    _userAuthErrorKey.value = key
+                    resolveModerationErrorMessage(key, language.value)?.let { postStatusMessage(it) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            currentAdvertiser.collectLatest { adv ->
+                if (adv != null && adv.accessStatus() != AccountAccessStatus.ACTIVE) {
+                    adminPrefs.setAdvertiserSessionId(null)
+                    val key = if (adv.accessStatus() == AccountAccessStatus.TEMP_BANNED) {
+                        AccountModerationHelper.encodeTempBanError(adv.banUntilMillis ?: System.currentTimeMillis(), adv.banReason)
+                    } else {
+                        AccountModerationHelper.encodePermanentBlockError(adv.banReason)
+                    }
+                    _advertiserAuthErrorKey.value = key
+                    resolveModerationErrorMessage(key, language.value)?.let { postStatusMessage(it) }
+                }
+            }
+        }
+
+        // Timed automatic joke rotation controlled by Admin settings
+        viewModelScope.launch {
+            combine(humorAutoRotate, humorIntervalSeconds) { enabled, seconds ->
+                enabled to seconds
+            }.collectLatest { (enabled, seconds) ->
+                if (enabled) {
+                    while (true) {
+                        delay(seconds * 1000L)
+                        nextJoke()
+                    }
+                }
+            }
+        }
+    }
+
+    fun observeDeal(dealId: Long): Flow<DealEntity?> = repository.observeDeal(dealId)
+
+    fun observeMenuItem(menuId: Long): Flow<MenuItemEntity?> = repository.observeMenuItem(menuId)
+
+    fun setLanguage(lang: PortalLanguage) {
+        viewModelScope.launch {
+            adminPrefs.setLanguage(lang)
+            repository.syncFromYarPrintSite(lang)
+        }
+    }
+
+    fun toggleTheme(currentlyDark: Boolean) {
+        viewModelScope.launch {
+            adminPrefs.setThemeMode(if (currentlyDark) ThemeMode.LIGHT else ThemeMode.DARK)
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            adminPrefs.setThemeMode(mode)
+        }
+    }
+
+    fun setHumorAutoRotate(enabled: Boolean) {
+        viewModelScope.launch {
+            adminPrefs.setHumorAutoRotate(enabled)
+        }
+    }
+
+    fun setHumorIntervalSeconds(seconds: Int) {
+        viewModelScope.launch {
+            adminPrefs.setHumorIntervalSeconds(seconds)
+        }
+    }
+
+    fun saveHolidaySettings(enabled: Boolean, mode: String) {
+        viewModelScope.launch {
+            adminPrefs.saveHolidaySettings(enabled, mode)
+            postStatusMessage(
+                if (!enabled) {
+                    PortalText.tr(
+                        language.value,
+                        uk = "Святкову візуалізацію вимкнено та збережено",
+                        de = "Festtags-Effekte deaktiviert und gespeichert",
+                        en = "Holiday visuals disabled and saved",
+                        he = "אפקטי החגים כובו ונשמרו",
+                        fr = "Effets de fêtes désactivés et enregistrés",
+                        ru = "Праздничная визуализация отключена и сохранена"
+                    )
+                } else {
+                    PortalText.tr(
+                        language.value,
+                        uk = "Святкові налаштування збережено!",
+                        de = "Festtags-Einstellungen gespeichert!",
+                        en = "Holiday settings saved!",
+                        he = "הגדרות החגים נשמרו!",
+                        fr = "Paramètres des fêtes enregistrés !",
+                        ru = "Настройки праздников сохранены!"
+                    )
+                }
+            )
+        }
+    }
+
+    fun saveHoliday(holiday: HolidayEntity) {
+        viewModelScope.launch {
+            repository.saveHoliday(holiday)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Свято збережено!",
+                    de = "Feiertag gespeichert!",
+                    en = "Holiday saved!",
+                    he = "החג נשמר!",
+                    fr = "Fête enregistrée !",
+                    ru = "Праздник сохранён!"
+                )
+            )
+        }
+    }
+
+    fun deleteCustomHoliday(holiday: HolidayEntity) {
+        viewModelScope.launch {
+            if (holidayOverrideMode.value.equals(holiday.selectionKey(), ignoreCase = true)) {
+                adminPrefs.saveHolidaySettings(holidayEffectsEnabled.value, HOLIDAY_MODE_AUTO)
+            }
+            repository.deleteCustomHoliday(holiday.id)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Свято видалено",
+                    de = "Feiertag gelöscht",
+                    en = "Holiday deleted",
+                    he = "החג נמחק",
+                    fr = "Fête supprimée",
+                    ru = "Праздник удалён"
+                )
+            )
+        }
+    }
+
+    fun syncYarPrintNow() {
+        viewModelScope.launch {
+            repository.syncFromYarPrintSite(language.value)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Дані з yarprint.pp.ua оновлено під логотипом YaHalyava",
+                    de = "Daten von yarprint.pp.ua unter YaHalyava-Logo aktualisiert",
+                    en = "Synced yarprint.pp.ua info with YaHalyava branding",
+                    he = "המידע מ-yarprint.pp.ua סונכרן תחת לוגו YaHalyava",
+                    fr = "Infos yarprint.pp.ua synchronisées avec le logo YaHalyava",
+                    ru = "Данные с yarprint.pp.ua обновлены с логотипом YaHalyava"
+                )
+            )
+        }
+    }
+
+    fun syncPromoterInUaNow() {
+        viewModelScope.launch {
+            syncPromoterInUaInternal(manual = true)
+        }
+    }
+
+    private suspend fun syncPromoterInUaInternal(manual: Boolean) {
+        if (_isPromoterSyncing.value) return
+        _isPromoterSyncing.value = true
+        try {
+            val stats = repository.syncFromPromoterInUa()
+            if (stats.error == null && stats.totalSynced > 0) {
+                adminPrefs.savePromoterSyncMillis(System.currentTimeMillis())
+                if (manual) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Додано ${stats.insertedCount} і оновлено ${stats.updatedCount} публікацій під брендом YaHalyava! 🦊",
+                            de = "${stats.insertedCount} neue & ${stats.updatedCount} aktualisierte Deals mit YaHalyava-Branding!",
+                            en = "Added ${stats.insertedCount} & updated ${stats.updatedCount} YaHalyava-branded deals!",
+                            he = "נוספו ${stats.insertedCount} ועודכנו ${stats.updatedCount} מבצעים במיתוג YaHalyava!",
+                            fr = "${stats.insertedCount} ajoutées et ${stats.updatedCount} mises à jour sous YaHalyava !",
+                            ru = "Добавлено ${stats.insertedCount} и обновлено ${stats.updatedCount} публикаций с логотипом YaHalyava! 🦊"
+                        )
+                    )
+                }
+            } else if (manual) {
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Не вдалося отримати нові публікації (${stats.error ?: "порожня стрічка"})",
+                        de = "Keine neuen Beiträge abrufbar (${stats.error ?: "leer"})",
+                        en = "Could not fetch fresh deals (${stats.error ?: "empty"})",
+                        he = "לא ניתן היה למשוך פרסומים חדשים (${stats.error ?: "ריק"})",
+                        fr = "Impossible de récupérer de nouvelles offres (${stats.error ?: "vide"})",
+                        ru = "Не удалось загрузить новые публикации (${stats.error ?: "пусто"})"
+                    )
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            if (manual) {
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Помилка автосинхронізації: ${t.message ?: "невідома"}",
+                        de = "Auto-Sync-Fehler: ${t.message ?: "unbekannt"}",
+                        en = "Auto-sync error: ${t.message ?: "unknown"}",
+                        he = "שגיאת סנכרון אוטומטי: ${t.message ?: "לא ידוע"}",
+                        fr = "Erreur de sync auto : ${t.message ?: "inconnue"}",
+                        ru = "Ошибка автосинхронизации: ${t.message ?: "неизвестно"}"
+                    )
+                )
+            }
+        } finally {
+            _isPromoterSyncing.value = false
+        }
+    }
+
+    fun syncGitHubNow(manual: Boolean = true) {
+        viewModelScope.launch {
+            syncGitHubInternal(manual = manual)
+        }
+    }
+
+    fun dismissAppUpdateBanner(versionCode: Int) {
+        viewModelScope.launch {
+            adminPrefs.setDismissedUpdateVersionCode(versionCode)
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(availableUpdate = null)
+        }
+    }
+
+    fun setAutoUpdateAppMode(enabled: Boolean) {
+        viewModelScope.launch {
+            adminPrefs.setAutoUpdateAppMode(enabled)
+            val pendingRelease = _gitHubSyncState.value.availableUpdate
+            if (enabled && pendingRelease != null && _gitHubSyncState.value.apkDownloadStatus == ApkDownloadStatus.IDLE) {
+                startAutomaticApkDownload(pendingRelease, forcePrompt = false)
+            }
+        }
+    }
+
+    fun dismissLiveAnnouncement(announcementId: String) {
+        viewModelScope.launch {
+            adminPrefs.setDismissedAnnouncementId(announcementId)
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(liveAnnouncement = null)
+        }
+    }
+
+    private suspend fun syncGitHubInternal(manual: Boolean) {
+        if (_gitHubSyncState.value.isSyncing) return
+        _gitHubSyncState.value = _gitHubSyncState.value.copy(
+            isSyncing = true,
+            lastError = null
+        )
+        try {
+            val result = GitHubAutoSyncManager.fetchUpdates()
+            val now = System.currentTimeMillis()
+            var dealsCount = _gitHubSyncState.value.syncedDealsCount
+            var adsCount = _gitHubSyncState.value.syncedAdsCount
+            var giveawaysCount = _gitHubSyncState.value.syncedGiveawaysCount
+            var menuItemsCount = _gitHubSyncState.value.syncedMenuItemsCount
+            var feedVersion = _gitHubSyncState.value.lastFeedVersion
+            var activeAnnouncement = _gitHubSyncState.value.liveAnnouncement
+
+            val feed = result.feed
+            if (feed != null) {
+                val stats = repository.syncFromGitHubFeed(feed)
+                dealsCount = stats.dealsUpserted
+                adsCount = stats.adsUpserted
+                giveawaysCount = stats.giveawaysUpserted
+                menuItemsCount = stats.menuItemsUpserted
+                feedVersion = feed.feedVersion
+                adminPrefs.saveGitHubSyncMetadata(feed.feedVersion, now)
+
+                val dismissedAnnId = adminPrefs.dismissedAnnouncementId.first()
+                val ann = feed.announcement
+                activeAnnouncement = if (ann != null && ann.isActive && ann.id != dismissedAnnId) {
+                    ann
+                } else {
+                    activeAnnouncement
+                }
+            }
+
+            val dismissedUpdateCode = adminPrefs.dismissedUpdateVersionCode.first()
+            val candidateRelease = result.latestRelease
+            val updateAvailable = if (
+                candidateRelease != null &&
+                GitHubAutoSyncManager.isUpdateAvailable(candidateRelease) &&
+                candidateRelease.versionCode != dismissedUpdateCode
+            ) {
+                candidateRelease
+            } else {
+                null
+            }
+
+            val syncError = if (feed == null && candidateRelease == null) {
+                result.feedError ?: result.releaseError
+            } else {
+                null
+            }
+
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                isSyncing = false,
+                lastSyncMillis = if (feed != null || candidateRelease != null) now else _gitHubSyncState.value.lastSyncMillis,
+                lastFeedVersion = feedVersion,
+                syncedDealsCount = dealsCount,
+                syncedAdsCount = adsCount,
+                syncedGiveawaysCount = giveawaysCount,
+                syncedMenuItemsCount = menuItemsCount,
+                liveAnnouncement = activeAnnouncement,
+                availableUpdate = updateAvailable,
+                lastError = syncError
+            )
+
+            val isAutoUpdateEnabled = adminPrefs.autoUpdateAppMode.first()
+            if (updateAvailable != null && isAutoUpdateEnabled) {
+                startAutomaticApkDownload(updateAvailable, forcePrompt = false)
+            }
+
+            if (manual) {
+                if (syncError == null) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Синхронізовано з GitHub (v$feedVersion): $dealsCount акцій, $adsCount банерів, $menuItemsCount матеріалів",
+                            de = "Mit GitHub synchronisiert (v$feedVersion): $dealsCount Deals, $menuItemsCount Infos",
+                            en = "Synced with GitHub (v$feedVersion): $dealsCount deals, $adsCount ads, $menuItemsCount materials",
+                            he = "סונכרן מ-GitHub (v$feedVersion): $dealsCount מבצעים, $menuItemsCount תכנים",
+                            fr = "Synchronisé avec GitHub (v$feedVersion) : $dealsCount offres, $menuItemsCount infos",
+                            ru = "Синхронизировано с GitHub (v$feedVersion): $dealsCount акций, $adsCount баннеров, $menuItemsCount материалов"
+                        )
+                    )
+                } else {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Не вдалося перевірити оновлення на GitHub ($syncError)",
+                            de = "GitHub-Sync fehlgeschlagen ($syncError)",
+                            en = "GitHub sync failed ($syncError)",
+                            he = "סנכרון GitHub נכשל ($syncError)",
+                            fr = "Échec de sync GitHub ($syncError)",
+                            ru = "Не удалось проверить обновления на GitHub ($syncError)"
+                        )
+                    )
+                }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                isSyncing = false,
+                lastError = t.message ?: "SYNC_ERROR"
+            )
+        }
+    }
+
+    fun applyCloudPortalContent(items: List<PortalContentItem>) {
+        viewModelScope.launch {
+            val stats = repository.syncFromCloudPortalContent(items)
+            val dismissedAnnId = adminPrefs.dismissedAnnouncementId.first()
+            val cloudAnnouncementItem = items.firstOrNull {
+                PortalContentType.fromWire(it.itemType) == PortalContentType.ANNOUNCEMENT && it.published
+            }
+            val cloudAnnouncement = cloudAnnouncementItem?.let { ann ->
+                val annId = ann.syncKey.ifBlank { ann.id }
+                if (annId.isNotBlank() && annId != dismissedAnnId) {
+                    com.example.data.local.GitHubAnnouncement(
+                        id = annId,
+                        title = ann.title,
+                        message = ann.body.ifBlank { ann.summary },
+                        targetUrl = ann.targetUrl,
+                        isActive = true
+                    )
+                } else {
+                    null
+                }
+            }
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                cloudSyncedCount = stats.totalSynced,
+                lastCloudSyncMillis = System.currentTimeMillis(),
+                liveAnnouncement = cloudAnnouncement ?: _gitHubSyncState.value.liveAnnouncement
+            )
+        }
+    }
+
+    fun applyCloudBookmarks(entries: List<CloudBookmarkEntry>) {
+        viewModelScope.launch {
+            val newKeys = entries.map { it.bookmarkKey }.toSet()
+            val removedKeys = previousCloudBookmarkKeys - newKeys
+            previousCloudBookmarkKeys = newKeys
+            repository.applyCloudBookmarks(entries, removedKeys)
+        }
+    }
+
+    fun publishAllContentToCloudOta() {
+        if (_gitHubSyncState.value.isPublishingCloudOta) return
+        viewModelScope.launch {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(isPublishingCloudOta = true)
+            try {
+                val repo = runCatching { PortalCloudContentRepository(adminPrefs.appContext) }.getOrNull()
+                if (repo == null) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Firebase ще не ініціалізований для хмарного оновлення.",
+                            de = "Firebase ist noch nicht initialisiert.",
+                            en = "Firebase is not initialized yet.",
+                            he = "Firebase טרם אותחל.",
+                            fr = "Firebase n'est pas encore initialisé.",
+                            ru = "Firebase ещё не инициализирован для облачного обновления."
+                        )
+                    )
+                    return@launch
+                }
+
+                repository.assignCloudSyncKeysIfNeeded(
+                    deals = repository.allDeals.first(),
+                    ads = repository.allAds.first(),
+                    giveaways = repository.allGiveaways.first(),
+                    menuItems = repository.allMenuItems.first()
+                )
+                val deals = repository.allDeals.first()
+                val ads = repository.allAds.first()
+                val giveaways = repository.allGiveaways.first()
+                val menuItems = repository.allMenuItems.first()
+
+                repo.publishPortalBundle(
+                    deals = deals,
+                    ads = ads,
+                    giveaways = giveaways,
+                    menuItems = menuItems
+                ).onSuccess { summary ->
+                    _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                        cloudSyncedCount = summary.totalPublished,
+                        lastCloudSyncMillis = System.currentTimeMillis()
+                    )
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Хмарне оновлення без APK доставлено: ${summary.dealsPublished} акцій, ${summary.adsPublished} банерів, ${summary.giveawaysPublished} розіграшів, ${summary.menuItemsPublished} матеріалів ☁️",
+                            de = "Live-Update ohne APK veröffentlicht (${summary.totalPublished} Elemente) ☁️",
+                            en = "Zero-APK Cloud OTA published: ${summary.dealsPublished} deals, ${summary.adsPublished} ads, ${summary.giveawaysPublished} giveaways, ${summary.menuItemsPublished} materials ☁️",
+                            he = "עדכון ענן ללא APK פורסם (${summary.totalPublished} פריטים) ☁️",
+                            fr = "Mise à jour cloud sans APK publiée (${summary.totalPublished} éléments) ☁️",
+                            ru = "Обновление без скачивания APK опубликовано: ${summary.dealsPublished} акций, ${summary.adsPublished} баннеров, ${summary.giveawaysPublished} розыгрышей, ${summary.menuItemsPublished} материалов ☁️"
+                        )
+                    )
+                }.onFailure { err ->
+                    val msg = when (err.message) {
+                        "GOOGLE_SIGN_IN_REQUIRED" -> PortalText.tr(
+                            language.value,
+                            uk = "Спочатку увійдіть через Google нижче (акаунт адміністратора), щоб публікувати оновлення в хмару.",
+                            de = "Bitte melden Sie sich zuerst unten mit dem Admin-Google-Konto an.",
+                            en = "Sign in with your Admin Google account below first to publish Cloud OTA updates.",
+                            he = "התחברו קודם עם חשבון Google של המנהל כדי לפרסם עדכונים לענן.",
+                            fr = "Connectez-vous d'abord avec le compte Google Admin ci-dessous.",
+                            ru = "Сначала войдите через Google ниже (аккаунт администратора waveyaro@gmail.com), чтобы публиковать обновления в облако."
+                        )
+                        "ADMIN_CLOUD_PERMISSION_DENIED" -> PortalText.tr(
+                            language.value,
+                            uk = "Публікувати хмарні оновлення може лише підтверджений адмін-акаунт Google (waveyaro@gmail.com).",
+                            de = "Nur der verifizierte Admin-Google-Account (waveyaro@gmail.com) darf Cloud-Updates veröffentlichen.",
+                            en = "Only the verified Admin Google account (waveyaro@gmail.com) can publish Cloud OTA updates.",
+                            he = "רק חשבון המנהל המאומת (waveyaro@gmail.com) רשאי לפרסם עדכוני ענן.",
+                            fr = "Seul le compte Google Admin vérifié (waveyaro@gmail.com) peut publier des mises à jour.",
+                            ru = "Публиковать облачные обновления может только подтверждённый Google-аккаунт админа (waveyaro@gmail.com)."
+                        )
+                        else -> PortalText.tr(
+                            language.value,
+                            uk = "Помилка хмарної публікації: ${err.localizedMessage ?: "невідома"}",
+                            de = "Cloud-Publish-Fehler: ${err.localizedMessage ?: "unbekannt"}",
+                            en = "Cloud OTA publish failed: ${err.localizedMessage ?: "unknown"}",
+                            he = "שגיאה בפרסום לענן: ${err.localizedMessage ?: "לא ידוע"}",
+                            fr = "Échec de publication cloud : ${err.localizedMessage ?: "inconnue"}",
+                            ru = "Ошибка облачной публикации: ${err.localizedMessage ?: "неизвестно"}"
+                        )
+                    }
+                    postStatusMessage(msg)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } finally {
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(isPublishingCloudOta = false)
+            }
+        }
+    }
+
+    fun exportPortalFeedJson(onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            val deals = repository.allDeals.first()
+            val ads = repository.allAds.first()
+            val giveaways = repository.allGiveaways.first()
+            val menuItems = repository.allMenuItems.first()
+            val nextVersion = (_gitHubSyncState.value.lastFeedVersion + 1).coerceAtLeast(2)
+            val json = GitHubAutoSyncManager.buildPortalFeedJson(
+                feedVersion = nextVersion,
+                deals = deals,
+                ads = ads,
+                giveaways = giveaways,
+                menuItems = menuItems,
+                announcement = _gitHubSyncState.value.liveAnnouncement
+            )
+            onReady(json)
+        }
+    }
+
+    fun installOrDownloadAvailableUpdate() {
+        val release = _gitHubSyncState.value.availableUpdate ?: return
+        val appContext = adminPrefs.appContext
+        if (ApkAutoUpdater.isApkCached(appContext, release.versionCode)) {
+            viewModelScope.launch {
+                attemptLaunchInstaller(
+                    release = release,
+                    apkFile = ApkAutoUpdater.targetApkFile(appContext, release.versionCode),
+                    explicitUserTap = true
+                )
+            }
+        } else {
+            startAutomaticApkDownload(release, forcePrompt = true)
+        }
+    }
+
+    fun onAppResumed() {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val lastPromoterSync = adminPrefs.lastPromoterSyncMillis.first()
+            if (now - lastPromoterSync >= 5 * 60_000L) {
+                launch { syncPromoterInUaInternal(manual = false) }
+            }
+            val lastFeedSync = _gitHubSyncState.value.lastSyncMillis
+            if (now - lastFeedSync >= 90_000L) {
+                syncGitHubInternal(manual = false)
+            }
+        }
+        val release = _gitHubSyncState.value.availableUpdate ?: return
+        val appContext = adminPrefs.appContext
+        val canInstall = ApkAutoUpdater.canInstallPackages(appContext)
+        if (!canInstall) return
+        val apkPath = _gitHubSyncState.value.downloadedApkPath
+        val apkFile = if (!apkPath.isNullOrBlank()) File(apkPath) else ApkAutoUpdater.targetApkFile(appContext, release.versionCode)
+        if (!ApkAutoUpdater.isValidApkFile(apkFile)) return
+
+        if (pendingInstallAfterPermission) {
+            pendingInstallAfterPermission = false
+            viewModelScope.launch {
+                attemptLaunchInstaller(release, apkFile, explicitUserTap = true)
+            }
+        } else if (_gitHubSyncState.value.apkDownloadStatus == ApkDownloadStatus.NEEDS_INSTALL_PERMISSION) {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                apkDownloadStatus = ApkDownloadStatus.READY_TO_INSTALL
+            )
+        }
+    }
+
+    private fun startAutomaticApkDownload(release: GitHubReleaseInfo, forcePrompt: Boolean) {
+        if (apkDownloadJob?.isActive == true) return
+        val appContext = adminPrefs.appContext
+        apkDownloadJob = viewModelScope.launch {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                apkDownloadStatus = ApkDownloadStatus.DOWNLOADING,
+                apkDownloadProgress = 0,
+                apkDownloadError = null
+            )
+            val downloadResult = ApkAutoUpdater.downloadApk(
+                context = appContext,
+                apkUrl = release.apkUrl,
+                versionCode = release.versionCode
+            ) { pct ->
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(apkDownloadProgress = pct)
+            }
+
+            downloadResult.onSuccess { file ->
+                attemptLaunchInstaller(release, file, explicitUserTap = forcePrompt)
+            }.onFailure { err ->
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                    apkDownloadStatus = ApkDownloadStatus.FAILED,
+                    apkDownloadError = err.message ?: "DOWNLOAD_FAILED"
+                )
+            }
+        }
+    }
+
+    private suspend fun attemptLaunchInstaller(
+        release: GitHubReleaseInfo,
+        apkFile: File,
+        explicitUserTap: Boolean
+    ) {
+        val appContext = adminPrefs.appContext
+        if (ApkAutoUpdater.canInstallPackages(appContext)) {
+            val lastPrompted = adminPrefs.lastPromptedUpdateVersionCode.first()
+            val shouldPrompt = explicitUserTap || lastPrompted < release.versionCode
+            if (shouldPrompt) {
+                val launched = ApkAutoUpdater.launchSystemApkInstaller(appContext, apkFile)
+                if (launched) {
+                    adminPrefs.setLastPromptedUpdateVersionCode(release.versionCode)
+                }
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                    apkDownloadStatus = if (launched) ApkDownloadStatus.INSTALLER_OPENED else ApkDownloadStatus.READY_TO_INSTALL,
+                    apkDownloadProgress = 100,
+                    downloadedApkPath = apkFile.absolutePath,
+                    apkDownloadError = null
+                )
+            } else {
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                    apkDownloadStatus = ApkDownloadStatus.READY_TO_INSTALL,
+                    apkDownloadProgress = 100,
+                    downloadedApkPath = apkFile.absolutePath,
+                    apkDownloadError = null
+                )
+            }
+        } else {
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                apkDownloadStatus = ApkDownloadStatus.NEEDS_INSTALL_PERMISSION,
+                apkDownloadProgress = 100,
+                downloadedApkPath = apkFile.absolutePath,
+                apkDownloadError = null
+            )
+            if (explicitUserTap) {
+                pendingInstallAfterPermission = true
+                ApkAutoUpdater.openUnknownSourcesSettings(appContext)
+            }
+        }
+    }
+
+    fun nextJoke() {
+        val total = PortalText.jokes(language.value).size.coerceAtLeast(1)
+        _jokeIndex.value = (_jokeIndex.value + 1) % total
+    }
+
+    fun goHomeResetFilters() {
+        _selectedCategoryKey.value = DealCategory.ALL.name
+        _searchQuery.value = ""
+    }
+
+    fun selectCategoryKey(categoryKey: String) {
+        _selectedCategoryKey.value = categoryKey
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun toggleBookmark(deal: DealEntity) {
+        viewModelScope.launch {
+            val nextBookmarked = !deal.isBookmarked
+            repository.toggleBookmark(deal.id, deal.isBookmarked)
+            YaHalyavaAnalytics.logBookmarkToggled(adminPrefs.appContext, deal.id, nextBookmarked)
+            val signedInUid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
+            if (!signedInUid.isNullOrBlank()) {
+                runCatching {
+                    val repo = CloudBookmarksRepository(adminPrefs.appContext)
+                    if (nextBookmarked) {
+                        repo.saveBookmark(deal)
+                    } else {
+                        repo.removeBookmark(deal)
+                    }
+                }
+            }
+        }
+    }
+
+    fun recordDealView(dealId: Long) {
+        viewModelScope.launch {
+            repository.incrementDealViews(dealId)
+            val deal = repository.observeDeal(dealId).first()
+            if (deal != null) {
+                YaHalyavaAnalytics.logDealViewed(
+                    adminPrefs.appContext,
+                    dealId,
+                    deal.category,
+                    deal.brandName
+                )
+            }
+        }
+    }
+
+    fun recordAdClick(adId: Long) {
+        viewModelScope.launch {
+            repository.incrementAdClicks(adId)
+        }
+    }
+
+    // Admin Auth
+    fun loginAdmin(email: String, password: String) {
+        viewModelScope.launch {
+            _authErrorKey.value = null
+            val ok = adminPrefs.verifyCredentials(email, password)
+            if (ok) {
+                _isAdminAuthenticated.value = true
+                val configuredMinutes = adminPrefs.adminSessionMinutes.first()
+                startAdminTimer(if (configuredMinutes > 0) configuredMinutes * 60 else null)
+            } else {
+                _authErrorKey.value = "INVALID_CREDENTIALS"
+            }
+        }
+    }
+
+    fun logoutAdmin(reasonExpired: Boolean = false) {
+        timerJob?.cancel()
+        timerJob = null
+        _sessionRemainingSeconds.value = null
+        _isAdminAuthenticated.value = false
+        if (reasonExpired) {
+            _statusMessage.value = PortalText.tr(
+                language.value,
+                uk = "Час адмін-сесії вичерпано. Вихід виконано автоматично.",
+                de = "Admin-Sitzung abgelaufen. Automatisch abgemeldet.",
+                en = "Admin session timer expired. Signed out automatically.",
+                he = "זמן הסשן הסתיים. יציאה אוטומטית בוצעה.",
+                fr = "Session admin expirée. Déconnexion automatique.",
+                ru = "Время сессии админа вышло. Выполнен автоматический выход."
+            )
+        }
+    }
+
+    fun extendAdminSession(extraMinutes: Int) {
+        val current = _sessionRemainingSeconds.value
+        val nextSeconds = (current ?: 0) + (extraMinutes * 60)
+        startAdminTimer(nextSeconds)
+    }
+
+    fun setSessionUnlimited() {
+        viewModelScope.launch {
+            adminPrefs.setAdminSessionMinutes(0)
+        }
+        timerJob?.cancel()
+        timerJob = null
+        _sessionRemainingSeconds.value = null
+    }
+
+    fun setDefaultSessionDuration(minutes: Int) {
+        viewModelScope.launch {
+            adminPrefs.setAdminSessionMinutes(minutes)
+        }
+        if (_isAdminAuthenticated.value) {
+            if (minutes <= 0) {
+                timerJob?.cancel()
+                timerJob = null
+                _sessionRemainingSeconds.value = null
+            } else {
+                startAdminTimer(minutes * 60)
+            }
+        }
+    }
+
+    private fun startAdminTimer(initialSeconds: Int?) {
+        timerJob?.cancel()
+        if (initialSeconds == null) {
+            _sessionRemainingSeconds.value = null
+            return
+        }
+        _sessionRemainingSeconds.value = initialSeconds
+        timerJob = viewModelScope.launch {
+            while (_isAdminAuthenticated.value) {
+                val left = _sessionRemainingSeconds.value ?: break
+                if (left <= 0) {
+                    logoutAdmin(reasonExpired = true)
+                    break
+                }
+                delay(1000L)
+                val updated = (_sessionRemainingSeconds.value ?: break) - 1
+                _sessionRemainingSeconds.value = updated.coerceAtLeast(0)
+            }
+        }
+    }
+
+    fun clearAuthError() {
+        _authErrorKey.value = null
+    }
+
+    fun startPasswordRecovery(email: String) {
+        viewModelScope.launch {
+            val result = adminPrefs.initiatePasswordRecovery(email)
+            result.onSuccess { code ->
+                _recoveryState.value = RecoveryUiState.CodeGenerated(email.trim(), code)
+            }.onFailure { err ->
+                _recoveryState.value = RecoveryUiState.Error(err.message ?: "EMAIL_MISMATCH")
+            }
+        }
+    }
+
+    fun confirmPasswordRecovery(email: String, code: String, newPassword: String) {
+        viewModelScope.launch {
+            val result = adminPrefs.completePasswordRecovery(email, code, newPassword)
+            result.onSuccess {
+                _recoveryState.value = RecoveryUiState.Completed
+                _isAdminAuthenticated.value = true
+                val configuredMinutes = adminPrefs.adminSessionMinutes.first()
+                startAdminTimer(if (configuredMinutes > 0) configuredMinutes * 60 else null)
+            }.onFailure { err ->
+                _recoveryState.value = RecoveryUiState.Error(err.message ?: "INVALID_CODE")
+            }
+        }
+    }
+
+    fun resetRecoveryState() {
+        _recoveryState.value = RecoveryUiState.Idle
+    }
+
+    fun changeAdminPassword(currentPassword: String, newPassword: String, onDone: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            val result = adminPrefs.changePassword(currentPassword, newPassword)
+            result.onSuccess {
+                onDone(true, null)
+            }.onFailure { err ->
+                onDone(false, err.message)
+            }
+        }
+    }
+
+    fun updateAdminEmail(newEmail: String, onDone: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            val result = adminPrefs.updateAdminEmail(newEmail)
+            result.onSuccess {
+                onDone(true, null)
+            }.onFailure { err ->
+                onDone(false, err.message)
+            }
+        }
+    }
+
+    // Advertiser Cabinet Actions
+    fun registerAdvertiser(
+        companyName: String,
+        email: String,
+        password: String,
+        phone: String = "",
+        messengerHandle: String = ""
+    ) {
+        viewModelScope.launch {
+            _advertiserAuthErrorKey.value = null
+            repository.registerAdvertiser(companyName, email, password, phone, messengerHandle)
+                .onSuccess { advertiser ->
+                    adminPrefs.setAdvertiserSessionId(advertiser.id)
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Вітаємо в рекламному кабінеті, ${advertiser.companyName}!",
+                            de = "Willkommen im Werbekonto, ${advertiser.companyName}!",
+                            en = "Welcome to your Advertiser Cabinet, ${advertiser.companyName}!",
+                            he = "ברוך הבא לחשבון המפרסם, ${advertiser.companyName}!",
+                            fr = "Bienvenue dans votre espace annonceur, ${advertiser.companyName} !",
+                            ru = "Добро пожаловать в рекламный кабинет, ${advertiser.companyName}!"
+                        )
+                    )
+                }
+                .onFailure { err ->
+                    _advertiserAuthErrorKey.value = err.message ?: "REGISTER_ERROR"
+                }
+        }
+    }
+
+    fun loginAdvertiser(email: String, password: String) {
+        viewModelScope.launch {
+            _advertiserAuthErrorKey.value = null
+            repository.loginAdvertiser(email, password)
+                .onSuccess { advertiser ->
+                    adminPrefs.setAdvertiserSessionId(advertiser.id)
+                }
+                .onFailure { err ->
+                    _advertiserAuthErrorKey.value = err.message ?: "INVALID_CREDENTIALS"
+                }
+        }
+    }
+
+    fun loginAdvertiserWithSocial(profile: SocialAuthProfile) {
+        viewModelScope.launch {
+            _advertiserAuthErrorKey.value = null
+            repository.loginOrRegisterAdvertiserWithProvider(
+                provider = profile.provider,
+                providerUserId = profile.providerUserId,
+                displayName = profile.displayName,
+                emailInput = profile.email,
+                phoneInput = profile.phone,
+                messengerHandle = profile.messengerHandle
+            ).onSuccess { (advertiser, isNew) ->
+                adminPrefs.setAdvertiserSessionId(advertiser.id)
+                if (isNew) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Рекламний кабінет створено через ${profile.provider.displayLabel}: ${advertiser.companyName}",
+                            de = "Werbekonto über ${profile.provider.displayLabel} erstellt!",
+                            en = "Advertiser account created via ${profile.provider.displayLabel}!",
+                            he = "חשבון מפרסם נוצר דרך ${profile.provider.displayLabel}!",
+                            fr = "Compte annonceur créé via ${profile.provider.displayLabel} !",
+                            ru = "Рекламный кабинет создан через ${profile.provider.displayLabel}: ${advertiser.companyName}"
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _advertiserAuthErrorKey.value = err.message ?: "INVALID_CREDENTIALS"
+                resolveModerationErrorMessage(err.message, language.value)?.let { postStatusMessage(it) }
+            }
+        }
+    }
+
+    fun logoutAdvertiser() {
+        viewModelScope.launch {
+            adminPrefs.setAdvertiserSessionId(null)
+            _advertiserAuthErrorKey.value = null
+        }
+    }
+
+    fun clearAdvertiserAuthError() {
+        _advertiserAuthErrorKey.value = null
+    }
+
+    fun startAdvertiserRecovery(email: String) {
+        viewModelScope.launch {
+            repository.initiateAdvertiserRecovery(email)
+                .onSuccess { code ->
+                    _advertiserRecoveryState.value = RecoveryUiState.CodeGenerated(email.trim(), code)
+                }
+                .onFailure { err ->
+                    _advertiserRecoveryState.value = RecoveryUiState.Error(err.message ?: "EMAIL_NOT_FOUND")
+                }
+        }
+    }
+
+    fun confirmAdvertiserRecovery(email: String, code: String, newPassword: String) {
+        viewModelScope.launch {
+            repository.completeAdvertiserRecovery(email, code, newPassword)
+                .onSuccess { advertiser ->
+                    _advertiserRecoveryState.value = RecoveryUiState.Completed
+                    adminPrefs.setAdvertiserSessionId(advertiser.id)
+                }
+                .onFailure { err ->
+                    _advertiserRecoveryState.value = RecoveryUiState.Error(err.message ?: "INVALID_CODE")
+                }
+        }
+    }
+
+    fun resetAdvertiserRecoveryState() {
+        _advertiserRecoveryState.value = RecoveryUiState.Idle
+    }
+
+    fun submitAdOrder(
+        plan: AdPricingPlanEntity,
+        currency: AdCurrency,
+        adTitle: String,
+        headline: String,
+        body: String,
+        targetUrl: String,
+        imageUri: String,
+        onDone: (Boolean) -> Unit
+    ) {
+        val advertiser = currentAdvertiser.value
+        if (advertiser == null) {
+            onDone(false)
+            return
+        }
+        viewModelScope.launch {
+            val order = AdOrderEntity(
+                advertiserId = advertiser.id,
+                advertiserEmail = advertiser.email,
+                companyName = advertiser.companyName,
+                planId = plan.id,
+                planTitle = plan.title,
+                slot = plan.slot,
+                adTitle = adTitle.trim(),
+                adTextHeadline = headline.trim(),
+                adTextBody = body.trim(),
+                targetUrl = targetUrl.trim(),
+                imageUri = imageUri.trim(),
+                currency = currency.code,
+                quotedPrice = plan.priceFor(currency),
+                durationValue = plan.durationValue,
+                durationUnit = plan.durationUnit,
+                status = AdOrderStatus.PENDING.name
+            )
+            repository.submitAdOrder(order)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Заявку на рекламу надіслано! Статус можна відстежувати у кабінеті.",
+                    de = "Werbeauftrag eingegangen! Status im Konto sichtbar.",
+                    en = "Ad order submitted! Track status in your Cabinet.",
+                    he = "הזמנת הפרסומת נשלחה! עקבו אחרי הסטטוס באזור האישי.",
+                    fr = "Commande envoyée ! Suivez le statut dans votre espace.",
+                    ru = "Заявка на рекламу отправлена! Статус виден в рекламном кабинете."
+                )
+            )
+            onDone(true)
+        }
+    }
+
+    fun updateAdOrder(order: AdOrderEntity) {
+        viewModelScope.launch {
+            repository.updateAdOrder(order)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Зміни в заявці збережено!",
+                    de = "Änderungen am Auftrag gespeichert!",
+                    en = "Order edits saved!",
+                    he = "השינויים בהזמנה נשמרו!",
+                    fr = "Modifications enregistrées !",
+                    ru = "Изменения в заявке сохранены!"
+                )
+            )
+        }
+    }
+
+    fun approveAdOrder(orderId: Long) {
+        viewModelScope.launch {
+            if (repository.approveAdOrderAndPublish(orderId)) {
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Замовлення схвалено! Рекламу запущено з таймером.",
+                        de = "Auftrag genehmigt! Anzeige mit Timer gestartet.",
+                        en = "Order approved! Ad is live with timer.",
+                        he = "ההזמנה אושרה! הפרסומת עלתה לאוויר.",
+                        fr = "Commande approuvée ! Pub lancée avec minuteur.",
+                        ru = "Заказ одобрен! Реклама запущена с таймером."
+                    )
+                )
+            }
+        }
+    }
+
+    fun approveEditedAdOrder(orderId: Long, editedAd: AdPlacementEntity) {
+        viewModelScope.launch {
+            if (repository.approveAdOrderAndPublish(orderId, editedAd)) {
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Заявку схвалено і опубліковано з правками!",
+                        de = "Auftrag bearbeitet & live geschaltet!",
+                        en = "Edited order approved and published live!",
+                        he = "ההזמנה הערוכה אושרה ופורסמה!",
+                        fr = "Commande modifiée approuvée et publiée !",
+                        ru = "Заявка одобрена и опубликована с правками!"
+                    )
+                )
+            }
+        }
+    }
+
+    fun rejectAdOrder(orderId: Long) {
+        viewModelScope.launch {
+            repository.rejectAdOrder(orderId)
+        }
+    }
+
+    fun savePricingPlan(plan: AdPricingPlanEntity) {
+        viewModelScope.launch {
+            repository.savePricingPlan(plan)
+        }
+    }
+
+    fun deletePricingPlan(id: Long) {
+        viewModelScope.launch {
+            repository.deletePricingPlan(id)
+        }
+    }
+
+    // Deals, Ads, Menu, Category CRUD
+    fun saveDeal(deal: DealEntity) {
+        viewModelScope.launch {
+            repository.saveDeal(deal)
+        }
+    }
+
+    fun deleteDeal(id: Long) {
+        viewModelScope.launch {
+            repository.deleteDeal(id)
+        }
+    }
+
+    fun saveAd(ad: AdPlacementEntity) {
+        viewModelScope.launch {
+            repository.saveAd(ad)
+        }
+    }
+
+    fun deleteAd(id: Long) {
+        viewModelScope.launch {
+            repository.deleteAd(id)
+        }
+    }
+
+    fun saveMenuItem(item: MenuItemEntity) {
+        viewModelScope.launch {
+            repository.saveMenuItem(item)
+        }
+    }
+
+    fun deleteMenuItem(id: Long) {
+        viewModelScope.launch {
+            repository.deleteMenuItem(id)
+        }
+    }
+
+    fun saveCategoryButton(button: CategoryButtonEntity) {
+        viewModelScope.launch {
+            repository.saveCategoryButton(button)
+        }
+    }
+
+    fun deleteCustomCategoryButton(key: String) {
+        viewModelScope.launch {
+            if (_selectedCategoryKey.value == key) {
+                _selectedCategoryKey.value = DealCategory.ALL.name
+            }
+            repository.deleteCustomCategoryButton(key)
+        }
+    }
+
+    fun saveSocialChannel(channel: SocialChannelEntity) {
+        viewModelScope.launch {
+            repository.saveSocialChannel(channel)
+        }
+    }
+
+    fun deleteSocialChannel(id: Long) {
+        viewModelScope.launch {
+            repository.deleteSocialChannel(id)
+        }
+    }
+
+    // ==================== REGULAR USER CABINET ACTIONS ====================
+
+    fun registerUser(
+        fullName: String,
+        email: String,
+        phone: String,
+        password: String,
+        birthdayDayMonth: String,
+        birthYear: String,
+        postalAddress: String,
+        giftPreferences: String,
+        wantsNewDealAlerts: Boolean,
+        invitedByCode: String
+    ) {
+        viewModelScope.launch {
+            _userAuthErrorKey.value = null
+            repository.registerUser(
+                fullName = fullName,
+                emailInput = email,
+                phoneInput = phone,
+                password = password,
+                birthdayDayMonth = birthdayDayMonth,
+                birthYear = birthYear,
+                postalAddress = postalAddress,
+                giftPreferences = giftPreferences,
+                wantsNewDealAlerts = wantsNewDealAlerts,
+                invitedByCode = invitedByCode
+            ).onSuccess { user ->
+                adminPrefs.setUserSessionId(user.id)
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Вітаємо у клубі YaHalyava, ${user.fullName}! +${user.bonusPoints} монет на старті 🎉",
+                        de = "Willkommen im YaHalyava-Club, ${user.fullName}! +${user.bonusPoints} Punkte 🎉",
+                        en = "Welcome to YaHalyava Club, ${user.fullName}! +${user.bonusPoints} bonus pts 🎉",
+                        he = "ברוך הבא למועדון YaHalyava, ${user.fullName}! 🎉",
+                        fr = "Bienvenue au club YaHalyava, ${user.fullName} ! 🎉",
+                        ru = "Добро пожаловать в клуб YaHalyava, ${user.fullName}! +${user.bonusPoints} монет на старте 🎉"
+                    )
+                )
+            }.onFailure { err ->
+                _userAuthErrorKey.value = err.message ?: "REGISTER_ERROR"
+            }
+        }
+    }
+
+    fun loginUserWithSocial(profile: SocialAuthProfile) {
+        viewModelScope.launch {
+            _userAuthErrorKey.value = null
+            repository.loginOrRegisterUserWithProvider(
+                provider = profile.provider,
+                providerUserId = profile.providerUserId,
+                displayName = profile.displayName,
+                emailInput = profile.email,
+                phoneInput = profile.phone,
+                messengerHandle = profile.messengerHandle
+            ).onSuccess { (user, isNew) ->
+                adminPrefs.setUserSessionId(user.id)
+                if (isNew) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Вітаємо у YaHalyava через ${profile.provider.displayLabel}, ${user.fullName}! +${user.bonusPoints} монет 🎉",
+                            de = "Willkommen über ${profile.provider.displayLabel}, ${user.fullName}! 🎉",
+                            en = "Welcome via ${profile.provider.displayLabel}, ${user.fullName}! +${user.bonusPoints} pts 🎉",
+                            he = "ברוך הבא דרך ${profile.provider.displayLabel}, ${user.fullName}! 🎉",
+                            fr = "Bienvenue via ${profile.provider.displayLabel}, ${user.fullName} ! 🎉",
+                            ru = "Добро пожаловать через ${profile.provider.displayLabel}, ${user.fullName}! +${user.bonusPoints} монет 🎉"
+                        )
+                    )
+                }
+            }.onFailure { err ->
+                _userAuthErrorKey.value = err.message ?: "INVALID_CREDENTIALS"
+                resolveModerationErrorMessage(err.message, language.value)?.let { postStatusMessage(it) }
+            }
+        }
+    }
+
+    fun switchUserToAdvertiserCabinet(onReadyToNavigate: () -> Unit) {
+        val user = currentUser.value
+        if (user == null) {
+            onReadyToNavigate()
+            return
+        }
+        viewModelScope.launch {
+            repository.switchOrCreateAdvertiserFromUser(user.id)
+                .onSuccess { advertiser ->
+                    adminPrefs.setAdvertiserSessionId(advertiser.id)
+                    _advertiserAuthErrorKey.value = null
+                    onReadyToNavigate()
+                }
+                .onFailure { err ->
+                    val errMsg = resolveModerationErrorMessage(err.message, language.value)
+                        ?: PortalText.tr(language.value, "Не вдалося відкрити рекламний кабінет.", "Werbekonto konnte nicht geöffnet werden.", "Could not switch to advertiser cabinet.", "לא ניתן לפתוח חשבון מפרסם.", "Impossible d'ouvrir l'espace annonceur.", "Не удалось переключиться в рекламный кабинет.")
+                    postStatusMessage(errMsg)
+                }
+        }
+    }
+
+    fun switchAdvertiserToUserCabinet(onReadyToNavigate: () -> Unit) {
+        val advertiser = currentAdvertiser.value
+        if (advertiser == null || currentUser.value != null) {
+            onReadyToNavigate()
+            return
+        }
+        viewModelScope.launch {
+            repository.switchOrCreateUserFromAdvertiser(advertiser.id)
+                .onSuccess { user ->
+                    adminPrefs.setUserSessionId(user.id)
+                    _userAuthErrorKey.value = null
+                    onReadyToNavigate()
+                }
+                .onFailure { err ->
+                    val errMsg = resolveModerationErrorMessage(err.message, language.value)
+                        ?: PortalText.tr(language.value, "Не вдалося відкрити кабінет користувача.", "Mitgliederkonto nicht geöffnet.", "Could not switch to member cabinet.", "לא ניתן לפתוח חשבון חבר.", "Impossible d'ouvrir l'espace membre.", "Не удалось переключиться в кабинет пользователя.")
+                    postStatusMessage(errMsg)
+                }
+        }
+    }
+
+    fun loginUser(contact: String, password: String) {
+        viewModelScope.launch {
+            _userAuthErrorKey.value = null
+            repository.loginUser(contact, password)
+                .onSuccess { user ->
+                    adminPrefs.setUserSessionId(user.id)
+                }
+                .onFailure { err ->
+                    _userAuthErrorKey.value = err.message ?: "INVALID_CREDENTIALS"
+                }
+        }
+    }
+
+    fun logoutUser() {
+        viewModelScope.launch {
+            adminPrefs.setUserSessionId(null)
+            _userAuthErrorKey.value = null
+        }
+    }
+
+    fun clearUserAuthError() {
+        _userAuthErrorKey.value = null
+    }
+
+    fun startUserRecovery(contact: String) {
+        viewModelScope.launch {
+            repository.initiateUserRecovery(contact)
+                .onSuccess { (target, code) ->
+                    _userRecoveryState.value = RecoveryUiState.CodeGenerated(target, code)
+                }
+                .onFailure { err ->
+                    _userRecoveryState.value = RecoveryUiState.Error(err.message ?: "CONTACT_NOT_FOUND")
+                }
+        }
+    }
+
+    fun confirmUserRecovery(contact: String, code: String, newPassword: String) {
+        viewModelScope.launch {
+            repository.completeUserRecovery(contact, code, newPassword)
+                .onSuccess { user ->
+                    _userRecoveryState.value = RecoveryUiState.Completed
+                    adminPrefs.setUserSessionId(user.id)
+                }
+                .onFailure { err ->
+                    _userRecoveryState.value = RecoveryUiState.Error(err.message ?: "INVALID_CODE")
+                }
+        }
+    }
+
+    fun resetUserRecoveryState() {
+        _userRecoveryState.value = RecoveryUiState.Idle
+    }
+
+    fun updateUserProfile(
+        userId: Long,
+        fullName: String,
+        email: String,
+        phone: String,
+        birthdayDayMonth: String,
+        birthYear: String,
+        postalAddress: String,
+        giftPreferences: String,
+        wantsNewDealAlerts: Boolean,
+        onDone: (Boolean, String?) -> Unit
+    ) {
+        viewModelScope.launch {
+            repository.updateUserProfileBySelf(
+                userId = userId,
+                fullName = fullName,
+                emailInput = email,
+                phoneInput = phone,
+                birthdayDayMonth = birthdayDayMonth,
+                birthYear = birthYear,
+                postalAddress = postalAddress,
+                giftPreferences = giftPreferences,
+                wantsNewDealAlerts = wantsNewDealAlerts
+            ).onSuccess {
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Дані профілю збережено! Адмін бачить вашу адресу для розіграшів.",
+                        de = "Profil gespeichert!",
+                        en = "Profile saved for giveaways and postal prizes!",
+                        he = "הפרופיל נשמר!",
+                        fr = "Profil enregistré !",
+                        ru = "Данные профиля сохранены для подарков и розыгрышей!"
+                    )
+                )
+                onDone(true, null)
+            }.onFailure { err ->
+                onDone(false, err.message)
+            }
+        }
+    }
+
+    fun claimDailyUserCheckIn() {
+        val user = currentUser.value ?: return
+        viewModelScope.launch {
+            repository.claimDailyUserCheckIn(user.id)
+                .onSuccess { reward ->
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Щоденний бонус +$reward монет нараховано! 🔥",
+                            de = "Tagesbonus +$reward Punkte erhalten! 🔥",
+                            en = "Daily check-in bonus +$reward pts claimed! 🔥",
+                            he = "בונוס יומי +$reward נקודות נוסף! 🔥",
+                            fr = "Bonus quotidien +$reward pts reçu ! 🔥",
+                            ru = "Ежедневный бонус +$reward монет начислен! 🔥"
+                        )
+                    )
+                }
+                .onFailure {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Сьогодні бонус вже забрано — заходьте завтра за серією!",
+                            de = "Tagesbonus heute schon abgeholt — bis morgen!",
+                            en = "Today's bonus already claimed — come back tomorrow!",
+                            he = "כבר אספתם היום — נתראה מחר!",
+                            fr = "Bonus déjà réclamé aujourd'hui — à demain !",
+                            ru = "Сегодняшний бонус уже получен — заходите завтра!"
+                        )
+                    )
+                }
+        }
+    }
+
+    fun recordUserInviteReward() {
+        val user = currentUser.value ?: return
+        viewModelScope.launch {
+            repository.recordUserShareInviteReward(user.id)
+        }
+    }
+
+    fun saveOwnSubmission(submission: UserSubmissionEntity) {
+        viewModelScope.launch {
+            repository.saveUserSubmission(submission)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Пропозицію надіслано на розгляд адміну! Після схвалення отримаєте +50 монет 🎁",
+                    de = "Beitrag zur Prüfung eingereicht! (+50 Punkte nach Freigabe)",
+                    en = "Submitted for Admin review! Earn +50 pts upon approval 🎁",
+                    he = "נשלח לבדיקת מנהל! +50 נקודות באישור 🎁",
+                    fr = "Envoyé pour modération ! +50 pts si approuvé 🎁",
+                    ru = "Заявка отправлена на рассмотрение админу! После одобрения +50 монет 🎁"
+                )
+            )
+        }
+    }
+
+    fun deleteOwnSubmission(id: Long) {
+        viewModelScope.launch {
+            repository.deleteUserSubmission(id)
+        }
+    }
+
+    fun joinGiveaway(giveawayId: Long) {
+        val user = currentUser.value ?: return
+        viewModelScope.launch {
+            repository.joinGiveaway(giveawayId, user)
+                .onSuccess {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Ви у розіграші! Перевірте адресу доставки в профілі 🎁",
+                            de = "Teilnahme bestätigt! Adresse im Profil prüfen 🎁",
+                            en = "You're entered in the giveaway! Check your shipping address 🎁",
+                            he = "נרשמת להגרלה! בדקו כתובת למשלוח בפרופיל 🎁",
+                            fr = "Participation enregistrée ! Vérifiez votre adresse 🎁",
+                            ru = "Вы участвуете в розыгрыше! Проверьте адрес доставки в профиле 🎁"
+                        )
+                    )
+                }
+                .onFailure { err ->
+                    val msg = when (err.message) {
+                        "ALREADY_ENTERED" -> PortalText.tr(language.value, "Ви вже берете участь у цьому розіграші", "Bereits angemeldet", "Already entered", "כבר רשום", "Déjà inscrit", "Вы уже участвуете")
+                        "NOT_ENOUGH_POINTS" -> PortalText.tr(language.value, "Недостатньо монет — заберіть щоденний бонус або запросіть друга!", "Nicht genug Punkte", "Not enough bonus points yet!", "אין מספיק נקודות", "Pas assez de points", "Недостаточно монет — заберите ежедневный бонус!")
+                        else -> PortalText.tr(language.value, "Розіграш неактивний", "Gewinnspiel inaktiv", "Giveaway inactive", "הגרלה לא פעילה", "Concours inactif", "Розыгрыш неактивен")
+                    }
+                    postStatusMessage(msg)
+                }
+        }
+    }
+
+    // ==================== ADMIN MODERATION FOR USERS, SUBMISSIONS & GIVEAWAYS ====================
+
+    fun adminSaveUser(user: UserAccountEntity) {
+        viewModelScope.launch {
+            repository.adminUpdateUser(user)
+            if (user.accessStatus() != AccountAccessStatus.ACTIVE && currentUser.value?.id == user.id) {
+                adminPrefs.setUserSessionId(null)
+            }
+            postStatusMessage(
+                PortalText.tr(language.value, "Дані користувача оновлено", "Nutzer aktualisiert", "User updated", "המשתמש עודכן", "Utilisateur mis à jour", "Данные пользователя обновлены")
+            )
+        }
+    }
+
+    fun adminToggleUserActive(user: UserAccountEntity, active: Boolean) {
+        viewModelScope.launch {
+            repository.adminUpdateUser(
+                user.copy(
+                    isActive = active,
+                    banUntilMillis = if (active) null else user.banUntilMillis,
+                    banReason = if (active) "" else user.banReason
+                )
+            )
+            if (!active && currentUser.value?.id == user.id) {
+                adminPrefs.setUserSessionId(null)
+            }
+        }
+    }
+
+    fun adminModerateUser(userId: Long, allowLogin: Boolean, banUntilMillis: Long?, reason: String) {
+        viewModelScope.launch {
+            val updated = repository.adminModerateUser(userId, allowLogin, banUntilMillis, reason)
+            if (updated != null && updated.accessStatus() != AccountAccessStatus.ACTIVE && currentUser.value?.id == userId) {
+                adminPrefs.setUserSessionId(null)
+            }
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = if (allowLogin && banUntilMillis == null) "Вхід користувачу дозволено" else "Обмеження доступу застосовано",
+                    de = if (allowLogin && banUntilMillis == null) "Zugang erlaubt" else "Sperre angewendet",
+                    en = if (allowLogin && banUntilMillis == null) "User login allowed" else "Access restriction applied",
+                    he = if (allowLogin && banUntilMillis == null) "הכניסה אושרה" else "הגבלת גישה הופעלה",
+                    fr = if (allowLogin && banUntilMillis == null) "Connexion autorisée" else "Restriction appliquée",
+                    ru = if (allowLogin && banUntilMillis == null) "Вход пользователю разрешён" else "Ограничение доступа применено"
+                )
+            )
+        }
+    }
+
+    fun adminDeleteUser(userId: Long) {
+        viewModelScope.launch {
+            if (currentUser.value?.id == userId) {
+                adminPrefs.setUserSessionId(null)
+            }
+            repository.adminDeleteUser(userId)
+        }
+    }
+
+    fun adminSaveAdvertiser(advertiser: AdvertiserEntity) {
+        viewModelScope.launch {
+            repository.adminUpdateAdvertiser(advertiser)
+            if (advertiser.accessStatus() != AccountAccessStatus.ACTIVE && currentAdvertiser.value?.id == advertiser.id) {
+                adminPrefs.setAdvertiserSessionId(null)
+            }
+            postStatusMessage(
+                PortalText.tr(language.value, "Дані рекламодавця оновлено", "Werbekunde aktualisiert", "Advertiser updated", "המפרסם עודכן", "Annonceur mis à jour", "Данные рекламодателя обновлены")
+            )
+        }
+    }
+
+    fun adminModerateAdvertiser(advertiserId: Long, allowLogin: Boolean, banUntilMillis: Long?, reason: String) {
+        viewModelScope.launch {
+            val updated = repository.adminModerateAdvertiser(advertiserId, allowLogin, banUntilMillis, reason)
+            if (updated != null && updated.accessStatus() != AccountAccessStatus.ACTIVE && currentAdvertiser.value?.id == advertiserId) {
+                adminPrefs.setAdvertiserSessionId(null)
+            }
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = if (allowLogin && banUntilMillis == null) "Вхід рекламодавцю дозволено" else "Блокування рекламодавця застосовано",
+                    de = if (allowLogin && banUntilMillis == null) "Werbezugang erlaubt" else "Werbesperre angewendet",
+                    en = if (allowLogin && banUntilMillis == null) "Advertiser login allowed" else "Advertiser restriction applied",
+                    he = if (allowLogin && banUntilMillis == null) "כניסת מפרסם אושרה" else "חסימת מפרסם הופעלה",
+                    fr = if (allowLogin && banUntilMillis == null) "Accès annonceur autorisé" else "Restriction appliquée",
+                    ru = if (allowLogin && banUntilMillis == null) "Вход рекламодателю разрешён" else "Блокировка рекламодателя применена"
+                )
+            )
+        }
+    }
+
+    fun adminDeleteAdvertiser(advertiserId: Long) {
+        viewModelScope.launch {
+            if (currentAdvertiser.value?.id == advertiserId) {
+                adminPrefs.setAdvertiserSessionId(null)
+            }
+            repository.adminDeleteAdvertiser(advertiserId)
+        }
+    }
+
+    fun adminApproveAndPublishSubmission(editedSubmission: UserSubmissionEntity) {
+        viewModelScope.launch {
+            repository.approveAndPublishSubmission(editedSubmission)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Пропозицію схвалено і опубліковано у стрічці!",
+                    de = "Beitrag genehmigt & im Feed veröffentlicht!",
+                    en = "Submission approved and published to feed!",
+                    he = "ההצעה אושרה ופורסמה!",
+                    fr = "Contribution approuvée et publiée !",
+                    ru = "Заявка одобрена и опубликована в ленте!"
+                )
+            )
+        }
+    }
+
+    fun adminRejectSubmission(submission: UserSubmissionEntity) {
+        viewModelScope.launch {
+            repository.rejectUserSubmission(submission)
+        }
+    }
+
+    fun adminToggleSubmissionEnabled(submission: UserSubmissionEntity, enabled: Boolean) {
+        viewModelScope.launch {
+            repository.toggleSubmissionEnabled(submission, enabled)
+        }
+    }
+
+    fun adminDeleteSubmission(id: Long) {
+        viewModelScope.launch {
+            repository.deleteUserSubmission(id)
+        }
+    }
+
+    fun adminSaveGiveaway(giveaway: GiveawayEntity) {
+        viewModelScope.launch {
+            repository.saveGiveaway(giveaway)
+        }
+    }
+
+    fun adminDeleteGiveaway(id: Long) {
+        viewModelScope.launch {
+            repository.deleteGiveaway(id)
+        }
+    }
+
+    fun adminDrawGiveawayWinner(giveawayId: Long) {
+        viewModelScope.launch {
+            repository.drawRandomGiveawayWinner(giveawayId)
+                .onSuccess { updated ->
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Переможець обраний: ${updated.winnerName} 🎉",
+                            de = "Gewinner gezogen: ${updated.winnerName} 🎉",
+                            en = "Winner drawn: ${updated.winnerName} 🎉",
+                            he = "הזוכה נבחר: ${updated.winnerName} 🎉",
+                            fr = "Gagnant tiré au sort : ${updated.winnerName} 🎉",
+                            ru = "Победитель выбран: ${updated.winnerName} 🎉"
+                        )
+                    )
+                }
+                .onFailure {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Поки що немає активних учасників у розіграші.",
+                            de = "Noch keine aktiven Teilnehmer.",
+                            en = "No active participants entered yet.",
+                            he = "עדיין אין משתתפים פעילים.",
+                            fr = "Aucun participant actif pour l'instant.",
+                            ru = "Пока нет активных участников в розыгрыше."
+                        )
+                    )
+                }
+        }
+    }
+
+    fun postStatusMessage(msg: String) {
+        _statusMessage.value = msg
+    }
+
+    fun clearStatusMessage() {
+        _statusMessage.value = null
+    }
+
+    class Factory(
+        private val repository: YaHalyavaRepository,
+        private val adminPrefs: AdminPreferencesRepository
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return YaHalyavaViewModel(repository, adminPrefs) as T
+        }
+    }
+}

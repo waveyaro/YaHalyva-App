@@ -1,0 +1,659 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SecurityUpdateGood
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
+import com.example.R
+import com.example.data.local.ApkDownloadStatus
+import com.example.data.local.GitHubAnnouncement
+import com.example.data.local.GitHubReleaseInfo
+import com.example.data.local.GitHubSyncUiState
+import com.example.data.model.PortalLanguage
+import com.example.ui.PortalText
+import com.example.ui.theme.CoralPrimary
+import com.example.ui.theme.EmeraldSecondary
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun GitHubLiveAnnouncementBanner(
+    announcement: GitHubAnnouncement,
+    language: PortalLanguage,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.45f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (announcement.targetUrl.isNotBlank()) {
+                    Modifier.clickable { openExternalUrlSafely(context, announcement.targetUrl) }
+                } else {
+                    Modifier
+                }
+            )
+            .testTag("github_announcement_banner")
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Campaign,
+                contentDescription = null,
+                tint = EmeraldSecondary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                if (announcement.title.isNotBlank()) {
+                    Text(
+                        text = announcement.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+                if (announcement.message.isNotBlank()) {
+                    Text(
+                        text = announcement.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.9f),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("dismiss_github_announcement_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.cd_dismiss_banner),
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun GitHubAppUpdateBanner(
+    release: GitHubReleaseInfo,
+    syncState: GitHubSyncUiState,
+    language: PortalLanguage,
+    onInstallNow: () -> Unit,
+    onDismiss: () -> Unit,
+    isAutoUpdateEnabled: Boolean = true,
+    onToggleAutoUpdate: (Boolean) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val status = syncState.apkDownloadStatus
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.55f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("github_update_banner")
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 12.dp, end = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = when (status) {
+                        ApkDownloadStatus.READY_TO_INSTALL,
+                        ApkDownloadStatus.INSTALLER_OPENED -> Icons.Rounded.DownloadDone
+                        ApkDownloadStatus.NEEDS_INSTALL_PERMISSION -> Icons.Rounded.SecurityUpdateGood
+                        else -> Icons.Rounded.SystemUpdate
+                    },
+                    contentDescription = null,
+                    tint = CoralPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = when (status) {
+                            ApkDownloadStatus.DOWNLOADING -> PortalText.tr(
+                                language,
+                                uk = "Автозавантаження YaHalyava v${release.versionName} (${syncState.apkDownloadProgress}%)",
+                                de = "Lade Update v${release.versionName} (${syncState.apkDownloadProgress}%)",
+                                en = "Downloading YaHalyava v${release.versionName} (${syncState.apkDownloadProgress}%)",
+                                he = "מוריד עדכון v${release.versionName} (${syncState.apkDownloadProgress}%)",
+                                fr = "Téléchargement v${release.versionName} (${syncState.apkDownloadProgress}%)",
+                                ru = "Автозагрузка YaHalyava v${release.versionName} (${syncState.apkDownloadProgress}%)"
+                            )
+                            ApkDownloadStatus.READY_TO_INSTALL,
+                            ApkDownloadStatus.INSTALLER_OPENED -> PortalText.tr(
+                                language,
+                                uk = "Оновлення v${release.versionName} завантажено і готове!",
+                                de = "Update v${release.versionName} bereit zur Installation!",
+                                en = "Update v${release.versionName} downloaded & ready!",
+                                he = "עדכון v${release.versionName} ירד ומוכן להתקנה!",
+                                fr = "Mise à jour v${release.versionName} prête !",
+                                ru = "Обновление v${release.versionName} скачано и готово!"
+                            )
+                            ApkDownloadStatus.NEEDS_INSTALL_PERMISSION -> PortalText.tr(
+                                language,
+                                uk = "Потрібен дозвіл для автооновлення v${release.versionName}",
+                                de = "Installationsberechtigung für v${release.versionName} nötig",
+                                en = "Allow install permission for v${release.versionName}",
+                                he = "נדרש אישור התקנה עבור v${release.versionName}",
+                                fr = "Autorisation requise pour v${release.versionName}",
+                                ru = "Нужно разрешение для автообновления v${release.versionName}"
+                            )
+                            else -> PortalText.tr(
+                                language,
+                                uk = "Доступне оновлення YaHalyava v${release.versionName}",
+                                de = "Update verfügbar: YaHalyava v${release.versionName}",
+                                en = "Update Available: YaHalyava v${release.versionName}",
+                                he = "עדכון זמין: YaHalyava v${release.versionName}",
+                                fr = "Mise à jour disponible : v${release.versionName}",
+                                ru = "Доступно обновление YaHalyava v${release.versionName}"
+                            )
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = when (status) {
+                            ApkDownloadStatus.NEEDS_INSTALL_PERMISSION -> PortalText.tr(
+                                language,
+                                uk = "Увімкніть одноразовий дозвіл «Встановлення з цього джерела», і інсталятор запуститься автоматично.",
+                                de = "Aktivieren Sie „Unbekannte Apps installieren“ einmalig für automatische Updates.",
+                                en = "Enable 'Install unknown apps' once and the update installer will launch automatically.",
+                                he = "אפשרו התקנה ממקור זה פעם אחת וההתקנה תיפתח אוטומטית.",
+                                fr = "Activez l'autorisation une fois pour lancer l'installation automatique.",
+                                ru = "Включите разовое разрешение на установку из этого источника, и обновление запустится само."
+                            )
+                            ApkDownloadStatus.FAILED -> PortalText.tr(
+                                language,
+                                uk = "Помилка завантаження (${syncState.apkDownloadError ?: "мережа"}). Натисніть «Повторити» або відкрийте у браузері.",
+                                de = "Download-Fehler. Erneut versuchen oder im Browser öffnen.",
+                                en = "Download failed. Retry or open in browser.",
+                                he = "שגיאה בהורדה. נסו שוב או פתחו בדפדפן.",
+                                fr = "Échec. Réessayez ou ouvrez dans le navigateur.",
+                                ru = "Ошибка загрузки (${syncState.apkDownloadError ?: "сеть"}). Повторите или откройте в браузере."
+                            )
+                            else -> release.releaseNotes.ifBlank {
+                                PortalText.tr(
+                                    language,
+                                    uk = "Оновлення автоматично завантажується з GitHub Releases.",
+                                    de = "Update wird automatisch von GitHub Releases geladen.",
+                                    en = "Update downloads automatically from GitHub Releases.",
+                                    he = "העדכון יורד אוטומטית מ-GitHub Releases.",
+                                    fr = "Téléchargement automatique depuis GitHub Releases.",
+                                    ru = "Обновление автоматически скачивается с GitHub Releases."
+                                )
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("dismiss_github_update_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.cd_dismiss_banner),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+
+            if (status == ApkDownloadStatus.DOWNLOADING) {
+                LinearProgressIndicator(
+                    progress = { (syncState.apkDownloadProgress.coerceIn(0, 100)) / 100f },
+                    color = CoralPrimary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp)
+                )
+            } else {
+                Button(
+                    onClick = onInstallNow,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp)
+                        .minimumInteractiveComponentSize()
+                        .testTag("install_github_update_button")
+                ) {
+                    Icon(
+                        imageVector = if (status == ApkDownloadStatus.NEEDS_INSTALL_PERMISSION) {
+                            Icons.Rounded.SecurityUpdateGood
+                        } else {
+                            Icons.Rounded.SystemUpdate
+                        },
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = when (status) {
+                            ApkDownloadStatus.NEEDS_INSTALL_PERMISSION -> PortalText.tr(
+                                language,
+                                uk = "Дозволити та встановити v${release.versionName}",
+                                de = "Erlauben & v${release.versionName} installieren",
+                                en = "Allow & Install v${release.versionName}",
+                                he = "אשר והתקן v${release.versionName}",
+                                fr = "Autoriser & Installer v${release.versionName}",
+                                ru = "Разрешить и установить v${release.versionName}"
+                            )
+                            ApkDownloadStatus.FAILED -> PortalText.tr(
+                                language,
+                                uk = "Повторити завантаження v${release.versionName}",
+                                de = "Download v${release.versionName} wiederholen",
+                                en = "Retry Download v${release.versionName}",
+                                he = "נסה שוב v${release.versionName}",
+                                fr = "Réessayer v${release.versionName}",
+                                ru = "Повторить загрузку v${release.versionName}"
+                            )
+                            else -> PortalText.tr(
+                                language,
+                                uk = "Встановити оновлення v${release.versionName}",
+                                de = "Update v${release.versionName} installieren",
+                                en = "Install Update v${release.versionName}",
+                                he = "התקן עדכון v${release.versionName}",
+                                fr = "Installer v${release.versionName}",
+                                ru = "Установить обновление v${release.versionName}"
+                            )
+                        },
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (status == ApkDownloadStatus.FAILED) {
+                    OutlinedButton(
+                        onClick = { openExternalUrlSafely(context, release.apkUrl) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 8.dp)
+                            .testTag("open_github_update_browser_button")
+                    ) {
+                        Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            PortalText.tr(
+                                language,
+                                uk = "Або завантажити через браузер",
+                                de = "Oder im Browser laden",
+                                en = "Or download in browser",
+                                he = "או הורד בדפדפן",
+                                fr = "Ou ouvrir dans le navigateur",
+                                ru = "Или скачать через браузер"
+                            )
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Режим:",
+                        de = "Modus:",
+                        en = "Mode:",
+                        he = "מצב:",
+                        fr = "Mode :",
+                        ru = "Режим:"
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                )
+                FilterChip(
+                    selected = isAutoUpdateEnabled,
+                    onClick = { onToggleAutoUpdate(true) },
+                    label = {
+                        Text(
+                            PortalText.tr(language, "Авто", "Auto", "Auto", "אוטומטי", "Auto", "Авто"),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CoralPrimary,
+                        selectedLabelColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("update_mode_auto_chip")
+                )
+                FilterChip(
+                    selected = !isAutoUpdateEnabled,
+                    onClick = { onToggleAutoUpdate(false) },
+                    label = {
+                        Text(
+                            PortalText.tr(language, "Вручну", "Manuell", "Manual", "ידני", "Manuel", "Вручную"),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = CoralPrimary,
+                        selectedLabelColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("update_mode_manual_chip")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AdminGitHubAutoSyncCard(
+    syncState: GitHubSyncUiState,
+    language: PortalLanguage,
+    onSyncNow: () -> Unit,
+    onInstallUpdateNow: () -> Unit = {},
+    onPublishCloudOta: () -> Unit = {},
+    onCopyPortalFeedJson: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val formattedSyncTime = if (syncState.lastSyncMillis > 0L) {
+        SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(syncState.lastSyncMillis))
+    } else {
+        PortalText.tr(language, "ще не виконувалась", "noch nicht", "never yet", "טרם בוצע", "jamais", "ещё не выполнялась")
+    }
+    val formattedCloudTime = if (syncState.lastCloudSyncMillis > 0L) {
+        SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(syncState.lastCloudSyncMillis))
+    } else {
+        PortalText.tr(language, "очікує підключення", "wartet", "pending", "ממתין", "en attente", "ожидает")
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CloudDone,
+                    contentDescription = null,
+                    tint = EmeraldSecondary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Живі OTA-оновлення контенту і матеріалів (без APK)",
+                            de = "Live OTA-Updates (Inhalte & Infos ohne APK)",
+                            en = "Zero-APK Live Content & Material Updates",
+                            he = "עדכוני תוכן וחומרים חיים (ללא APK)",
+                            fr = "Mises à jour OTA de contenu (sans APK)",
+                            ru = "Автообновление публикаций и материалов (без APK)"
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Версія додатку: v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE}) • Стрічка GitHub: v${syncState.lastFeedVersion}",
+                            de = "App-Version: v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE}) • Feed: v${syncState.lastFeedVersion}",
+                            en = "Installed: v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE}) • Feed: v${syncState.lastFeedVersion}",
+                            he = "גרסה מותקנת: v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE}) • פיד: v${syncState.lastFeedVersion}",
+                            fr = "Installée : v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE}) • Flux : v${syncState.lastFeedVersion}",
+                            ru = "Версия приложения: v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE}) • Лента: v${syncState.lastFeedVersion}"
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Text(
+                text = PortalText.tr(
+                    language,
+                    uk = "GitHub ($formattedSyncTime): акцій ${syncState.syncedDealsCount}, банерів ${syncState.syncedAdsCount}, розіграшів ${syncState.syncedGiveawaysCount}, матеріалів ${syncState.syncedMenuItemsCount}",
+                    de = "GitHub ($formattedSyncTime): ${syncState.syncedDealsCount} Deals, ${syncState.syncedAdsCount} Ads, ${syncState.syncedMenuItemsCount} Infos",
+                    en = "GitHub ($formattedSyncTime): ${syncState.syncedDealsCount} deals, ${syncState.syncedAdsCount} ads, ${syncState.syncedGiveawaysCount} giveaways, ${syncState.syncedMenuItemsCount} materials",
+                    he = "GitHub ($formattedSyncTime): ${syncState.syncedDealsCount} מבצעים, ${syncState.syncedMenuItemsCount} תכנים",
+                    fr = "GitHub ($formattedSyncTime) : ${syncState.syncedDealsCount} offres, ${syncState.syncedMenuItemsCount} infos",
+                    ru = "GitHub ($formattedSyncTime): акций ${syncState.syncedDealsCount}, баннеров ${syncState.syncedAdsCount}, розыгрышей ${syncState.syncedGiveawaysCount}, материалов ${syncState.syncedMenuItemsCount}"
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            Text(
+                text = PortalText.tr(
+                    language,
+                    uk = "Хмарна OTA-стрічка Firestore ($formattedCloudTime): активних записів — ${syncState.cloudSyncedCount}",
+                    de = "Firestore Live-Feed ($formattedCloudTime): ${syncState.cloudSyncedCount} aktive Einträge",
+                    en = "Firestore Real-Time Feed ($formattedCloudTime): ${syncState.cloudSyncedCount} live items",
+                    he = "פיד ענן בזמן אמת ($formattedCloudTime): ${syncState.cloudSyncedCount} פריטים",
+                    fr = "Flux temps réel Firestore ($formattedCloudTime) : ${syncState.cloudSyncedCount} éléments",
+                    ru = "Облачная лента Firestore ($formattedCloudTime): живых записей — ${syncState.cloudSyncedCount}"
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = EmeraldSecondary
+            )
+
+            if (syncState.lastError != null) {
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Помилка мережі: ${syncState.lastError}",
+                        de = "Netzwerkfehler: ${syncState.lastError}",
+                        en = "Sync status: ${syncState.lastError}",
+                        he = "שגיאת סנכרון: ${syncState.lastError}",
+                        fr = "Erreur sync : ${syncState.lastError}",
+                        ru = "Ошибка синхронизации: ${syncState.lastError}"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            syncState.availableUpdate?.let { release ->
+                if (syncState.apkDownloadStatus == ApkDownloadStatus.DOWNLOADING) {
+                    LinearProgressIndicator(
+                        progress = { syncState.apkDownloadProgress.coerceIn(0, 100) / 100f },
+                        color = CoralPrimary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    OutlinedButton(
+                        onClick = onInstallUpdateNow,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            PortalText.tr(
+                                language,
+                                uk = "Встановити новий APK v${release.versionName}",
+                                de = "Neues APK v${release.versionName} installieren",
+                                en = "Install New APK v${release.versionName}",
+                                he = "התקן APK חדש v${release.versionName}",
+                                fr = "Installer APK v${release.versionName}",
+                                ru = "Установить новый APK v${release.versionName}"
+                            )
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = onPublishCloudOta,
+                enabled = !syncState.isPublishingCloudOta,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("admin_publish_cloud_ota_button")
+            ) {
+                if (syncState.isPublishingCloudOta) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White
+                    )
+                } else {
+                    Icon(Icons.Rounded.CloudUpload, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = if (syncState.isPublishingCloudOta) "Публікація в хмару..." else "Опублікувати контент усім (без APK)",
+                        de = if (syncState.isPublishingCloudOta) "Veröffentliche..." else "Inhalte live für alle pushen (ohne APK)",
+                        en = if (syncState.isPublishingCloudOta) "Publishing Live..." else "Push Content Live to All Users (No APK)",
+                        he = if (syncState.isPublishingCloudOta) "מפרסם לענן..." else "פרסם תוכן לכולם (ללא APK)",
+                        fr = if (syncState.isPublishingCloudOta) "Publication..." else "Publier en direct sans APK",
+                        ru = if (syncState.isPublishingCloudOta) "Публикация в облако..." else "Обновить контент у всех (без APK)"
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Button(
+                onClick = onSyncNow,
+                enabled = !syncState.isSyncing,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("admin_sync_github_button")
+            ) {
+                if (syncState.isSyncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White
+                    )
+                } else {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = if (syncState.isSyncing) "Синхронізація..." else "Перевірити оновлення на GitHub",
+                        de = if (syncState.isSyncing) "Synchronisiere..." else "Auf GitHub prüfen",
+                        en = if (syncState.isSyncing) "Syncing..." else "Check GitHub Updates Now",
+                        he = if (syncState.isSyncing) "מסנכרן..." else "בדוק עדכונים מ-GitHub",
+                        fr = if (syncState.isSyncing) "Synchronisation..." else "Vérifier les mises à jour GitHub",
+                        ru = if (syncState.isSyncing) "Синхронизация..." else "Проверить обновления на GitHub"
+                    ),
+                    color = Color.White
+                )
+            }
+
+            OutlinedButton(
+                onClick = onCopyPortalFeedJson,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("admin_copy_portal_feed_button")
+            ) {
+                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Скопіювати portal-feed.json для GitHub",
+                        de = "portal-feed.json für GitHub kopieren",
+                        en = "Copy portal-feed.json for GitHub",
+                        he = "העתק portal-feed.json ל-GitHub",
+                        fr = "Copier portal-feed.json pour GitHub",
+                        ru = "Скопировать portal-feed.json для GitHub"
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}

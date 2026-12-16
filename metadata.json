@@ -1,0 +1,6 @@
+{
+  "name": "YaHalyava",
+  "description": "German & multilingual deals, freebies, giveaways, product tests, and ad placement portal with Admin CMS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

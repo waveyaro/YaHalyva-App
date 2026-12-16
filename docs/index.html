@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light" data-device="pc">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FF5722" />
+  <meta name="description" content="YaHalyava — бесплатные пробники, розыгрыши, промокоды, украинский юмор и локальные партнёрские акции UA / DE для смартфонов, ПК и Smart TV." />
+  <title>YaHalyava — Світ Халяви, Скидок і Промокодів</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Adaptive Desktop/Tablet/TV Left Navigation Rail -->
+    <aside class="nav-rail" aria-label="Навігація">
+      <div class="rail-brand" title="YaHalyava">
+        <img src="icon.svg" alt="YaHalyava" class="brand-logo-sm" />
+      </div>
+      <nav class="rail-items">
+        <button class="rail-btn is-active focusable" data-nav="home" id="railHomeBtn">
+          <span class="nav-ico">🏠</span>
+          <span class="nav-lbl" data-i18n="nav_home">Шара</span>
+        </button>
+        <button class="rail-btn focusable" data-nav="saved" id="railSavedBtn">
+          <span class="nav-ico">🔖</span>
+          <span class="nav-lbl" data-i18n="nav_saved">Скарбничка</span>
+          <span class="badge-count" id="railSavedCount" hidden>0</span>
+        </button>
+        <button class="rail-btn focusable" data-nav="partners" id="railPartnersBtn">
+          <span class="nav-ico">🇺🇦</span>
+          <span class="nav-lbl" data-i18n="nav_partners">Партнери</span>
+        </button>
+        <button class="rail-btn focusable" data-nav="download" id="railDownloadBtn">
+          <span class="nav-ico">📲</span>
+          <span class="nav-lbl" data-i18n="nav_apk">Android APK</span>
+        </button>
+      </nav>
+      <div class="rail-footer">
+        <span class="device-pill" id="railDeviceBadge">💻 PC</span>
+      </div>
+    </aside>
+
+    <!-- Main Adaptive Content -->
+    <main class="main-stage" id="mainStage">
+      <div class="content-container">
+        <!-- Patriotic Top Strip -->
+        <div class="patriotic-banner" role="region" aria-label="Ukraine & Germany Support Banner">
+          <div class="ua-flag-stripe" aria-hidden="true"></div>
+          <div class="patriotic-text">
+            <strong>🇺🇦 Слава Україні!</strong>
+            <span data-i18n="patriotic_sub">Безкоштовні акції, пробники та локальні знижки UA &amp; DE в реальному часі</span>
+          </div>
+          <div class="device-switcher" role="group" aria-label="Адаптація під пристрій">
+            <button class="mode-chip focusable is-active" data-mode="auto" id="modeAutoBtn" title="Автоматично">Auto</button>
+            <button class="mode-chip focusable" data-mode="mobile" id="modeMobileBtn" title="Мобільний">📱</button>
+            <button class="mode-chip focusable" data-mode="pc" id="modePcBtn" title="ПК / Десктоп">💻</button>
+            <button class="mode-chip focusable" data-mode="tv" id="modeTvBtn" title="Smart TV (пульт)">📺 TV</button>
+          </div>
+        </div>
+
+        <!-- Top Header -->
+        <header class="portal-header">
+          <div class="brand-lockup">
+            <img src="icon.svg" alt="YaHalyava Logo" class="brand-logo" />
+            <div>
+              <div class="brand-title-row">
+                <h1 class="brand-name">YaHalyava</h1>
+                <span class="live-dot-badge" id="syncStatusBadge">● Live Sync</span>
+              </div>
+              <p class="brand-tagline" data-i18n="brand_tagline">Світ халяви, знижок і гумору • UA / DE</p>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button class="action-pill focusable" id="syncRefreshBtn" title="Оновити стрічку">
+              🔄 <span data-i18n="btn_refresh">Оновити</span>
+            </button>
+            <button class="action-pill focusable" id="themeToggleBtn" title="Тема">
+              🌙
+            </button>
+            <select class="lang-select focusable" id="languageSelect" aria-label="Мова">
+              <option value="uk">🇺🇦 UA</option>
+              <option value="de">🇩🇪 DE</option>
+              <option value="en">🇬🇧 EN</option>
+              <option value="ru">🌐 RU</option>
+            </select>
+            <a class="apk-cta-btn focusable" href="https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">
+              📲 <span data-i18n="btn_get_apk">Завантажити APK</span>
+            </a>
+          </div>
+        </header>
+
+        <!-- TV Navigation Helper Hint (only visible in TV mode) -->
+        <div class="tv-remote-bar" id="tvRemoteBar">
+          <span>📺 <strong data-i18n="tv_hint_title">Режим Smart TV активовано:</strong> <span data-i18n="tv_hint_body">керуйте стрілками пульта ◀ ▲ ▼ ▶ та кнопкою OK / Enter</span></span>
+        </div>
+
+        <!-- Home View -->
+        <section id="viewHome" class="view-section">
+          <!-- Search & Categories -->
+          <div class="search-row">
+            <div class="search-box">
+              <span class="search-icon" aria-hidden="true">🔍</span>
+              <input type="search" id="searchInput" class="focusable" placeholder="Пошук акцій, пробників, промокодів... (/)" autocomplete="off" />
+              <button class="clear-search-btn focusable" id="clearSearchBtn" hidden aria-label="Очистити пошук">✕</button>
+            </div>
+          </div>
+
+          <div class="category-chips" id="categoryChips" role="tablist"></div>
+
+          <!-- Ukrainian Humor Banner -->
+          <div class="humor-card focusable" tabindex="0" id="humorBanner">
+            <div class="humor-badge">🇺🇦 Халявний Гумор</div>
+            <p class="humor-quote" id="humorQuoteText"></p>
+            <button class="humor-next-btn focusable" id="nextJokeBtn">🎲 <span data-i18n="btn_next_joke">Ще жарт</span></button>
+          </div>
+
+          <!-- Featured Carousel / Spotlight -->
+          <div class="section-heading-row" id="featuredSectionHeader">
+            <h2 data-i18n="featured_title">Гаряча шара та партнери UA / DE 🔥</h2>
+            <span class="detected-device-tag" id="detectedDeviceTag">💻 PC</span>
+          </div>
+          <div class="featured-grid" id="featuredGrid"></div>
+
+          <!-- Main Adaptive Multi-Column Deal Feed -->
+          <div class="section-heading-row">
+            <h2 id="feedHeading" data-i18n="feed_title">Свіжі пропозиції та халява</h2>
+            <span class="deal-count-pill" id="dealCountPill">0</span>
+          </div>
+          <div class="deals-grid" id="dealsGrid"></div>
+        </section>
+
+        <!-- Saved View -->
+        <section id="viewSaved" class="view-section" hidden>
+          <div class="section-heading-row">
+            <h2 data-i18n="saved_title">Моя скарбничка шари 🔖</h2>
+            <span class="deal-count-pill" id="savedCountPill">0</span>
+          </div>
+          <div class="deals-grid" id="savedGrid"></div>
+        </section>
+
+        <!-- UA & DE Partners View -->
+        <section id="viewPartners" class="view-section" hidden>
+          <div class="section-heading-row">
+            <h2 data-i18n="partners_title">Українські та німецькі партнерські мережі</h2>
+          </div>
+          <div class="partners-grid" id="partnersGrid"></div>
+        </section>
+
+        <!-- Download / Multi-Device Install View -->
+        <section id="viewDownload" class="view-section" hidden>
+          <div class="install-card">
+            <div class="install-hero">
+              <img src="icon.svg" alt="YaHalyava" class="brand-logo-lg" />
+              <div>
+                <h2>YaHalyava Multi-Device</h2>
+                <p data-i18n="install_subtitle">Один портал для смартфонів Android, ПК, планшетів та Smart TV.</p>
+              </div>
+            </div>
+            <div class="install-grid">
+              <div class="device-guide-box">
+                <h3>📱 Android Смартфон / Планшет</h3>
+                <p data-i18n="guide_android">Завантажте актуальний APK напряму з GitHub Releases без Google Play або додайте сайт на головний екран.</p>
+                <a class="primary-btn focusable" href="https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">
+                  ⬇️ Завантажити YaHalyava.apk
+                </a>
+              </div>
+              <div class="device-guide-box">
+                <h3>💻 Персональний ПК / Ноутбук</h3>
+                <p data-i18n="guide_pc">Відкривайте сайт у будь-якому браузері (Chrome, Edge, Safari). Інтерфейс автоматично розширюється у 2–3 колонки з боковою панеллю.</p>
+                <button class="secondary-btn focusable" id="copySiteLinkBtn">🔗 Скопіювати посилання сайту</button>
+              </div>
+              <div class="device-guide-box">
+                <h3>📺 Smart TV / Android TV</h3>
+                <p data-i18n="guide_tv">Працює як у браузері Smart TV, так і через APK на Android TV / Google TV з підтримкою пульта (D-pad) та великим шрифтом.</p>
+                <button class="secondary-btn focusable" id="activateTvModeBtn">📺 Увімкнути TV-режим</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="portal-footer">
+          <span>YaHalyava Portal • Made in Ukraine 🇺🇦 • Yarovoy Studio</span>
+          <a href="https://github.com/waveyaro/YaHalyava-/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+        </footer>
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="Мобільна навігація">
+      <button class="bottom-btn is-active focusable" data-nav="home">
+        <span>🏠</span>
+        <small data-i18n="nav_home">Шара</small>
+      </button>
+      <button class="bottom-btn focusable" data-nav="saved">
+        <span>🔖</span>
+        <small data-i18n="nav_saved">Збережені</small>
+      </button>
+      <button class="bottom-btn focusable" data-nav="partners">
+        <span>🇺🇦</span>
+        <small data-i18n="nav_partners">Партнери</small>
+      </button>
+      <button class="bottom-btn focusable" data-nav="download">
+        <span>📲</span>
+        <small data-i18n="nav_apk">APK / TV</small>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Deal Detail Modal -->
+  <div class="modal-backdrop" id="dealModal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-top">
+        <span class="modal-region-pill" id="modalRegionPill" hidden></span>
+        <button class="modal-close focusable" id="modalCloseBtn" aria-label="Закрити">✕</button>
+      </div>
+      <div class="modal-banner" id="modalVisual"></div>
+      <div class="modal-body">
+        <div class="modal-meta">
+          <span class="modal-brand" id="modalBrand"></span>
+          <span class="modal-expiry" id="modalExpiry"></span>
+        </div>
+        <h2 id="modalTitle"></h2>
+        <p class="modal-summary" id="modalSummary"></p>
+        <pre class="modal-description" id="modalDescription"></pre>
+        <div class="modal-actions">
+          <button class="promo-copy-btn focusable" id="modalPromoBtn" hidden></button>
+          <a class="primary-btn focusable" id="modalOpenUrlBtn" href="#" target="_blank" rel="noopener noreferrer">Перейти до акції ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBanner" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

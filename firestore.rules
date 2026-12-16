@@ -1,0 +1,469 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'waveyaro@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAlertCategory(cat) {
+      return cat is string && cat in ['NEW_CONTENT', 'SITE_UPDATE', 'GIFT_INFO'];
+    }
+
+    function isValidUserSubscription(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             data.fcmToken is string && data.fcmToken.size() <= 512 &&
+             data.topicNewContent is bool &&
+             data.topicSiteUpdates is bool &&
+             data.topicGiftAlerts is bool &&
+             data.alertsEnabled is bool &&
+             (!('giftInterests' in data) || (data.giftInterests is string && data.giftInterests.size() <= 300)) &&
+             (!('birthdayDayMonth' in data) || (data.birthdayDayMonth is string && data.birthdayDayMonth.size() <= 20)) &&
+             (!('postalHint' in data) || (data.postalHint is string && data.postalHint.size() <= 250)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPersonalizedAlert(data, pathUserId) {
+      return data.userId is string && data.userId == pathUserId &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             isValidAlertCategory(data.category) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+             (!('dealId' in data) || data.dealId is int) &&
+             (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 64)) &&
+             (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 400)) &&
+             (!('giftTag' in data) || (data.giftTag is string && data.giftTag.size() <= 120)) &&
+             data.acknowledged is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSiteAlert(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             isValidAlertCategory(data.category) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+             (!('dealId' in data) || data.dealId is int) &&
+             (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 64)) &&
+             (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 400)) &&
+             data.published is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFeedbackType(t) {
+      return t is string && t in ['ISSUE', 'FEATURE'];
+    }
+
+    function isValidFeedbackCategory(c) {
+      return c is string && c in ['UI_UX', 'DEALS', 'ALERTS', 'UPDATES', 'OTHER'];
+    }
+
+    function isValidFeedbackStatus(s) {
+      return s is string && s in ['NEW', 'IN_REVIEW', 'PLANNED', 'RESOLVED', 'CLOSED'];
+    }
+
+    function isValidFeedbackEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+             (!('authorEmail' in data) || (data.authorEmail is string && data.authorEmail.size() <= 160)) &&
+             isValidFeedbackType(data.type) &&
+             isValidFeedbackCategory(data.category) &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 10 && data.message.size() <= 2000 &&
+             (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 40)) &&
+             isValidFeedbackStatus(data.status) &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+              data.createdAt is timestamp && data.createdAt <= request.time &&
+              data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudBookmark(data, pathUserId, pathBookmarkId) {
+      return data.userId is string && data.userId == pathUserId &&
+             data.bookmarkKey is string && data.bookmarkKey == pathBookmarkId &&
+             isValidId(data.bookmarkKey) &&
+             data.dealId is int && data.dealId >= 0 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 120)) &&
+             (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 64)) &&
+             (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHunterArchetype(key) {
+      return key is string && key in [
+        'sparfuchs',
+        'rabatt_ritter',
+        'gratis_guru',
+        'schnaeppchen_ninja',
+        'gutschein_graf'
+      ];
+    }
+
+    function isValidHunterBadge(data, pathUserId, pathBadgeId) {
+      return data.userId is string && data.userId == pathUserId &&
+             data.archetypeKey is string && data.archetypeKey == pathBadgeId &&
+             isValidHunterArchetype(data.archetypeKey) &&
+             data.germanTitle is string && data.germanTitle.size() >= 3 && data.germanTitle.size() <= 100 &&
+             data.badgeLabel is string && data.badgeLabel.size() >= 3 && data.badgeLabel.size() <= 60 &&
+             data.badgeEmoji is string && data.badgeEmoji.size() >= 1 && data.badgeEmoji.size() <= 16 &&
+             data.germanMotto is string && data.germanMotto.size() >= 5 && data.germanMotto.size() <= 280 &&
+             data.timesEarned is int && data.timesEarned >= 1 && data.timesEarned <= 10000 &&
+             data.equipped is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPortalContentType(t) {
+      return t is string && t in ['DEAL', 'AD', 'GIVEAWAY', 'MENU_INFO', 'ANNOUNCEMENT'];
+    }
+
+    function isValidPortalContent(data) {
+      return data.syncKey is string && data.syncKey.size() >= 1 && data.syncKey.size() <= 120 && data.syncKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+             isValidPortalContentType(data.itemType) &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.summary is string && data.summary.size() <= 400 &&
+             data.body is string && data.body.size() <= 4000 &&
+             data.published is bool &&
+             data.featured is bool &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 64)) &&
+             (!('badge' in data) || (data.badge is string && data.badge.size() <= 32)) &&
+             (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 120)) &&
+             (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 64)) &&
+             (!('targetUrl' in data) || (data.targetUrl is string && data.targetUrl.size() <= 500)) &&
+             (!('imageUri' in data) || (data.imageUri is string && data.imageUri.size() <= 500)) &&
+             (!('expiresAtLabel' in data) || (data.expiresAtLabel is string && data.expiresAtLabel.size() <= 120)) &&
+             (!('slot' in data) || (data.slot is string && data.slot.size() <= 40)) &&
+             (!('adType' in data) || (data.adType is string && data.adType.size() <= 40)) &&
+             (!('ctaLabel' in data) || (data.ctaLabel is string && data.ctaLabel.size() <= 80)) &&
+             (!('accentColor' in data) || (data.accentColor is string && data.accentColor.size() <= 32)) &&
+             (!('emoji' in data) || (data.emoji is string && data.emoji.size() <= 16)) &&
+             (!('minPointsRequired' in data) || (data.minPointsRequired is int && data.minPointsRequired >= 0 && data.minPointsRequired <= 100000)) &&
+             (!('heightDp' in data) || (data.heightDp is int && data.heightDp >= 60 && data.heightDp <= 320)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'fcmToken',
+                         'topicNewContent', 'topicSiteUpdates', 'topicGiftAlerts',
+                         'alertsEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'fcmToken',
+                         'topicNewContent', 'topicSiteUpdates', 'topicGiftAlerts',
+                         'alertsEnabled', 'giftInterests', 'birthdayDayMonth', 'postalHint',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserSubscription(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserSubscription(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isOwner(userId) || isAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'fcmToken',
+                         'topicNewContent', 'topicSiteUpdates', 'topicGiftAlerts',
+                         'alertsEnabled', 'giftInterests', 'birthdayDayMonth', 'postalHint',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /alerts/{alertId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(alertId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(alertId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().senderUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'senderUid', 'category', 'title', 'body',
+                           'acknowledged', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'senderUid', 'category', 'title', 'body',
+                           'dealId', 'promoCode', 'targetUrl', 'giftTag',
+                           'acknowledged', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPersonalizedAlert(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(alertId) &&
+                         isValidPersonalizedAlert(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'updatedAt'])) ||
+                           isAdmin()
+                         );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(alertId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /hunter_badges/{badgeId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(badgeId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(badgeId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'archetypeKey', 'germanTitle', 'badgeLabel',
+                           'badgeEmoji', 'germanMotto', 'timesEarned', 'equipped',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'archetypeKey', 'germanTitle', 'badgeLabel',
+                           'badgeEmoji', 'germanMotto', 'timesEarned', 'equipped',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidHunterBadge(incoming(), userId, badgeId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(badgeId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidHunterBadge(incoming(), userId, badgeId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().archetypeKey == existing().archetypeKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'germanTitle', 'badgeLabel', 'badgeEmoji', 'germanMotto',
+                           'timesEarned', 'equipped', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(badgeId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(bookmarkId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         incoming().bookmarkKey == bookmarkId &&
+                         incoming().keys().hasAll([
+                           'userId', 'bookmarkKey', 'dealId', 'title', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'bookmarkKey', 'dealId', 'title',
+                           'brandName', 'promoCode', 'targetUrl',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCloudBookmark(incoming(), userId, bookmarkId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(bookmarkId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidCloudBookmark(incoming(), userId, bookmarkId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().bookmarkKey == existing().bookmarkKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dealId', 'title', 'brandName', 'promoCode', 'targetUrl', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /site_alerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && (
+        existing().published == true ||
+        existing().authorUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().published == true ||
+        existing().authorUid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(alertId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'authorUid', 'category', 'title', 'body',
+                         'published', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorUid', 'category', 'title', 'body',
+                         'dealId', 'promoCode', 'targetUrl', 'published',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSiteAlert(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(alertId) &&
+                       isValidSiteAlert(incoming()) &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (existing().authorUid == request.auth.uid || isAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'category', 'title', 'body', 'dealId', 'promoCode', 'targetUrl', 'published', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(alertId) && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    match /feedback/{feedbackId} {
+      allow get: if isSignedIn() && isValidId(feedbackId) && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(feedbackId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'NEW' &&
+                       !('adminNote' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId', 'authorName', 'type', 'category',
+                         'title', 'message', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'authorName', 'authorEmail', 'type', 'category',
+                         'title', 'message', 'appVersion', 'status', 'adminNote',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidFeedbackEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(feedbackId) &&
+                       isValidFeedbackEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'NEW' &&
+                           incoming().status == 'NEW' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'type', 'category', 'title', 'message', 'appVersion', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(feedbackId) && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    match /portal_content/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (
+        existing().published == true ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().published == true ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(itemId) &&
+                       isAdmin() &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().syncKey == itemId &&
+                       incoming().keys().hasAll([
+                         'syncKey', 'itemType', 'authorUid', 'title', 'summary', 'body',
+                         'published', 'featured', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'syncKey', 'itemType', 'authorUid', 'title', 'summary', 'body',
+                         'published', 'featured', 'category', 'badge', 'brandName',
+                         'promoCode', 'targetUrl', 'imageUri', 'expiresAtLabel',
+                         'slot', 'adType', 'ctaLabel', 'accentColor', 'emoji',
+                         'minPointsRequired', 'heightDp', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPortalContent(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(itemId) &&
+                       isAdmin() &&
+                       isValidPortalContent(incoming()) &&
+                       incoming().syncKey == existing().syncKey &&
+                       incoming().itemType == existing().itemType &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'summary', 'body', 'published', 'featured',
+                         'category', 'badge', 'brandName', 'promoCode', 'targetUrl',
+                         'imageUri', 'expiresAtLabel', 'slot', 'adType', 'ctaLabel',
+                         'accentColor', 'emoji', 'minPointsRequired', 'heightDp', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(itemId) && isAdmin();
+    }
+  }
+}

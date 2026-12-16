@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">YaHalyava</string>
+    <string name="cd_brand_logo">YaHalyava logo</string>
+    <string name="cd_search">Search deals</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_admin_panel">Admin panel</string>
+    <string name="cd_language_switch">Switch language</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_share_deal">Share deal</string>
+    <string name="cd_bookmark_deal">Save deal</string>
+    <string name="cd_deal_image">Offer preview image</string>
+    <string name="cd_ad_banner">Advertisement banner</string>
+    <string name="cd_edit_item">Edit item</string>
+    <string name="cd_delete_item">Delete item</string>
+    <string name="cd_pick_image">Pick image from gallery</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_notifications_bell">Real-time alerts and notifications</string>
+    <string name="cd_smart_search">AI smart search and match</string>
+    <string name="cd_dismiss_banner">Dismiss banner</string>
+    <string name="cd_feedback">Feedback and bug reports</string>
+    <string name="cd_hunter_quiz">Halyava Hunter Personality Quiz</string>
+    <string name="cd_ai_assistant">AI Halyava Assistant</string>
+    <string name="cd_open_partner_cabinet">Open partner network website</string>
+</resources>

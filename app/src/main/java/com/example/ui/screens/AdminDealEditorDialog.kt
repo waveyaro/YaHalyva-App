@@ -1,0 +1,595 @@
+package com.example.ui.screens
+
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.R
+import com.example.data.model.DealBadge
+import com.example.data.model.DealCategory
+import com.example.data.model.DealEntity
+import com.example.data.model.PortalLanguage
+import com.example.data.model.SponsoredPartnerRegion
+import com.example.ui.AdminAiDraftState
+import com.example.ui.PortalText
+import com.example.ui.components.DealMediaImage
+import com.example.ui.components.FeaturedSponsoredDealCard
+import com.example.ui.theme.CoralPrimary
+import com.example.ui.theme.EmeraldSecondary
+
+@Composable
+fun AdminDealEditorDialog(
+    initialDeal: DealEntity?,
+    language: PortalLanguage,
+    onDismiss: () -> Unit,
+    onSave: (DealEntity) -> Unit,
+    adminAiDraftState: AdminAiDraftState = AdminAiDraftState.Idle,
+    onGenerateAiCopy: (title: String, brand: String, url: String, promoCode: String) -> Unit = { _, _, _, _ -> },
+    onResetAiDraft: () -> Unit = {}
+) {
+    val context = LocalContext.current
+
+    var title by remember { mutableStateOf(initialDeal?.title.orEmpty()) }
+    var brandName by remember { mutableStateOf(initialDeal?.brandName.orEmpty()) }
+    var summary by remember { mutableStateOf(initialDeal?.summary.orEmpty()) }
+    var description by remember { mutableStateOf(initialDeal?.description.orEmpty()) }
+    var category by remember {
+        mutableStateOf(
+            DealCategory.fromName(initialDeal?.category ?: DealCategory.GRATISPROBEN.name)
+                .let { if (it == DealCategory.ALL) DealCategory.GRATISPROBEN else it }
+        )
+    }
+    var badge by remember {
+        mutableStateOf(DealBadge.fromName(initialDeal?.badge ?: DealBadge.GRATIS.name))
+    }
+    var promoCode by remember { mutableStateOf(initialDeal?.promoCode.orEmpty()) }
+    var targetUrl by remember { mutableStateOf(initialDeal?.targetUrl.orEmpty()) }
+    var expiresAtLabel by remember { mutableStateOf(initialDeal?.expiresAtLabel.orEmpty()) }
+    var imageUri by remember { mutableStateOf(initialDeal?.imageUri ?: "drawable:img_deal_samples") }
+    var isFeatured by remember { mutableStateOf(initialDeal?.isFeatured ?: false) }
+    var isPublished by remember { mutableStateOf(initialDeal?.isPublished ?: true) }
+    var sponsoredRegion by remember { mutableStateOf(SponsoredPartnerRegion.fromDeal(initialDeal)) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        onResetAiDraft()
+    }
+
+    LaunchedEffect(adminAiDraftState) {
+        if (adminAiDraftState is AdminAiDraftState.Ready) {
+            summary = adminAiDraftState.summary
+            description = adminAiDraftState.description
+            validationError = null
+        } else if (adminAiDraftState is AdminAiDraftState.Error) {
+            validationError = adminAiDraftState.message
+        }
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            imageUri = uri.toString()
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (initialDeal == null) {
+                            PortalText.tr(language, "Додати матеріал", "Neues Material", "Add Material", "הוסף מבצע", "Ajouter une offre", "Добавить материал")
+                        } else {
+                            PortalText.tr(language, "Редагувати матеріал", "Material bearbeiten", "Edit Material", "ערוך מבצע", "Modifier l'offre", "Редактировать материал")
+                        },
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_back))
+                    }
+                }
+
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Партнерський статус / Шаблони локальних акцій",
+                        de = "Partner-Status / Lokale Deal-Vorlagen",
+                        en = "Sponsored Partner Status / Local Templates",
+                        he = "סטטוס שותף ממומן / תבניות מקומיות",
+                        fr = "Statut partenaire / Modèles locaux",
+                        ru = "Партнёрский статус / Шаблоны локальных акций"
+                    ),
+                    style = MaterialTheme.typography.labelLarge
+                )
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SponsoredPartnerRegion.entries.forEach { region ->
+                        FilterChip(
+                            selected = sponsoredRegion == region,
+                            onClick = {
+                                sponsoredRegion = region
+                                if (region != SponsoredPartnerRegion.NONE) {
+                                    isFeatured = true
+                                }
+                            },
+                            label = { Text(region.label(language)) },
+                            modifier = Modifier.testTag("deal_sponsored_region_${region.name}")
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            sponsoredRegion = SponsoredPartnerRegion.UKRAINE
+                            isFeatured = true
+                            isPublished = true
+                            category = DealCategory.GUTSCHEINE
+                            badge = DealBadge.TOP
+                            brandName = "Локальний Партнер UA"
+                            title = "🇺🇦 Партнерська знижка -25% + доставка по Україні"
+                            summary = "Локальний український партнер: спеціальний промокод для користувачів YaHalyava."
+                            description = "1. Скопіюйте промокод нижче.\n2. Перейдіть на сайт локального українського партнера.\n3. Отримайте бонус або знижку при оформленні замовлення."
+                            promoCode = "HALYAVAUA"
+                            expiresAtLabel = "Актуально зараз"
+                            imageUri = "drawable:img_hero_promo"
+                            if (targetUrl.isBlank()) targetUrl = "https://www.salesdoubler.com.ua"
+                            validationError = null
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("deal_template_ua_partner")
+                    ) {
+                        Text(
+                            PortalText.tr(language, "🇺🇦 Шаблон UA", "🇺🇦 UA Vorlage", "🇺🇦 UA Template", "🇺🇦 תבנית UA", "🇺🇦 Modèle UA", "🇺🇦 Шаблон UA"),
+                            maxLines = 1
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            sponsoredRegion = SponsoredPartnerRegion.GERMANY
+                            isFeatured = true
+                            isPublished = true
+                            category = DealCategory.GUTSCHEINE
+                            badge = DealBadge.HOT
+                            brandName = "Lokaler Partner DE"
+                            title = "🇩🇪 20 € Rabatt + Gratis Versand bei Partner-Shops"
+                            summary = "Локальна пропозиція в Німеччині: ексклюзивний бонус і безкоштовна доставка."
+                            description = "1. Gutscheincode kopieren.\n2. Zum deutschen Partner-Shop wechseln.\n3. Im Warenkorb einlösen und sofort sparen!"
+                            promoCode = "SPARDE20"
+                            expiresAtLabel = "Nur kurze Zeit"
+                            imageUri = "drawable:img_ad_banner_de"
+                            if (targetUrl.isBlank()) targetUrl = "https://www.google.com/search?q=gutscheine+deutschland"
+                            validationError = null
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("deal_template_de_partner")
+                    ) {
+                        Text(
+                            PortalText.tr(language, "🇩🇪 Шаблон DE", "🇩🇪 DE Vorlage", "🇩🇪 DE Template", "🇩🇪 תבנית DE", "🇩🇪 Modèle DE", "🇩🇪 Шаблон DE"),
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                DealMediaImage(
+                    imageUri = imageUri,
+                    contentDescription = stringResource(R.string.cd_deal_image),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                    contentScale = ContentScale.Crop
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(PortalText.tr(language, "Обрати фото з галереї", "Bild wählen", "Pick from gallery", "בחר תמונה מהגלריה", "Choisir une image", "Выбрать из галереи"))
+                }
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "drawable:img_deal_samples" to "Proben",
+                        "drawable:img_deal_prizes" to "Prizes",
+                        "drawable:img_hero_promo" to "Promo",
+                        "drawable:img_ad_banner_de" to "Banner"
+                    ).forEach { (presetUri, label) ->
+                        FilterChip(
+                            selected = imageUri == presetUri,
+                            onClick = { imageUri = presetUri },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = imageUri,
+                    onValueChange = { imageUri = it },
+                    label = { Text(PortalText.tr(language, "URL картинки", "Bild-URL", "Image URL", "כתובת תמונה", "URL de l'image", "URL картинки")) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        validationError = null
+                    },
+                    label = { Text(PortalText.tr(language, "Заголовок *", "Titel *", "Title *", "כותרת *", "Titre *", "Заголовок *")) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("editor_deal_title")
+                )
+
+                OutlinedTextField(
+                    value = brandName,
+                    onValueChange = { brandName = it },
+                    label = { Text(PortalText.tr(language, "Бренд / Магазин", "Marke / Shop", "Brand / Store", "מותג / חנות", "Marque", "Бренд / Магазин")) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = PortalText.tr(language, "Категорія", "Kategorie", "Category", "קטגוריה", "Catégorie", "Категория"),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DealCategory.editableCategories.forEach { cat ->
+                        FilterChip(
+                            selected = category == cat,
+                            onClick = { category = cat },
+                            label = { Text(cat.label(language)) }
+                        )
+                    }
+                }
+
+                Text(
+                    text = PortalText.tr(language, "Бейдж", "Badge", "Badge", "תג", "Badge", "Бейдж"),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DealBadge.entries.forEach { b ->
+                        FilterChip(
+                            selected = badge == b,
+                            onClick = { badge = b },
+                            label = {
+                                Text(
+                                    if (b == DealBadge.NONE) "-" else b.label(language)
+                                )
+                            }
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { onGenerateAiCopy(title, brandName, targetUrl, promoCode) },
+                    enabled = adminAiDraftState !is AdminAiDraftState.Loading,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("editor_generate_ai_copy_btn")
+                ) {
+                    if (adminAiDraftState is AdminAiDraftState.Loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = EmeraldSecondary
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = EmeraldSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        PortalText.tr(
+                            language,
+                            uk = "✨ Згенерувати гуморний опис ІІ",
+                            de = "✨ KI-Text mit Humor generieren",
+                            en = "✨ Generate witty AI copy",
+                            he = "✨ צור תיאור מצחיק ב-AI",
+                            fr = "✨ Générer un texte IA drôle",
+                            ru = "✨ Сгенерировать описание с юмором (ИИ)"
+                        ),
+                        color = EmeraldSecondary
+                    )
+                }
+
+                OutlinedTextField(
+                    value = summary,
+                    onValueChange = { summary = it },
+                    label = { Text(PortalText.tr(language, "Короткий опис *", "Kurzbeschreibung *", "Short Summary *", "תיאור קצר *", "Résumé *", "Краткое описание *")) },
+                    minLines = 2,
+                    maxLines = 3,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("editor_deal_summary")
+                )
+
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text(PortalText.tr(language, "Повний текст і кроки", "Vollständiger Text", "Full Details & Steps", "פרטים מלאים", "Description complète", "Полный текст и шаги")) },
+                    minLines = 4,
+                    maxLines = 7,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = promoCode,
+                        onValueChange = { promoCode = it },
+                        label = { Text(PortalText.tr(language, "Промокод", "Code", "Promo Code", "קוד קופון", "Code promo", "Промокод")) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = expiresAtLabel,
+                        onValueChange = { expiresAtLabel = it },
+                        label = { Text(PortalText.tr(language, "Термін дії", "Gültig bis", "Expires", "תוקף", "Expire le", "Срок")) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = targetUrl,
+                    onValueChange = { targetUrl = it },
+                    label = { Text("URL (https://...)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(PortalText.tr(language, "Опубліковано", "Veröffentlicht", "Published", "פורסם", "Publié", "Опубликовано"))
+                            Switch(checked = isPublished, onCheckedChange = { isPublished = it })
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(PortalText.tr(language, "Закріпити в топі", "Hervorheben", "Featured", "מומלץ", "À la une", "В главные акции"))
+                            Switch(checked = isFeatured, onCheckedChange = { isFeatured = it })
+                        }
+                    }
+                }
+
+                if (sponsoredRegion != SponsoredPartnerRegion.NONE && title.isNotBlank()) {
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Попередній перегляд партнерської картки",
+                            de = "Live-Vorschau Partner-Karte",
+                            en = "Sponsored Card Live Preview",
+                            he = "תצוגה מקדימה של כרטיס שותף",
+                            fr = "Aperçu carte partenaire",
+                            ru = "Предпросмотр партнёрской карточки"
+                        ),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    FeaturedSponsoredDealCard(
+                        deal = DealEntity(
+                            id = initialDeal?.id ?: 0L,
+                            title = title.trim(),
+                            summary = summary.ifBlank { title.trim() },
+                            description = description,
+                            category = category.name,
+                            badge = badge.name,
+                            brandName = brandName.ifBlank { "YaHalyava Partner" },
+                            promoCode = promoCode.trim(),
+                            targetUrl = targetUrl.trim(),
+                            imageUri = imageUri.trim(),
+                            expiresAtLabel = expiresAtLabel.trim(),
+                            isFeatured = isFeatured,
+                            isPublished = isPublished,
+                            viewsCount = initialDeal?.viewsCount ?: 0,
+                            syncKey = SponsoredPartnerRegion.applyToSyncKey(
+                                existingSyncKey = initialDeal?.syncKey.orEmpty(),
+                                region = sponsoredRegion,
+                                fallbackId = initialDeal?.id ?: 0L
+                            )
+                        ),
+                        region = sponsoredRegion,
+                        language = language,
+                        onCardClick = {},
+                        onBookmarkClick = {},
+                        onCopyPromoCode = {},
+                        onClaimOffer = {}
+                    )
+                }
+
+                if (validationError != null) {
+                    Text(
+                        text = validationError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        if (title.isBlank() || summary.isBlank()) {
+                            validationError = PortalText.tr(
+                                language,
+                                uk = "Заповніть заголовок і короткий опис.",
+                                de = "Bitte Titel und Kurzbeschreibung ausfüllen.",
+                                en = "Please enter title and summary.",
+                                he = "נא למלא כותרת ותיאור קצר.",
+                                fr = "Veuillez remplir le titre et le résumé.",
+                                ru = "Заполните заголовок и краткое описание."
+                            )
+                            return@Button
+                        }
+                        val now = System.currentTimeMillis()
+                        val resolvedSyncKey = SponsoredPartnerRegion.applyToSyncKey(
+                            existingSyncKey = initialDeal?.syncKey.orEmpty(),
+                            region = sponsoredRegion,
+                            fallbackId = initialDeal?.id ?: 0L,
+                            now = now
+                        )
+                        onSave(
+                            DealEntity(
+                                id = initialDeal?.id ?: 0L,
+                                title = title.trim(),
+                                summary = summary.trim(),
+                                description = description.trim().ifBlank { summary.trim() },
+                                category = category.name,
+                                badge = badge.name,
+                                brandName = brandName.trim().ifBlank { "YaHalyava" },
+                                promoCode = promoCode.trim(),
+                                targetUrl = targetUrl.trim(),
+                                imageUri = imageUri.trim(),
+                                expiresAtLabel = expiresAtLabel.trim(),
+                                isFeatured = isFeatured,
+                                isPublished = isPublished,
+                                isBookmarked = initialDeal?.isBookmarked ?: false,
+                                viewsCount = initialDeal?.viewsCount ?: 0,
+                                createdAt = initialDeal?.createdAt ?: now,
+                                syncKey = resolvedSyncKey
+                            )
+                        )
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("save_deal_button")
+                ) {
+                    Text(
+                        text = PortalText.tr(language, "Зберегти матеріал", "Material speichern", "Save Material", "שמור מבצע", "Enregistrer", "Сохранить материал"),
+                        color = Color.White
+                    )
+                }
+            }
+        }
+    }
+}

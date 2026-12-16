@@ -1,0 +1,46 @@
+{
+  "feedVersion": 2,
+  "updatedAt": "2026-12-12T04:00:00Z",
+  "announcement": {
+    "id": "ota_live_sync_2026_12",
+    "title": "🚀 Автооновлення контенту і матеріалів без переустановки APK",
+    "message": "Нові акції, банери, розіграші та інфо-матеріали YaHalyava тепер оновлюються автоматично в реальному часі.",
+    "targetUrl": "https://yarprint.pp.ua/?lang=uk",
+    "isActive": false
+  },
+  "deals": [
+    {
+      "syncKey": "gh_deal_yarprint_live",
+      "title": "YarPrint & YaHalyava: Стильний друк і бонуси на кожен день",
+      "summary": "Автоматично синхронізована пропозиція — ексклюзивні принти, подарунки та промокод YARSTYLE.",
+      "description": "Офіційна пропозиція партнера YaHalyava:\n1. Заходь на сайт за кнопкою нижче.\n2. Обирай футболки, худі, чашки або еко-шопери.\n3. Використовуй промокод YARSTYLE для спеціальної знижки та бонусів.",
+      "category": "GUTSCHEINE",
+      "badge": "TOP",
+      "brandName": "YarPrint Studio",
+      "promoCode": "YARSTYLE",
+      "targetUrl": "https://yarprint.pp.ua/?lang=uk",
+      "imageUri": "drawable:img_hero_promo",
+      "expiresAtLabel": "Оновлюється автоматично",
+      "isFeatured": true,
+      "isPublished": true
+    }
+  ],
+  "ads": [],
+  "giveaways": [],
+  "menuItems": [
+    {
+      "syncKey": "gh_menu_ota_guide",
+      "title": "Живі оновлення та матеріали YaHalyava",
+      "subtitle": "Інформація та акції оновлюються автоматично без скачування APK",
+      "iconKey": "AUTO_AWESOME",
+      "actionType": "INFO_PAGE",
+      "actionValue": "https://yarprint.pp.ua/?lang=uk",
+      "imageUri": "drawable:img_hero_promo",
+      "bodyText": "Усі нові публікації, промокоди, партнерські банери, умови розіграшів та довідкові матеріали доставляються на пристрій автоматично.\n\nВам не потрібно щоразу завантажувати та перевстановлювати APK — достатньо відкрити додаток.",
+      "ctaLabel": "Відкрити сайт партнера",
+      "sortOrder": 100,
+      "isVisible": true,
+      "isPublished": true
+    }
+  ]
+}

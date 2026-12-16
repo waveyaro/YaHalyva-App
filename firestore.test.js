@@ -1,0 +1,761 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const ALICE_UID = "alice_uid_123";
+const BOB_UID = "bob_uid_456";
+const ADMIN_UID = "admin_uid_999";
+
+const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) {
+    await testEnv.cleanup();
+  }
+});
+
+beforeEach(async () => {
+  if (testEnv) {
+    await testEnv.clearFirestore();
+  }
+});
+
+test("Unauthenticated users cannot read or write any collection", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const now = new Date(Date.now() - 1000);
+
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("alerts").get());
+  await assertFails(unauthDb.collection("site_alerts").where("published", "==", true).get());
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Anon",
+      fcmToken: "tok_123",
+      topicNewContent: true,
+      topicSiteUpdates: true,
+      topicGiftAlerts: true,
+      alertsEnabled: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+});
+
+test("Authenticated owner: valid FCM subscription create & partial update succeed; cross-user PII and spoofing fail", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  // Mirror Kotlin create payload (NO @DocumentId `id` field)
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      email: "alice@example.com",
+      fcmToken: "fcm_token_alice_v1",
+      topicNewContent: true,
+      topicSiteUpdates: true,
+      topicGiftAlerts: true,
+      alertsEnabled: true,
+      giftInterests: "Coffee, Stickers",
+      birthdayDayMonth: "19.12",
+      postalHint: "Kyiv NP #12",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Owner partial update succeeds
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      fcmToken: "fcm_token_alice_v2",
+      topicSiteUpdates: false,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Bob cannot read or list Alice's PII subscription doc
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(bobDb.collection("users").get());
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).update({
+      fcmToken: "hijacked",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Ghost field & future timestamp rejected
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      isAdmin: true,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(
+    bobDb.collection("users").doc(BOB_UID).set({
+      userId: BOB_UID,
+      displayName: "Bob",
+      fcmToken: "tok",
+      topicNewContent: true,
+      topicSiteUpdates: true,
+      topicGiftAlerts: true,
+      alertsEnabled: true,
+      createdAt: new Date(Date.now() + 60000),
+      updatedAt: new Date(Date.now() + 60000),
+    })
+  );
+});
+
+test("Email spoofing with unverified admin email is rejected", async () => {
+  const created = new Date(Date.now() - 10000);
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      fcmToken: "tok",
+      topicNewContent: true,
+      topicSiteUpdates: true,
+      topicGiftAlerts: true,
+      alertsEnabled: true,
+      createdAt: created,
+      updatedAt: created,
+    });
+  });
+
+  const spoofedAdminDb = testEnv.authenticatedContext("spoof_uid", {
+    email: "waveyaro@gmail.com",
+    email_verified: false,
+  }).firestore();
+  await assertFails(spoofedAdminDb.collection("users").doc(ALICE_UID).get());
+
+  const verifiedAdminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  await assertSucceeds(verifiedAdminDb.collection("users").doc(ALICE_UID).get());
+});
+
+test("User-scoped personalized gift alerts: owner reads/acknowledges, admin dispatches, cross-user denied", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  // Admin creates personalized gift alert for Alice
+  await assertSucceeds(
+    adminDb.collection("users").doc(ALICE_UID).collection("alerts").doc("gift_alert_1").set({
+      userId: ALICE_UID,
+      senderUid: ADMIN_UID,
+      category: "GIFT_INFO",
+      title: "You won a New Year Coffee Box!",
+      body: "Shipping to Kyiv NP #12 is scheduled.",
+      dealId: 0,
+      promoCode: "GIFT2026",
+      giftTag: "Giveaway Winner",
+      acknowledged: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Alice lists her own alerts and marks acknowledged
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("alerts").get());
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("alerts").doc("gift_alert_1").update({
+      acknowledged: true,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Alice cannot tamper with alert title/giftTag (only acknowledged/updatedAt allowed for non-admin owner)
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("alerts").doc("gift_alert_1").update({
+      title: "Give me 100 iPhones",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Bob cannot read or write Alice's alerts
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("alerts").get());
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("alerts").doc("fake_1").set({
+      userId: ALICE_UID,
+      senderUid: BOB_UID,
+      category: "GIFT_INFO",
+      title: "Fake",
+      body: "Fake",
+      acknowledged: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+});
+
+test("Site broadcast alerts: filtered published query succeeds, unfiltered fails, author isolation holds", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  await assertSucceeds(
+    aliceDb.collection("site_alerts").doc("site_alert_1").set({
+      authorUid: ALICE_UID,
+      category: "NEW_CONTENT",
+      title: "Fresh yarprint.pp.ua Freebies",
+      body: "New promo codes added today!",
+      dealId: 3,
+      promoCode: "YARFREE",
+      targetUrl: "https://yarprint.pp.ua",
+      published: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Filtered query matching rule succeeds
+  await assertSucceeds(
+    bobDb.collection("site_alerts").where("published", "==", true).get()
+  );
+
+  // Unfiltered list query fails
+  await assertFails(bobDb.collection("site_alerts").get());
+
+  // Bob cannot overwrite Alice's site alert
+  await assertFails(
+    bobDb.collection("site_alerts").doc("site_alert_1").update({
+      title: "Hacked",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Alice can update her own alert
+  await assertSucceeds(
+    aliceDb.collection("site_alerts").doc("site_alert_1").update({
+      title: "Updated Freebies Alert",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+});
+
+test("Feedback collection: unauthenticated denied, owner creates/reads own, cross-user denied, admin reviews", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const spoofedAdminDb = testEnv.authenticatedContext("spoof_admin", {
+    email: "waveyaro@gmail.com",
+    email_verified: false,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  // Unauthenticated read/write fails
+  await assertFails(unauthDb.collection("feedback").get());
+  await assertFails(
+    unauthDb.collection("feedback").doc("fb_unauth").set({
+      userId: ALICE_UID,
+      authorName: "Anon",
+      type: "ISSUE",
+      category: "UI_UX",
+      title: "Broken button",
+      message: "Cannot tap button on home screen.",
+      status: "NEW",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Owner cannot pre-set RESOLVED status, adminNote, @DocumentId id, or future timestamp
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_bad_status").set({
+      userId: ALICE_UID,
+      authorName: "Alice",
+      type: "ISSUE",
+      category: "DEALS",
+      title: "Bad status",
+      message: "Trying to skip status workflow.",
+      status: "RESOLVED",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_bad_note").set({
+      userId: ALICE_UID,
+      authorName: "Alice",
+      type: "FEATURE",
+      category: "ALERTS",
+      title: "Pre-filled adminNote",
+      message: "Trying to spoof adminNote on create.",
+      status: "NEW",
+      adminNote: "Approved by myself",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_bad_id").set({
+      id: "fb_bad_id",
+      userId: ALICE_UID,
+      authorName: "Alice",
+      type: "ISSUE",
+      category: "OTHER",
+      title: "Has document id key",
+      message: "Must reject payload containing @DocumentId id field.",
+      status: "NEW",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_future").set({
+      userId: ALICE_UID,
+      authorName: "Alice",
+      type: "ISSUE",
+      category: "OTHER",
+      title: "Future time",
+      message: "Timestamp in future must fail.",
+      status: "NEW",
+      createdAt: new Date(Date.now() + 60000),
+      updatedAt: new Date(Date.now() + 60000),
+    })
+  );
+
+  // Valid Kotlin-mirrored create payload succeeds (NO id, optional fields omitted when blank)
+  await assertSucceeds(
+    aliceDb.collection("feedback").doc("fb_1").set({
+      userId: ALICE_UID,
+      authorName: "Alice",
+      authorEmail: "alice@example.com",
+      type: "FEATURE",
+      category: "DEALS",
+      title: "Add price history graph",
+      message: "Would love to see how deal discounts changed over the last 30 days.",
+      appVersion: "1.0",
+      status: "NEW",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Owner filtered query succeeds; unfiltered query fails
+  await assertSucceeds(
+    aliceDb.collection("feedback").where("userId", "==", ALICE_UID).get()
+  );
+  await assertFails(aliceDb.collection("feedback").get());
+
+  // Cross-user read & write fail (protects authorEmail PII)
+  await assertFails(bobDb.collection("feedback").doc("fb_1").get());
+  await assertFails(bobDb.collection("feedback").where("userId", "==", ALICE_UID).get());
+  await assertFails(
+    bobDb.collection("feedback").doc("fb_1").update({
+      title: "Hijacked",
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+
+  // Owner cannot escalate status or edit adminNote
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_1").update({
+      status: "PLANNED",
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+
+  // Owner can edit content while status is NEW
+  await assertSucceeds(
+    aliceDb.collection("feedback").doc("fb_1").update({
+      title: "Add 30-day deal price chart",
+      updatedAt: new Date(Date.now() - 1500),
+    })
+  );
+
+  // Unverified admin email spoof rejected
+  await assertFails(spoofedAdminDb.collection("feedback").get());
+  await assertFails(
+    spoofedAdminDb.collection("feedback").doc("fb_1").update({
+      status: "IN_REVIEW",
+      adminNote: "Spoofed review",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Verified admin can list all feedback and update review status + adminNote
+  await assertSucceeds(adminDb.collection("feedback").get());
+  await assertSucceeds(
+    adminDb.collection("feedback").doc("fb_1").update({
+      status: "PLANNED",
+      adminNote: "Scheduled for next release!",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Once status is no longer NEW, owner cannot overwrite submitted content
+  await assertFails(
+    aliceDb.collection("feedback").doc("fb_1").update({
+      message: "Retroactively changing approved message.",
+      updatedAt: new Date(Date.now() - 100),
+    })
+  );
+});
+
+test("Halyava Hunter Quiz badges: owner reads empty list, unlocks/equips valid archetypes, invalid & cross-user rejected", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  // Unauthenticated access denied
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("hunter_badges").get());
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Authenticated owner can list an empty hunter_badges subcollection
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").get());
+
+  // Cross-user list/write denied
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("hunter_badges").get());
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Invalid archetype / mismatched badgeId / @DocumentId `id` key / future timestamp denied
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("unknown_badge").set({
+      userId: ALICE_UID,
+      archetypeKey: "unknown_badge",
+      germanTitle: "Falscher Titel",
+      badgeLabel: "Fake",
+      badgeEmoji: "❓",
+      germanMotto: "Ungültig",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      id: "sparfuchs",
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: new Date(Date.now() + 60000),
+      updatedAt: new Date(Date.now() + 60000),
+    })
+  );
+
+  // Valid Kotlin-mirrored create payload succeeds for sparfuchs and rabatt_ritter
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").set({
+      userId: ALICE_UID,
+      archetypeKey: "sparfuchs",
+      germanTitle: "Der Turbo-Sparfuchs",
+      badgeLabel: "Schnäppchen-Fuchs",
+      badgeEmoji: "🦊",
+      germanMotto: "Kein Cent wird verschenkt, jeder Gutschein wird gejagt!",
+      timesEarned: 1,
+      equipped: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("rabatt_ritter").set({
+      userId: ALICE_UID,
+      archetypeKey: "rabatt_ritter",
+      germanTitle: "Ritter vom Rabatt-Orden",
+      badgeLabel: "Rabatt-Ritter",
+      badgeEmoji: "🛡️",
+      germanMotto: "Mit Schwert und Kassenbon gegen den Vollpreis!",
+      timesEarned: 1,
+      equipped: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Equip swap & timesEarned increment succeed via partial update
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("sparfuchs").update({
+      equipped: false,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("rabatt_ritter").update({
+      equipped: true,
+      timesEarned: 2,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Immutable fields & ghost fields fail on update
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("rabatt_ritter").update({
+      archetypeKey: "gratis_guru",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("hunter_badges").doc("rabatt_ritter").update({
+      adminOverride: true,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+test("Portal Content OTA sync: admin can publish & update; signed-in users read published only; unverified/non-admin writes fail", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const spoofAdminDb = testEnv.authenticatedContext("spoof_uid", {
+    email: "waveyaro@gmail.com",
+    email_verified: false,
+  }).firestore();
+  const realAdminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const now = new Date(Date.now() - 5000);
+
+  // Unauthenticated cannot read or write
+  await assertFails(unauthDb.collection("portal_content").where("published", "==", true).get());
+
+  // Non-admin & unverified admin cannot create OTA portal content
+  await assertFails(
+    aliceDb.collection("portal_content").doc("cloud_deal_1").set({
+      syncKey: "cloud_deal_1",
+      itemType: "DEAL",
+      authorUid: ALICE_UID,
+      title: "Fake Deal",
+      summary: "No permission",
+      body: "Blocked",
+      published: true,
+      featured: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    spoofAdminDb.collection("portal_content").doc("cloud_deal_1").set({
+      syncKey: "cloud_deal_1",
+      itemType: "DEAL",
+      authorUid: "spoof_uid",
+      title: "Spoof Deal",
+      summary: "Unverified email",
+      body: "Blocked",
+      published: true,
+      featured: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Real verified admin creates live published deal and unpublished draft
+  await assertSucceeds(
+    realAdminDb.collection("portal_content").doc("cloud_deal_1").set({
+      syncKey: "cloud_deal_1",
+      itemType: "DEAL",
+      authorUid: ADMIN_UID,
+      title: "YaHalyava Live Deal",
+      summary: "Synced without APK re-download",
+      body: "Fresh content straight to devices!",
+      published: true,
+      featured: true,
+      category: "GUTSCHEINE",
+      badge: "HOT",
+      brandName: "YaHalyava Live",
+      promoCode: "LIVE100",
+      targetUrl: "https://yarprint.pp.ua",
+      imageUri: "drawable:img_hero_promo",
+      expiresAtLabel: "Live OTA",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    realAdminDb.collection("portal_content").doc("cloud_draft_2").set({
+      syncKey: "cloud_draft_2",
+      itemType: "MENU_INFO",
+      authorUid: ADMIN_UID,
+      title: "Draft Guide",
+      summary: "Hidden draft",
+      body: "Not published yet",
+      published: false,
+      featured: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Signed-in user can query published == true and read published doc
+  await assertSucceeds(aliceDb.collection("portal_content").where("published", "==", true).get());
+  await assertSucceeds(aliceDb.collection("portal_content").doc("cloud_deal_1").get());
+
+  // Signed-in user cannot run unfiltered list or read unpublished draft or update/delete
+  await assertFails(aliceDb.collection("portal_content").get());
+  await assertFails(aliceDb.collection("portal_content").doc("cloud_draft_2").get());
+  await assertFails(
+    aliceDb.collection("portal_content").doc("cloud_deal_1").update({
+      title: "Hijacked",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Admin can update published deal and reject ghost fields
+  await assertSucceeds(
+    realAdminDb.collection("portal_content").doc("cloud_deal_1").update({
+      title: "YaHalyava Live Deal v2",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    realAdminDb.collection("portal_content").doc("cloud_deal_1").update({
+      ghostFlag: true,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+test("User Cloud Bookmarks: owner can create, list, update, and delete; cross-user and invalid writes fail", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 5000);
+
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("bookmarks").get());
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").set({
+      userId: ALICE_UID,
+      bookmarkKey: "promoter_coffee_1",
+      dealId: 42,
+      title: "Free Espresso at YaHalyava Partner",
+      brandName: "YaHalyava x Coffee",
+      promoCode: "COFFEE0",
+      targetUrl: "https://yarprint.pp.ua",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").get());
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").update({
+      title: "Free Espresso Updated",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Cross-user access denied
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("bookmarks").get());
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").delete()
+  );
+
+  // Immutable bookmarkKey cannot change
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").update({
+      bookmarkKey: "other_key",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").delete()
+  );
+});

@@ -55,8 +55,16 @@ data class GitHubReleaseInfo(
     val apkUrl: String,
     val releaseNotes: String = "",
     val commitSha: String = "",
-    val sourceRepo: String = ""
-)
+    val sourceRepo: String = "",
+    val signingSha256: String = "",
+    val apkSha256: String = "",
+    val apkSizeBytes: Long = -1L
+) {
+    val cacheKey: String
+        get() = listOf(sourceRepo.trim(), commitSha.trim().take(8))
+            .filter { it.isNotEmpty() }
+            .joinToString("_")
+}
 
 data class GitHubSyncFetchResult(
     val feed: GitHubFeedPayload?,
@@ -70,7 +78,9 @@ enum class ApkDownloadStatus {
     DOWNLOADING,
     READY_TO_INSTALL,
     NEEDS_INSTALL_PERMISSION,
+    INSTALLING,
     INSTALLER_OPENED,
+    SIGNATURE_MISMATCH,
     FAILED
 }
 
@@ -92,6 +102,7 @@ data class GitHubSyncUiState(
     val apkDownloadProgress: Int = 0,
     val downloadedApkPath: String? = null,
     val apkDownloadError: String? = null,
+    val apkInstallFailureReason: ApkInstallFailureReason? = null,
     val releaseError: String? = null,
     val lastError: String? = null
 )
@@ -119,7 +130,9 @@ object GitHubAutoSyncManager {
     fun latestApkDownloadUrl(repo: String = BuildConfig.GITHUB_REPO): String =
         "https://github.com/${BuildConfig.GITHUB_OWNER}/$repo/releases/latest/download/YaHalyava.apk"
 
-    suspend fun fetchUpdates(): GitHubSyncFetchResult = withContext(Dispatchers.IO) {
+    suspend fun fetchUpdates(
+        installedSigningSha256: String? = null
+    ): GitHubSyncFetchResult = withContext(Dispatchers.IO) {
         var feedPayload: GitHubFeedPayload? = null
         var feedErr: String? = null
         for (repo in candidateRepos) {
@@ -168,7 +181,12 @@ object GitHubAutoSyncManager {
             }
         }
 
-        val bestRelease = pickNewestRelease(discoveredReleases)
+        val bestRelease = pickNewestRelease(
+            releases = discoveredReleases,
+            installedSigningSha256 = installedSigningSha256,
+            installedVersionCode = BuildConfig.VERSION_CODE,
+            installedVersionName = BuildConfig.VERSION_NAME
+        )
 
         GitHubSyncFetchResult(
             feed = feedPayload,
@@ -178,14 +196,49 @@ object GitHubAutoSyncManager {
         )
     }
 
-    internal fun pickNewestRelease(releases: List<GitHubReleaseInfo>): GitHubReleaseInfo? {
-        var best: GitHubReleaseInfo? = null
-        for (candidate in releases) {
-            if (best == null || isUpdateAvailable(candidate, best.versionCode, best.versionName)) {
-                best = candidate
+    internal fun pickNewestRelease(
+        releases: List<GitHubReleaseInfo>,
+        installedSigningSha256: String? = null,
+        installedVersionCode: Int? = null,
+        installedVersionName: String? = null
+    ): GitHubReleaseInfo? {
+        fun highest(candidates: List<GitHubReleaseInfo>): GitHubReleaseInfo? {
+            var best: GitHubReleaseInfo? = null
+            for (candidate in candidates) {
+                if (best == null || isUpdateAvailable(candidate, best.versionCode, best.versionName)) {
+                    best = candidate
+                }
             }
+            return best
         }
-        return best
+
+        val normalizedInstalled = installedSigningSha256?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            ?: return highest(releases)
+
+        val bestCompatible = highest(
+            releases.filter { it.signingSha256.trim().equals(normalizedInstalled, ignoreCase = true) }
+        )
+        val bestUnknown = highest(
+            releases.filter { it.signingSha256.isBlank() }
+        )
+        val bestIncompatible = highest(
+            releases.filter {
+                it.signingSha256.isNotBlank() && !it.signingSha256.trim().equals(normalizedInstalled, ignoreCase = true)
+            }
+        )
+
+        fun isNewerThanInstalled(candidate: GitHubReleaseInfo?): Boolean {
+            if (candidate == null) return false
+            val code = installedVersionCode ?: return true
+            return isUpdateAvailable(candidate, code, installedVersionName.orEmpty())
+        }
+
+        return when {
+            isNewerThanInstalled(bestCompatible) -> bestCompatible
+            isNewerThanInstalled(bestUnknown) -> bestUnknown
+            isNewerThanInstalled(bestIncompatible) -> bestIncompatible
+            else -> bestCompatible ?: bestUnknown ?: bestIncompatible
+        }
     }
 
     fun isUpdateAvailable(
@@ -507,12 +560,18 @@ object GitHubAutoSyncManager {
             .ifBlank { fallbackApkUrl }
         val releaseNotes = root.optString("releaseNotes", "").trim()
         val commitSha = root.optString("commitSha", "").trim()
+        val signingSha256 = root.optString("signingSha256", "").trim().lowercase()
+        val apkSha256 = root.optString("apkSha256", "").trim().lowercase()
+        val apkSizeBytes = root.optLong("apkSize", -1L).takeIf { it > 0L } ?: -1L
         return GitHubReleaseInfo(
             versionCode = versionCode,
             versionName = versionName,
             apkUrl = apkUrl,
             releaseNotes = releaseNotes,
-            commitSha = commitSha
+            commitSha = commitSha,
+            signingSha256 = signingSha256,
+            apkSha256 = apkSha256,
+            apkSizeBytes = apkSizeBytes
         )
     }
 

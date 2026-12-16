@@ -49,7 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.local.ApkAutoUpdater
 import com.example.data.local.ApkDownloadStatus
+import com.example.data.local.ApkInstallFailureReason
 import com.example.data.local.GitHubAnnouncement
 import com.example.data.local.GitHubReleaseInfo
 import com.example.data.local.GitHubSyncUiState
@@ -182,6 +184,15 @@ fun GitHubAppUpdateBanner(
                                 fr = "Téléchargement v${release.versionName} (${syncState.apkDownloadProgress}%)",
                                 ru = "Автозагрузка YaHalyava v${release.versionName} (${syncState.apkDownloadProgress}%)"
                             )
+                            ApkDownloadStatus.INSTALLING -> PortalText.tr(
+                                language,
+                                uk = "Підготовка встановлення v${release.versionName}...",
+                                de = "Installation von v${release.versionName} wird vorbereitet...",
+                                en = "Preparing update v${release.versionName}...",
+                                he = "מכין התקנה v${release.versionName}...",
+                                fr = "Préparation de v${release.versionName}...",
+                                ru = "Подготовка установки v${release.versionName}..."
+                            )
                             ApkDownloadStatus.READY_TO_INSTALL,
                             ApkDownloadStatus.INSTALLER_OPENED -> PortalText.tr(
                                 language,
@@ -201,6 +212,15 @@ fun GitHubAppUpdateBanner(
                                 fr = "Autorisation requise pour v${release.versionName}",
                                 ru = "Нужно разрешение для автообновления v${release.versionName}"
                             )
+                            ApkDownloadStatus.SIGNATURE_MISMATCH -> PortalText.tr(
+                                language,
+                                uk = "Потрібна разова переустановка для v${release.versionName}",
+                                de = "Einmalige Neuinstallation für v${release.versionName} nötig",
+                                en = "One-time reinstall required for v${release.versionName}",
+                                he = "נדרשת התקנה מחדש חד-פעמית עבור v${release.versionName}",
+                                fr = "Réinstallation unique requise pour v${release.versionName}",
+                                ru = "Нужна разовая переустановка для v${release.versionName}"
+                            )
                             else -> PortalText.tr(
                                 language,
                                 uk = "Доступне оновлення YaHalyava v${release.versionName}",
@@ -217,6 +237,15 @@ fun GitHubAppUpdateBanner(
                     )
                     Text(
                         text = when (status) {
+                            ApkDownloadStatus.INSTALLING -> PortalText.tr(
+                                language,
+                                uk = "Зараз відкриється системне вікно — натисніть «Оновити». Видаляти додаток не потрібно.",
+                                de = "Das Systemfenster öffnet sich gleich – tippen Sie auf „Aktualisieren“.",
+                                en = "The system prompt will appear shortly — tap Update. No uninstall needed.",
+                                he = "חלון המערכת ייפתח מיד — לחצו עדכן. אין צורך להסיר.",
+                                fr = "La fenêtre système va s'ouvrir — appuyez sur Mettre à jour.",
+                                ru = "Сейчас откроется системное окно — нажмите «Обновить». Удалять приложение не нужно."
+                            )
                             ApkDownloadStatus.NEEDS_INSTALL_PERMISSION -> PortalText.tr(
                                 language,
                                 uk = "Увімкніть одноразовий дозвіл «Встановлення з цього джерела», і інсталятор запуститься автоматично.",
@@ -226,14 +255,19 @@ fun GitHubAppUpdateBanner(
                                 fr = "Activez l'autorisation une fois pour lancer l'installation automatique.",
                                 ru = "Включите разовое разрешение на установку из этого источника, и обновление запустится само."
                             )
-                            ApkDownloadStatus.FAILED -> PortalText.tr(
+                            ApkDownloadStatus.SIGNATURE_MISMATCH -> PortalText.tr(
                                 language,
-                                uk = "Помилка завантаження (${syncState.apkDownloadError ?: "мережа"}). Натисніть «Повторити» або відкрийте у браузері.",
-                                de = "Download-Fehler. Erneut versuchen oder im Browser öffnen.",
-                                en = "Download failed. Retry or open in browser.",
-                                he = "שגיאה בהורדה. נסו שוב או פתחו בדפדפן.",
-                                fr = "Échec. Réessayez ou ouvrez dans le navigateur.",
-                                ru = "Ошибка загрузки (${syncState.apkDownloadError ?: "сеть"}). Повторите или откройте в браузере."
+                                uk = "Ця збірка підписана іншим ключем, ніж встановлена. 1) Завантажте APK, 2) видаліть стару версію та відкрийте файл. Надалі оновлення ставитимуться самі.",
+                                de = "Andere Signatur als die installierte Version. 1) APK laden, 2) alte App deinstallieren und APK öffnen. Danach laufen Updates direkt.",
+                                en = "This build has a different signing key. 1) Download APK, 2) uninstall the old app, then open the APK. Future updates will install in place.",
+                                he = "חתימת הבנייה שונה. 1) הורידו APK, 2) הסירו את הישנה והתקינו. עדכונים עתידיים יותקנו אוטומטית.",
+                                fr = "Signature différente de la version installée. 1) Téléchargez l'APK, 2) désinstallez l'ancienne version puis ouvrez l'APK.",
+                                ru = "У этой сборки другая подпись, чем у установленной. 1) Скачайте APK, 2) удалите старую версию и откройте файл. Дальше обновления будут ставиться прямо из приложения."
+                            )
+                            ApkDownloadStatus.FAILED -> formatApkFailureMessage(
+                                language = language,
+                                reason = syncState.apkInstallFailureReason,
+                                rawError = syncState.apkDownloadError
                             )
                             else -> release.releaseNotes.ifBlank {
                                 PortalText.tr(
@@ -249,7 +283,7 @@ fun GitHubAppUpdateBanner(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
-                        maxLines = 2,
+                        maxLines = if (status == ApkDownloadStatus.SIGNATURE_MISMATCH || status == ApkDownloadStatus.FAILED) 4 else 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -276,6 +310,63 @@ fun GitHubAppUpdateBanner(
                         .fillMaxWidth()
                         .padding(end = 8.dp)
                 )
+            } else if (status == ApkDownloadStatus.INSTALLING) {
+                LinearProgressIndicator(
+                    color = CoralPrimary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp)
+                )
+            } else if (status == ApkDownloadStatus.SIGNATURE_MISMATCH) {
+                Button(
+                    onClick = { openExternalUrlSafely(context, release.apkUrl) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp)
+                        .minimumInteractiveComponentSize()
+                        .testTag("download_mismatched_apk_button")
+                ) {
+                    Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "1. Завантажити APK v${release.versionName}",
+                            de = "1. APK v${release.versionName} laden",
+                            en = "1. Download APK v${release.versionName}",
+                            he = "1. הורד APK v${release.versionName}",
+                            fr = "1. Télécharger APK v${release.versionName}",
+                            ru = "1. Скачать APK v${release.versionName}"
+                        ),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                OutlinedButton(
+                    onClick = { ApkAutoUpdater.openUninstallAppDialog(context) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp)
+                        .minimumInteractiveComponentSize()
+                        .testTag("uninstall_old_apk_button")
+                ) {
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "2. Видалити стару версію",
+                            de = "2. Alte Version entfernen",
+                            en = "2. Uninstall old version",
+                            he = "2. הסר גרסה ישנה",
+                            fr = "2. Désinstaller l'ancienne version",
+                            ru = "2. Удалить старую версию"
+                        ),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             } else {
                 Button(
                     onClick = onInstallNow,
@@ -415,6 +506,58 @@ fun GitHubAppUpdateBanner(
     }
 }
 
+internal fun formatApkFailureMessage(
+    language: PortalLanguage,
+    reason: ApkInstallFailureReason?,
+    rawError: String?
+): String = when (reason) {
+    ApkInstallFailureReason.SIGNATURE_MISMATCH -> PortalText.tr(
+        language,
+        uk = "Інший ключ підпису — потрібна разова переустановка.",
+        de = "Andere Signatur – einmalige Neuinstallation nötig.",
+        en = "Different signing key — one-time reinstall required.",
+        he = "חתימה שונה — נדרשת התקנה מחדש חד-פעמית.",
+        fr = "Signature différente — réinstallation unique requise.",
+        ru = "Другой ключ подписи — нужна разовая переустановка."
+    )
+    ApkInstallFailureReason.VERSION_DOWNGRADE -> PortalText.tr(
+        language,
+        uk = "Файл APK старіший за встановлену версію (${rawError.orEmpty()}).",
+        de = "Die APK ist älter als die installierte Version.",
+        en = "Downloaded APK is older than the installed version.",
+        he = "קובץ ה-APK ישן מהגרסה המותקנת.",
+        fr = "L'APK est plus ancien que la version installée.",
+        ru = "Файл APK старее установленной версии (${rawError.orEmpty()})."
+    )
+    ApkInstallFailureReason.INVALID_APK -> PortalText.tr(
+        language,
+        uk = "Файл оновлення пошкоджено або недовантажено. Натисніть «Повторити».",
+        de = "Update-Datei beschädigt. Bitte erneut versuchen.",
+        en = "Update file is incomplete or corrupted. Tap Retry.",
+        he = "קובץ העדכון פגום. נסו שוב.",
+        fr = "Fichier corrompu ou incomplet. Réessayez.",
+        ru = "Файл обновления повреждён или скачан не полностью. Нажмите «Повторить»."
+    )
+    ApkInstallFailureReason.INSUFFICIENT_STORAGE -> PortalText.tr(
+        language,
+        uk = "Недостатньо пам'яті на пристрої для встановлення оновлення.",
+        de = "Nicht genug Speicherplatz für das Update.",
+        en = "Not enough storage space to install the update.",
+        he = "אין מספיק מקום אחסון להתקנת העדכון.",
+        fr = "Espace de stockage insuffisant.",
+        ru = "Недостаточно памяти на устройстве для установки обновления."
+    )
+    else -> PortalText.tr(
+        language,
+        uk = "Помилка оновлення (${rawError ?: "мережа"}). Натисніть «Повторити» або відкрийте у браузері.",
+        de = "Update-Fehler (${rawError ?: "Netz"}). Erneut versuchen oder im Browser öffnen.",
+        en = "Update failed (${rawError ?: "network"}). Retry or open in browser.",
+        he = "שגיאה בעדכון (${rawError ?: "רשת"}). נסו שוב או פתחו בדפדפן.",
+        fr = "Échec (${rawError ?: "réseau"}). Réessayez ou ouvrez dans le navigateur.",
+        ru = "Ошибка обновления (${rawError ?: "сеть"}). Повторите или откройте в браузере."
+    )
+}
+
 @Composable
 fun AdminGitHubAutoSyncCard(
     syncState: GitHubSyncUiState,
@@ -538,6 +681,43 @@ fun AdminGitHubAutoSyncCard(
                         color = CoralPrimary,
                         modifier = Modifier.fillMaxWidth()
                     )
+                } else if (syncState.apkDownloadStatus == ApkDownloadStatus.INSTALLING) {
+                    LinearProgressIndicator(
+                        color = CoralPrimary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else if (syncState.apkDownloadStatus == ApkDownloadStatus.SIGNATURE_MISMATCH) {
+                    val adminContext = LocalContext.current
+                    Text(
+                        text = formatApkFailureMessage(language, ApkInstallFailureReason.SIGNATURE_MISMATCH, null),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Button(
+                        onClick = { openExternalUrlSafely(adminContext, pendingRelease.apkUrl) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                    ) {
+                        Text(
+                            text = PortalText.tr(language, "1. Завантажити APK v${pendingRelease.versionName}", "1. APK v${pendingRelease.versionName} laden", "1. Download APK v${pendingRelease.versionName}", "1. הורד APK v${pendingRelease.versionName}", "1. Télécharger APK v${pendingRelease.versionName}", "1. Скачать APK v${pendingRelease.versionName}"),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { ApkAutoUpdater.openUninstallAppDialog(adminContext) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                    ) {
+                        Text(
+                            PortalText.tr(language, "2. Видалити стару версію", "2. Alte Version entfernen", "2. Uninstall old version", "2. הסר גרסה ישנה", "2. Désinstaller l'ancienne", "2. Удалить старую версию")
+                        )
+                    }
                 } else {
                     OutlinedButton(
                         onClick = onInstallUpdateNow,

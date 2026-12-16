@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.local.ApkAutoUpdater
 import com.example.data.local.ApkDownloadStatus
 import com.example.data.local.GitHubSyncUiState
 import com.example.data.local.YarPrintSiteSync
@@ -938,13 +939,67 @@ fun PortalMenuSheet(
                             }
 
                             if (availableRelease != null) {
+                                val updateContext = LocalContext.current
                                 if (dlStatus == ApkDownloadStatus.DOWNLOADING) {
                                     LinearProgressIndicator(
                                         progress = { gitHubSyncState.apkDownloadProgress.coerceIn(0, 100) / 100f },
                                         color = CoralPrimary,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                } else if (dlStatus == ApkDownloadStatus.INSTALLING) {
+                                    LinearProgressIndicator(
+                                        color = CoralPrimary,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                } else if (dlStatus == ApkDownloadStatus.SIGNATURE_MISMATCH) {
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Інший підпис збірки: 1) завантажте APK, 2) видаліть стару версію та встановіть файл.",
+                                            de = "Andere Signatur: 1) APK laden, 2) alte App entfernen und APK installieren.",
+                                            en = "Different signing key: 1) download APK, 2) uninstall old app and install the file.",
+                                            he = "חתימה שונה: 1) הורד APK, 2) הסר את הישנה והתקן.",
+                                            fr = "Signature différente : 1) téléchargez l'APK, 2) désinstallez l'ancienne version.",
+                                            ru = "Другая подпись сборки: 1) скачайте APK, 2) удалите старую версию и откройте файл."
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                    Button(
+                                        onClick = { openExternalUrlSafely(updateContext, availableRelease.apkUrl) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("menu_sheet_download_mismatched_apk_button")
+                                    ) {
+                                        Text(
+                                            text = PortalText.tr(language, "1. Завантажити APK v${availableRelease.versionName}", "1. APK v${availableRelease.versionName} laden", "1. Download APK v${availableRelease.versionName}", "1. הורד APK v${availableRelease.versionName}", "1. Télécharger APK v${availableRelease.versionName}", "1. Скачать APK v${availableRelease.versionName}"),
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { ApkAutoUpdater.openUninstallAppDialog(updateContext) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("menu_sheet_uninstall_old_apk_button")
+                                    ) {
+                                        Text(
+                                            text = PortalText.tr(language, "2. Видалити стару версію", "2. Alte Version entfernen", "2. Uninstall old version", "2. הסר גרסה ישנה", "2. Désinstaller l'ancienne", "2. Удалить старую версию")
+                                        )
+                                    }
                                 } else {
+                                    if (dlStatus == ApkDownloadStatus.FAILED) {
+                                        Text(
+                                            text = formatApkFailureMessage(language, gitHubSyncState.apkInstallFailureReason, gitHubSyncState.apkDownloadError),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                     Button(
                                         onClick = onInstallAppUpdate,
                                         shape = RoundedCornerShape(12.dp),
@@ -957,10 +1012,10 @@ fun PortalMenuSheet(
                                         Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = if (dlStatus == ApkDownloadStatus.NEEDS_INSTALL_PERMISSION) {
-                                                PortalText.tr(language, "Дозволити та встановити v${availableRelease.versionName}", "Erlauben & v${availableRelease.versionName} installieren", "Allow & Install v${availableRelease.versionName}", "אשר והתקן v${availableRelease.versionName}", "Autoriser & Installer v${availableRelease.versionName}", "Разрешить и установить v${availableRelease.versionName}")
-                                            } else {
-                                                PortalText.tr(language, "Встановити v${availableRelease.versionName}", "v${availableRelease.versionName} installieren", "Install v${availableRelease.versionName}", "התקן v${availableRelease.versionName}", "Installer v${availableRelease.versionName}", "Установить v${availableRelease.versionName}")
+                                            text = when (dlStatus) {
+                                                ApkDownloadStatus.NEEDS_INSTALL_PERMISSION -> PortalText.tr(language, "Дозволити та встановити v${availableRelease.versionName}", "Erlauben & v${availableRelease.versionName} installieren", "Allow & Install v${availableRelease.versionName}", "אשר והתקן v${availableRelease.versionName}", "Autoriser & Installer v${availableRelease.versionName}", "Разрешить и установить v${availableRelease.versionName}")
+                                                ApkDownloadStatus.FAILED -> PortalText.tr(language, "Повторити v${availableRelease.versionName}", "v${availableRelease.versionName} wiederholen", "Retry v${availableRelease.versionName}", "נסה שוב v${availableRelease.versionName}", "Réessayer v${availableRelease.versionName}", "Повторить v${availableRelease.versionName}")
+                                                else -> PortalText.tr(language, "Встановити v${availableRelease.versionName}", "v${availableRelease.versionName} installieren", "Install v${availableRelease.versionName}", "התקן v${availableRelease.versionName}", "Installer v${availableRelease.versionName}", "Установить v${availableRelease.versionName}")
                                             },
                                             color = Color.White,
                                             fontWeight = FontWeight.Bold

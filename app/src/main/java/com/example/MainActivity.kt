@@ -72,6 +72,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.data.local.AdminPreferencesRepository
+import com.example.data.local.ApkAutoUpdater
 import com.example.data.local.YaHalyavaDatabase
 import com.example.data.local.YaHalyavaRepository
 import com.example.data.model.DealCategory
@@ -209,6 +210,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ApkAutoUpdater.setForegroundActivity(this)
+    }
+
+    override fun onPause() {
+        ApkAutoUpdater.setForegroundActivity(null)
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {

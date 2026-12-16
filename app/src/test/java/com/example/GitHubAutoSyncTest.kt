@@ -188,4 +188,65 @@ class GitHubAutoSyncTest {
         assertEquals(offsetBuild, GitHubAutoSyncManager.pickNewestRelease(listOf(legacy, resetBuild, offsetBuild)))
         assertTrue(GitHubAutoSyncManager.isUpdateAvailable(offsetBuild, installedVersionCode = 20, installedVersionName = "1.0.20"))
     }
+
+    @Test
+    fun parseReleaseManifestJson_extractsIntegrityAndSigningMetadata() {
+        val manifestJson = """
+            {
+              "versionCode": 105,
+              "versionName": "1.0.105",
+              "commitSha": "deadbeef1234",
+              "apkUrl": "https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk",
+              "apkSize": 35886547,
+              "apkSha256": "AABBCCDD",
+              "signingSha256": "615FD4EC"
+            }
+        """.trimIndent()
+
+        val release = GitHubAutoSyncManager.parseReleaseManifestJson(manifestJson).copy(sourceRepo = "YaHalyva-App")
+        assertEquals(35886547L, release.apkSizeBytes)
+        assertEquals("aabbccdd", release.apkSha256)
+        assertEquals("615fd4ec", release.signingSha256)
+        assertEquals("YaHalyva-App_deadbeef", release.cacheKey)
+    }
+
+    @Test
+    fun pickNewestRelease_prefersCompatibleSigningCertificate() {
+        val compatible = com.example.data.local.GitHubReleaseInfo(
+            versionCode = 101,
+            versionName = "1.0.101",
+            apkUrl = "https://example.com/ok.apk",
+            signingSha256 = "615fd4ec"
+        )
+        val incompatibleNewer = com.example.data.local.GitHubReleaseInfo(
+            versionCode = 200,
+            versionName = "1.0.200",
+            apkUrl = "https://example.com/bad.apk",
+            signingSha256 = "ffffffff"
+        )
+        val unknownLegacy = com.example.data.local.GitHubReleaseInfo(
+            versionCode = 20,
+            versionName = "1.0.20",
+            apkUrl = "https://example.com/legacy.apk"
+        )
+
+        assertEquals(
+            compatible,
+            GitHubAutoSyncManager.pickNewestRelease(
+                releases = listOf(incompatibleNewer, unknownLegacy, compatible),
+                installedSigningSha256 = "615FD4EC",
+                installedVersionCode = 1,
+                installedVersionName = "1.0"
+            )
+        )
+        assertEquals(
+            incompatibleNewer,
+            GitHubAutoSyncManager.pickNewestRelease(
+                releases = listOf(incompatibleNewer),
+                installedSigningSha256 = "615FD4EC",
+                installedVersionCode = 101,
+                installedVersionName = "1.0.101"
+            )
+        )
+    }
 }

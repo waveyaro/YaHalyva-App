@@ -7,12 +7,17 @@ import com.example.BuildConfig
 import com.example.data.local.AdminPreferencesRepository
 import com.example.data.local.ApkAutoUpdater
 import com.example.data.local.ApkDownloadStatus
+import com.example.data.local.ApkInstallEvent
+import com.example.data.local.ApkInstallFailureReason
+import com.example.data.local.ApkVerificationResult
 import com.example.data.local.GitHubAutoSyncManager
 import com.example.data.local.GitHubReleaseInfo
 import com.example.data.local.GitHubSyncUiState
 import com.example.data.local.YaHalyavaRepository
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.data.model.AccountAccessStatus
 import com.example.data.model.AccountModerationHelper
 import com.example.data.model.ActiveHolidayState
@@ -331,6 +336,12 @@ class YaHalyavaViewModel(
 
     init {
         viewModelScope.launch {
+            ApkAutoUpdater.installEvents.collect { event ->
+                handleApkInstallEvent(event)
+            }
+        }
+
+        viewModelScope.launch {
             repository.ensureSeeded()
             val savedFeedVersion = adminPrefs.lastGitHubFeedVersion.first()
             val savedSyncMillis = adminPrefs.lastGitHubSyncMillis.first()
@@ -613,7 +624,10 @@ class YaHalyavaViewModel(
             lastError = null
         )
         try {
-            val result = GitHubAutoSyncManager.fetchUpdates()
+            val installedSigningSha256 = withContext(Dispatchers.IO) {
+                ApkAutoUpdater.getInstalledSigningSha256(adminPrefs.appContext)
+            }
+            val result = GitHubAutoSyncManager.fetchUpdates(installedSigningSha256 = installedSigningSha256)
             val now = System.currentTimeMillis()
             var dealsCount = _gitHubSyncState.value.syncedDealsCount
             var adsCount = _gitHubSyncState.value.syncedAdsCount
@@ -664,10 +678,22 @@ class YaHalyavaViewModel(
             }
 
             val prevState = _gitHubSyncState.value
-            val isDifferentUpdate = updateAvailable != null &&
-                prevState.availableUpdate?.versionCode != updateAvailable.versionCode
+            val isDifferentUpdate = updateAvailable != null && (
+                prevState.availableUpdate?.versionCode != updateAvailable.versionCode ||
+                    prevState.availableUpdate?.cacheKey != updateAvailable.cacheKey
+                )
+            val isKnownSignatureMismatch = updateAvailable != null &&
+                !installedSigningSha256.isNullOrBlank() &&
+                updateAvailable.signingSha256.isNotBlank() &&
+                !updateAvailable.signingSha256.equals(installedSigningSha256, ignoreCase = true)
             val shouldResetDownload = apkDownloadJob?.isActive != true &&
-                (isDifferentUpdate || (manual && prevState.apkDownloadStatus == ApkDownloadStatus.FAILED))
+                (isDifferentUpdate || (manual && prevState.apkDownloadStatus in setOf(ApkDownloadStatus.FAILED, ApkDownloadStatus.SIGNATURE_MISMATCH)))
+
+            val nextDownloadStatus = when {
+                isKnownSignatureMismatch -> ApkDownloadStatus.SIGNATURE_MISMATCH
+                shouldResetDownload -> ApkDownloadStatus.IDLE
+                else -> prevState.apkDownloadStatus
+            }
 
             _gitHubSyncState.value = prevState.copy(
                 isSyncing = false,
@@ -680,15 +706,20 @@ class YaHalyavaViewModel(
                 liveAnnouncement = activeAnnouncement,
                 availableUpdate = updateAvailable,
                 latestCheckedVersionName = candidateRelease?.versionName ?: prevState.latestCheckedVersionName,
-                apkDownloadStatus = if (shouldResetDownload) ApkDownloadStatus.IDLE else prevState.apkDownloadStatus,
-                apkDownloadProgress = if (shouldResetDownload) 0 else prevState.apkDownloadProgress,
-                apkDownloadError = if (shouldResetDownload) null else prevState.apkDownloadError,
+                apkDownloadStatus = nextDownloadStatus,
+                apkDownloadProgress = if (shouldResetDownload || isKnownSignatureMismatch) 0 else prevState.apkDownloadProgress,
+                apkDownloadError = if (shouldResetDownload || isKnownSignatureMismatch) null else prevState.apkDownloadError,
+                apkInstallFailureReason = when {
+                    isKnownSignatureMismatch -> ApkInstallFailureReason.SIGNATURE_MISMATCH
+                    shouldResetDownload -> null
+                    else -> prevState.apkInstallFailureReason
+                },
                 releaseError = if (candidateRelease == null) result.releaseError else null,
                 lastError = syncError
             )
 
             val isAutoUpdateEnabled = adminPrefs.autoUpdateAppMode.first()
-            if (updateAvailable != null && isAutoUpdateEnabled) {
+            if (updateAvailable != null && isAutoUpdateEnabled && !isKnownSignatureMismatch) {
                 startAutomaticApkDownload(updateAvailable, forcePrompt = false)
             }
 
@@ -894,18 +925,24 @@ class YaHalyavaViewModel(
     }
 
     fun installOrDownloadAvailableUpdate() {
-        val release = _gitHubSyncState.value.availableUpdate ?: return
+        val state = _gitHubSyncState.value
+        val release = state.availableUpdate ?: return
+        if (state.apkDownloadStatus == ApkDownloadStatus.DOWNLOADING || state.apkDownloadStatus == ApkDownloadStatus.INSTALLING) {
+            return
+        }
         val appContext = adminPrefs.appContext
-        if (ApkAutoUpdater.isApkCached(appContext, release.versionCode)) {
+        val forceRedownload = state.apkDownloadStatus == ApkDownloadStatus.FAILED
+        if (!forceRedownload && ApkAutoUpdater.isApkCached(appContext, release.versionCode, release.cacheKey)) {
             viewModelScope.launch {
                 attemptLaunchInstaller(
                     release = release,
-                    apkFile = ApkAutoUpdater.targetApkFile(appContext, release.versionCode),
-                    explicitUserTap = true
+                    apkFile = ApkAutoUpdater.targetApkFile(appContext, release.versionCode, release.cacheKey),
+                    explicitUserTap = true,
+                    allowRedownloadIfCorrupt = true
                 )
             }
         } else {
-            startAutomaticApkDownload(release, forcePrompt = true)
+            startAutomaticApkDownload(release, forcePrompt = true, forceRedownload = forceRedownload)
         }
     }
 
@@ -921,49 +958,111 @@ class YaHalyavaViewModel(
                 syncGitHubInternal(manual = false)
             }
         }
-        val release = _gitHubSyncState.value.availableUpdate ?: return
+        val state = _gitHubSyncState.value
+        val release = state.availableUpdate ?: return
+        if (state.apkDownloadStatus == ApkDownloadStatus.SIGNATURE_MISMATCH || state.apkDownloadStatus == ApkDownloadStatus.INSTALLING) {
+            return
+        }
         val appContext = adminPrefs.appContext
         val canInstall = ApkAutoUpdater.canInstallPackages(appContext)
         if (!canInstall) return
-        val apkPath = _gitHubSyncState.value.downloadedApkPath
-        val apkFile = if (!apkPath.isNullOrBlank()) File(apkPath) else ApkAutoUpdater.targetApkFile(appContext, release.versionCode)
+        val apkPath = state.downloadedApkPath
+        val apkFile = if (!apkPath.isNullOrBlank()) {
+            File(apkPath)
+        } else {
+            ApkAutoUpdater.targetApkFile(appContext, release.versionCode, release.cacheKey)
+        }
         if (!ApkAutoUpdater.isValidApkFile(apkFile)) return
 
         if (pendingInstallAfterPermission) {
             pendingInstallAfterPermission = false
             viewModelScope.launch {
-                attemptLaunchInstaller(release, apkFile, explicitUserTap = true)
+                attemptLaunchInstaller(release, apkFile, explicitUserTap = true, allowRedownloadIfCorrupt = true)
             }
-        } else if (_gitHubSyncState.value.apkDownloadStatus == ApkDownloadStatus.NEEDS_INSTALL_PERMISSION) {
-            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+        } else if (state.apkDownloadStatus == ApkDownloadStatus.NEEDS_INSTALL_PERMISSION) {
+            _gitHubSyncState.value = state.copy(
                 apkDownloadStatus = ApkDownloadStatus.READY_TO_INSTALL
             )
         }
     }
 
-    private fun startAutomaticApkDownload(release: GitHubReleaseInfo, forcePrompt: Boolean) {
+    private fun handleApkInstallEvent(event: ApkInstallEvent) {
+        val current = _gitHubSyncState.value
+        when (event) {
+            ApkInstallEvent.InstallerOpened -> {
+                _gitHubSyncState.value = current.copy(
+                    apkDownloadStatus = ApkDownloadStatus.INSTALLER_OPENED,
+                    apkDownloadError = null,
+                    apkInstallFailureReason = null
+                )
+            }
+
+            is ApkInstallEvent.Succeeded -> {
+                _gitHubSyncState.value = current.copy(
+                    availableUpdate = null,
+                    apkDownloadStatus = ApkDownloadStatus.IDLE,
+                    apkDownloadProgress = 0,
+                    apkDownloadError = null,
+                    apkInstallFailureReason = null
+                )
+            }
+
+            is ApkInstallEvent.Cancelled -> {
+                _gitHubSyncState.value = current.copy(
+                    apkDownloadStatus = ApkDownloadStatus.READY_TO_INSTALL,
+                    apkDownloadError = null,
+                    apkInstallFailureReason = null
+                )
+            }
+
+            is ApkInstallEvent.Failed -> {
+                val nextStatus = if (event.reason == ApkInstallFailureReason.SIGNATURE_MISMATCH) {
+                    ApkDownloadStatus.SIGNATURE_MISMATCH
+                } else {
+                    ApkDownloadStatus.FAILED
+                }
+                _gitHubSyncState.value = current.copy(
+                    apkDownloadStatus = nextStatus,
+                    apkDownloadError = event.detail,
+                    apkInstallFailureReason = event.reason
+                )
+            }
+        }
+    }
+
+    private fun startAutomaticApkDownload(
+        release: GitHubReleaseInfo,
+        forcePrompt: Boolean,
+        forceRedownload: Boolean = false
+    ) {
         if (apkDownloadJob?.isActive == true) return
         val appContext = adminPrefs.appContext
         apkDownloadJob = viewModelScope.launch {
             _gitHubSyncState.value = _gitHubSyncState.value.copy(
                 apkDownloadStatus = ApkDownloadStatus.DOWNLOADING,
                 apkDownloadProgress = 0,
-                apkDownloadError = null
+                apkDownloadError = null,
+                apkInstallFailureReason = null
             )
             val downloadResult = ApkAutoUpdater.downloadApk(
                 context = appContext,
                 apkUrl = release.apkUrl,
-                versionCode = release.versionCode
+                versionCode = release.versionCode,
+                cacheTag = release.cacheKey,
+                expectedSizeBytes = release.apkSizeBytes,
+                expectedSha256 = release.apkSha256,
+                forceRedownload = forceRedownload
             ) { pct ->
                 _gitHubSyncState.value = _gitHubSyncState.value.copy(apkDownloadProgress = pct)
             }
 
             downloadResult.onSuccess { file ->
-                attemptLaunchInstaller(release, file, explicitUserTap = forcePrompt)
+                attemptLaunchInstaller(release, file, explicitUserTap = forcePrompt, allowRedownloadIfCorrupt = false)
             }.onFailure { err ->
                 _gitHubSyncState.value = _gitHubSyncState.value.copy(
                     apkDownloadStatus = ApkDownloadStatus.FAILED,
-                    apkDownloadError = err.message ?: "DOWNLOAD_FAILED"
+                    apkDownloadError = err.message ?: "DOWNLOAD_FAILED",
+                    apkInstallFailureReason = ApkInstallFailureReason.OTHER
                 )
             }
         }
@@ -972,29 +1071,71 @@ class YaHalyavaViewModel(
     private suspend fun attemptLaunchInstaller(
         release: GitHubReleaseInfo,
         apkFile: File,
-        explicitUserTap: Boolean
+        explicitUserTap: Boolean,
+        allowRedownloadIfCorrupt: Boolean = false
     ) {
         val appContext = adminPrefs.appContext
+        val verification = withContext(Dispatchers.IO) {
+            ApkAutoUpdater.verifyApkForUpdate(appContext, apkFile)
+        }
+        if (verification is ApkVerificationResult.Invalid) {
+            if (verification.reason == ApkInstallFailureReason.INVALID_APK ||
+                verification.reason == ApkInstallFailureReason.VERSION_DOWNGRADE
+            ) {
+                runCatching { apkFile.delete() }
+            }
+            if (verification.reason == ApkInstallFailureReason.INVALID_APK && allowRedownloadIfCorrupt) {
+                startAutomaticApkDownload(release, forcePrompt = explicitUserTap, forceRedownload = true)
+                return
+            }
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                apkDownloadStatus = if (verification.reason == ApkInstallFailureReason.SIGNATURE_MISMATCH) {
+                    ApkDownloadStatus.SIGNATURE_MISMATCH
+                } else {
+                    ApkDownloadStatus.FAILED
+                },
+                apkDownloadProgress = 100,
+                downloadedApkPath = apkFile.absolutePath,
+                apkDownloadError = verification.detail,
+                apkInstallFailureReason = verification.reason
+            )
+            return
+        }
+
         if (ApkAutoUpdater.canInstallPackages(appContext)) {
             val lastPrompted = adminPrefs.lastPromptedUpdateVersionCode.first()
             val shouldPrompt = explicitUserTap || lastPrompted < release.versionCode
             if (shouldPrompt) {
-                val launched = ApkAutoUpdater.launchSystemApkInstaller(appContext, apkFile)
-                if (launched) {
-                    adminPrefs.setLastPromptedUpdateVersionCode(release.versionCode)
-                }
                 _gitHubSyncState.value = _gitHubSyncState.value.copy(
-                    apkDownloadStatus = if (launched) ApkDownloadStatus.INSTALLER_OPENED else ApkDownloadStatus.READY_TO_INSTALL,
+                    apkDownloadStatus = ApkDownloadStatus.INSTALLING,
                     apkDownloadProgress = 100,
                     downloadedApkPath = apkFile.absolutePath,
-                    apkDownloadError = null
+                    apkDownloadError = null,
+                    apkInstallFailureReason = null
                 )
+                val installResult = ApkAutoUpdater.installApkWithPackageInstaller(
+                    context = appContext,
+                    apkFile = apkFile,
+                    expectedVersionCode = release.versionCode
+                )
+                if (installResult.isSuccess) {
+                    adminPrefs.setLastPromptedUpdateVersionCode(release.versionCode)
+                } else {
+                    _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                        apkDownloadStatus = ApkDownloadStatus.FAILED,
+                        apkDownloadProgress = 100,
+                        downloadedApkPath = apkFile.absolutePath,
+                        apkDownloadError = installResult.exceptionOrNull()?.message ?: "INSTALL_LAUNCH_FAILED",
+                        apkInstallFailureReason = ApkInstallFailureReason.OTHER
+                    )
+                }
             } else {
                 _gitHubSyncState.value = _gitHubSyncState.value.copy(
                     apkDownloadStatus = ApkDownloadStatus.READY_TO_INSTALL,
                     apkDownloadProgress = 100,
                     downloadedApkPath = apkFile.absolutePath,
-                    apkDownloadError = null
+                    apkDownloadError = null,
+                    apkInstallFailureReason = null
                 )
             }
         } else {
@@ -1002,7 +1143,8 @@ class YaHalyavaViewModel(
                 apkDownloadStatus = ApkDownloadStatus.NEEDS_INSTALL_PERMISSION,
                 apkDownloadProgress = 100,
                 downloadedApkPath = apkFile.absolutePath,
-                apkDownloadError = null
+                apkDownloadError = null,
+                apkInstallFailureReason = null
             )
             if (explicitUserTap) {
                 pendingInstallAfterPermission = true

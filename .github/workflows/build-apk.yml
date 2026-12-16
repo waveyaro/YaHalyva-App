@@ -59,14 +59,31 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Restore or generate debug keystore
+      - name: Restore debug keystore
+        env:
+          KEYSTORE_B64_SECRET: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
         run: |
-          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
-            base64 -di debug.keystore.base64 > debug.keystore
+          if [ ! -s debug.keystore ]; then
+            if [ -n "$KEYSTORE_B64_SECRET" ]; then
+              printf '%s' "$KEYSTORE_B64_SECRET" | tr -d '\r\n ' | base64 -d > debug.keystore
+            elif [ -s debug.keystore.base64 ]; then
+              tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+            fi
           fi
-          if [ ! -f debug.keystore ]; then
-            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          if [ ! -s debug.keystore ]; then
+            echo "::error::Missing debug keystore. Keep debug.keystore.base64 in the repository or set the ANDROID_DEBUG_KEYSTORE GitHub Actions secret so APK updates can install over existing versions without uninstalling."
+            exit 1
           fi
+          SIGN_INFO="$(keytool -J-Duser.language=en -list -v -keystore debug.keystore -storepass android -alias androiddebugkey)"
+          SHA1="$(printf '%s\n' "$SIGN_INFO" | awk '/SHA1:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          SHA256="$(printf '%s\n' "$SIGN_INFO" | awk '/SHA256:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ -z "$SHA256" ]; then
+            echo "::error::Failed to verify androiddebugkey inside debug.keystore."
+            exit 1
+          fi
+          echo "SIGNING_SHA1=$SHA1" >> "$GITHUB_ENV"
+          echo "SIGNING_SHA256=$SHA256" >> "$GITHUB_ENV"
+          echo "Restored debug.keystore (SHA-1: $SHA1, SHA-256: $SHA256)"
 
       - name: Make gradlew executable
         run: chmod +x gradlew
@@ -86,6 +103,8 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk YaHalyava.apk
           ls -lh YaHalyava.apk
+          APK_SIZE="$(stat -c%s YaHalyava.apk)"
+          APK_SHA256="$(sha256sum YaHalyava.apk | awk '{print $1}')"
           cat > release-manifest.json <<EOF
           {
             "versionCode": ${{ env.APP_VERSION_CODE }},
@@ -94,6 +113,10 @@ jobs:
             "branch": "${{ github.ref_name }}",
             "apkUrl": "https://github.com/${{ github.repository }}/releases/latest/download/YaHalyava.apk",
             "feedUrl": "https://raw.githubusercontent.com/${{ github.repository }}/main/portal-feed.json",
+            "apkSize": ${APK_SIZE},
+            "apkSha256": "${APK_SHA256}",
+            "signingSha1": "${{ env.SIGNING_SHA1 }}",
+            "signingSha256": "${{ env.SIGNING_SHA256 }}",
             "releaseNotes": "Автоматическая сборка YaHalyava v${{ env.APP_VERSION_NAME }}"
           }
           EOF

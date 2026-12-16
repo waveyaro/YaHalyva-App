@@ -79,6 +79,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
 import com.example.R
 import com.example.data.local.YarPrintSiteSync
 import com.example.data.model.PortalLanguage
@@ -702,8 +704,19 @@ fun DealMediaImage(
             )
         }
         imageUri.isNotBlank() -> {
+            val context = LocalContext.current
+            val imageModel: Any = if (imageUri.startsWith("http://") || imageUri.startsWith("https://")) {
+                ImageRequest.Builder(context)
+                    .data(imageUri)
+                    .addHeader("User-Agent", "Mozilla/5.0 (Android 14; Mobile) YaHalyava/1.0")
+                    .addHeader("Referer", "https://promoter.in.ua/")
+                    .crossfade(true)
+                    .build()
+            } else {
+                imageUri
+            }
             AsyncImage(
-                model = imageUri,
+                model = imageModel,
                 contentDescription = contentDescription,
                 modifier = modifier,
                 contentScale = contentScale,

@@ -1135,6 +1135,87 @@ html[data-theme="dark"] .tool-alerts {
   flex-wrap: wrap;
 }
 
+.cabinet-tabs {
+  display: flex;
+  gap: 6px;
+  background: var(--surface-alt);
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid var(--outline);
+}
+
+.cabinet-tab {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.85em;
+  padding: 9px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.cabinet-tab.is-active {
+  background: var(--surface);
+  color: var(--coral);
+  box-shadow: var(--shadow-sm);
+}
+
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrap input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 1em;
+}
+
+.card-edit-btn {
+  border: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(0, 87, 183, 0.85);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 0.9em;
+  box-shadow: var(--shadow-sm);
+}
+
+.ota-banner {
+  background: var(--emerald-soft);
+  border: 1px solid var(--emerald);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 /* Modals */
 .modal-backdrop {
   position: fixed;

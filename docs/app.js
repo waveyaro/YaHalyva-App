@@ -304,6 +304,22 @@
     }
   }
 
+  function writeJsonStorage(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+  }
+
+  function cleanDisplayText(str) {
+    return String(str || "")
+      .replace(/&hellip;/gi, "...")
+      .replace(/\[\s*\.\.\.\s*\]|\[\s*…\s*\]/g, "...")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#039;|&apos;|&rsquo;|&lsquo;/gi, "'")
+      .trim();
+  }
+
   let state = {
     lang: localStorage.getItem("yahalyava_lang") || "uk",
     theme: localStorage.getItem("yahalyava_theme") || "light",
@@ -315,15 +331,24 @@
     jokeIdx: 0,
     liveDeals: [],
     adminDeals: readJsonStorage("yahalyava_admin_deals", []),
+    dealOverrides: readJsonStorage("yahalyava_deal_overrides", {}),
+    hiddenDealKeys: readJsonStorage("yahalyava_hidden_deals", []),
     deals: [...STARTER_DEALS],
-    announcement: null,
+    announcement: readJsonStorage("yahalyava_admin_announcement", null),
+    dismissedOtaId: sessionStorage.getItem("yahalyava_dismissed_ota") || "",
     feedVersion: 2,
     syncSource: "Starter",
     dismissedHoliday: sessionStorage.getItem("yahalyava_dismissed_holiday") || "",
     savedKeys: readJsonStorage("yahalyava_saved", []),
     currentUser: readJsonStorage("yahalyava_current_user", null),
     usersList: readJsonStorage("yahalyava_users_list", []),
+    userAuthTab: "login",
+    userSubTab: "profile",
+    userRecoveryTarget: "",
+    userRecoveryCode: "",
     isAdminUnlocked: sessionStorage.getItem("yahalyava_admin_unlocked") === "1",
+    adminAuthTab: "login",
+    adminEditingKey: null,
     webAdminConfig: readJsonStorage("yahalyava_web_admin_cfg", null),
     adminStatusMsg: ""
   };
@@ -331,11 +356,17 @@
   function recomputeDeals() {
     const merged = [];
     const seen = new Set();
-    const add = (d) => {
-      if (!d || !d.title) return;
-      const key = d.syncKey || d.title;
-      if (seen.has(key)) return;
+    const hiddenSet = new Set(state.hiddenDealKeys || []);
+    const add = (rawDeal) => {
+      if (!rawDeal || !rawDeal.title) return;
+      const key = rawDeal.syncKey || rawDeal.title;
+      if (hiddenSet.has(key) || seen.has(key)) return;
       seen.add(key);
+      const override = state.dealOverrides && state.dealOverrides[key];
+      const d = override ? { ...rawDeal, ...override, syncKey: key } : { ...rawDeal, syncKey: key };
+      d.title = cleanDisplayText(d.title);
+      d.summary = cleanDisplayText(d.summary);
+      d.description = cleanDisplayText(d.description);
       merged.push(d);
     };
     state.adminDeals.forEach(add);
@@ -517,9 +548,16 @@
 
     document.getElementById("modalBrand").textContent = deal.brandName || "YaHalyava";
     document.getElementById("modalExpiry").textContent = deal.expiresAtLabel || "";
-    document.getElementById("modalTitle").textContent = deal.title;
-    document.getElementById("modalSummary").textContent = deal.summary || "";
-    document.getElementById("modalDescription").textContent = deal.description || deal.summary || "";
+    document.getElementById("modalTitle").textContent = cleanDisplayText(deal.title);
+
+    const summaryClean = cleanDisplayText(deal.summary || "");
+    const descClean = cleanDisplayText(deal.description || "");
+    const normSummary = summaryClean.replace(/\.\.\.$/, "").slice(0, 60).toLowerCase();
+    const isDuplicate = normSummary.length >= 20 && descClean.toLowerCase().startsWith(normSummary);
+    const summaryEl = document.getElementById("modalSummary");
+    summaryEl.textContent = summaryClean;
+    summaryEl.hidden = !summaryClean || isDuplicate;
+    document.getElementById("modalDescription").textContent = descClean || summaryClean;
 
     const promoBtn = document.getElementById("modalPromoBtn");
     if (deal.promoCode) {
@@ -558,6 +596,10 @@
       ? `<button class="promo-copy-btn focusable" type="button">${escapeHtml(deal.promoCode)}</button>`
       : "";
 
+    const cardEditBtnHtml = state.isAdminUnlocked
+      ? `<button class="card-edit-btn focusable" type="button" title="Редагувати акцію" aria-label="Редагувати акцію">✎</button>`
+      : "";
+
     const cardLocalFallback = resolveLocalDrawableFallbackUrl(deal.imageUri);
     const cardRawFallback = resolveRawFallbackUrl(deal.imageUri);
     card.innerHTML = `
@@ -569,7 +611,10 @@
             ${deal.badge ? `<span class="badge-pill">${escapeHtml(deal.badge)}</span>` : ""}
             <span class="badge-pill cat">${escapeHtml(deal.category)}</span>
           </div>
-          <button class="bookmark-btn focusable ${isSaved ? "is-saved" : ""}" type="button" aria-label="Зберегти">${isSaved ? "★" : "☆"}</button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${cardEditBtnHtml}
+            <button class="bookmark-btn focusable ${isSaved ? "is-saved" : ""}" type="button" aria-label="Зберегти">${isSaved ? "★" : "☆"}</button>
+          </div>
         </div>
         <span class="visual-brand-pill">${escapeHtml(deal.brandName || "YaHalyava")}</span>
         <span class="watermark-pill">YaHalyava</span>
@@ -588,6 +633,14 @@
     `;
 
     card.addEventListener("click", (e) => {
+      if (e.target.closest(".card-edit-btn")) {
+        e.stopPropagation();
+        state.adminEditingKey = deal.syncKey;
+        state.nav = "admin";
+        render({ refreshUser: false, refreshAdmin: true });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       if (e.target.closest(".bookmark-btn")) {
         e.stopPropagation();
         toggleBookmark(deal.syncKey);
@@ -619,145 +672,7 @@
   }
 
   /* =========================================================
-     USER CABINET (КАБІНЕТ КОРИСТУВАЧА)
-     ========================================================= */
-  function renderUserCabinet() {
-    const box = document.getElementById("userCabinetContainer");
-    const userBtn = document.getElementById("openUserCabinetBtn");
-    userBtn.classList.toggle("is-active-user", Boolean(state.currentUser));
-
-    const menuSummary = document.getElementById("menuUserSummary");
-    if (menuSummary) {
-      menuSummary.textContent = state.currentUser
-        ? `${state.currentUser.fullName} • ${state.currentUser.bonusPoints || 0} бонусних балів`
-        : "Реєструйтесь, збирайте бонусні бали та проходьте квіз мисливця за знижками.";
-    }
-
-    if (state.nav !== "user") return;
-
-    if (!state.currentUser) {
-      box.innerHTML = `
-        <div class="section-heading-row">
-          <h2>Кабінет користувача YaHalyava</h2>
-          <button class="secondary-btn" id="userBackBtn" type="button">← Назад</button>
-        </div>
-        <p style="margin:0;color:var(--text-muted);">Увійдіть або зареєструйтесь за 10 секунд, щоб накопичувати бали, зберігати профіль та отримувати персональні бонуси.</p>
-        <div class="form-grid">
-          <div class="form-field">
-            <label for="userNameInput">Ім'я або нікнейм</label>
-            <input id="userNameInput" type="text" placeholder="Наприклад: Ярослав" />
-          </div>
-          <div class="form-field">
-            <label for="userEmailInput">Email</label>
-            <input id="userEmailInput" type="email" placeholder="example@gmail.com" />
-          </div>
-          <div class="form-field">
-            <label for="userCountrySelect">Регіон акцій</label>
-            <select id="userCountrySelect">
-              <option value="UA">Україна (UA)</option>
-              <option value="DE">Німеччина (DE)</option>
-              <option value="ALL">Україна + Німеччина</option>
-            </select>
-          </div>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="primary-btn" id="userRegisterLoginBtn" type="button">Увійти / Зареєструватись (+50 балів)</button>
-        </div>
-      `;
-      box.querySelector("#userBackBtn").onclick = () => { state.nav = "home"; render(); };
-      box.querySelector("#userRegisterLoginBtn").onclick = () => {
-        const name = box.querySelector("#userNameInput").value.trim() || "Мисливець за шарою";
-        const email = box.querySelector("#userEmailInput").value.trim().toLowerCase();
-        const region = box.querySelector("#userCountrySelect").value;
-        if (!email || !email.includes("@")) {
-          showToast("Введіть коректний Email");
-          return;
-        }
-        let existing = state.usersList.find((u) => u.email === email);
-        if (!existing) {
-          existing = {
-            id: Date.now(),
-            fullName: name,
-            email,
-            region,
-            bonusPoints: 50,
-            lastCheckInDate: "",
-            hunterBadge: "Новачок шари"
-          };
-          state.usersList = [existing, ...state.usersList];
-          localStorage.setItem("yahalyava_users_list", JSON.stringify(state.usersList));
-        } else {
-          existing.fullName = name || existing.fullName;
-          existing.region = region;
-        }
-        state.currentUser = existing;
-        localStorage.setItem("yahalyava_current_user", JSON.stringify(state.currentUser));
-        showToast(`Вітаємо, ${state.currentUser.fullName}!`);
-        render();
-      };
-      return;
-    }
-
-    const u = state.currentUser;
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const checkedInToday = u.lastCheckInDate === todayStr;
-
-    box.innerHTML = `
-      <div class="user-hero-card">
-        <div>
-          <div style="font-size:0.8em;opacity:0.9;">Статус: ${escapeHtml(u.hunterBadge || "Мисливець за шарою")}</div>
-          <h2 style="margin:4px 0 0;">${escapeHtml(u.fullName)}</h2>
-          <div style="font-size:0.85em;opacity:0.92;">${escapeHtml(u.email)} • Регіон: ${escapeHtml(u.region || "UA")}</div>
-        </div>
-        <div style="text-align:right;">
-          <div style="font-size:1.8em;font-weight:900;">${u.bonusPoints || 0}</div>
-          <div style="font-size:0.78em;">бонусних балів</div>
-        </div>
-      </div>
-
-      <div class="admin-stat-row">
-        <div class="stat-box"><strong>${state.savedKeys.length}</strong><span>У скарбничці</span></div>
-        <div class="stat-box"><strong>${state.deals.length}</strong><span>Доступно акцій</span></div>
-      </div>
-
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button class="primary-btn" id="userCheckInBtn" type="button" ${checkedInToday ? "disabled" : ""}>
-          ${checkedInToday ? "Бонус на сьогодні вже забрано ✓" : "Забрати щоденний бонус (+25 балів)"}
-        </button>
-        <button class="secondary-btn" id="userQuizBtn" type="button">Міні-тест: який ти мисливець?</button>
-        <button class="secondary-btn" id="userOpenSavedBtn" type="button">Моя скарбничка</button>
-        <button class="danger-btn" id="userLogoutBtn" type="button">Вийти</button>
-      </div>
-    `;
-
-    box.querySelector("#userCheckInBtn").onclick = () => {
-      if (checkedInToday) return;
-      state.currentUser.bonusPoints = (state.currentUser.bonusPoints || 0) + 25;
-      state.currentUser.lastCheckInDate = todayStr;
-      localStorage.setItem("yahalyava_current_user", JSON.stringify(state.currentUser));
-      showToast("+25 бонусних балів нараховано!");
-      render();
-    };
-    box.querySelector("#userQuizBtn").onclick = () => {
-      const badges = ["Козацький Снайпер Промокодів", "Агент Безкоштовної Кави", "Король Тест-Драйвів DE/UA", "Магістр Розпродажів"];
-      const picked = badges[Math.floor(Math.random() * badges.length)];
-      state.currentUser.hunterBadge = picked;
-      state.currentUser.bonusPoints = (state.currentUser.bonusPoints || 0) + 15;
-      localStorage.setItem("yahalyava_current_user", JSON.stringify(state.currentUser));
-      showToast(`Твій титул: ${picked} (+15 балів)!`);
-      render();
-    };
-    box.querySelector("#userOpenSavedBtn").onclick = () => { state.nav = "saved"; render(); };
-    box.querySelector("#userLogoutBtn").onclick = () => {
-      state.currentUser = null;
-      localStorage.removeItem("yahalyava_current_user");
-      showToast("Ви вийшли з кабінету");
-      render();
-    };
-  }
-
-  /* =========================================================
-     ADMIN CABINET (КАБІНЕТ АДМІНА + LIVE SYNC + PUBLISH)
+     PASSWORD HELPERS (WebCrypto PBKDF2 + fallback)
      ========================================================= */
   function hexToBytes(hex) {
     const out = new Uint8Array(hex.length / 2);
@@ -771,7 +686,22 @@
     return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
+  function simpleSaltHash(password, saltHex) {
+    const str = `${saltHex}:${password}`;
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+    }
+    return `fb_${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
+  }
+
   async function verifyPbkdf2(password, saltHex, expectedHashHex) {
+    if (String(expectedHashHex || "").startsWith("fb_")) {
+      return simpleSaltHash(password, saltHex) === expectedHashHex;
+    }
     if (!window.crypto?.subtle) return false;
     const enc = new TextEncoder().encode(password);
     const keyMaterial = await window.crypto.subtle.importKey("raw", enc, "PBKDF2", false, ["deriveBits"]);
@@ -784,18 +714,470 @@
   }
 
   async function hashPbkdf2(password) {
-    const saltBytes = window.crypto.getRandomValues(new Uint8Array(16));
-    const saltHex = bytesToHex(saltBytes);
+    const rand = new Uint8Array(16);
+    if (window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(rand);
+    } else {
+      for (let i = 0; i < 16; i++) rand[i] = Math.floor(Math.random() * 256);
+    }
+    const saltHex = bytesToHex(rand);
+    if (!window.crypto?.subtle) {
+      return { saltHex, hashHex: simpleSaltHash(password, saltHex) };
+    }
     const enc = new TextEncoder().encode(password);
     const keyMaterial = await window.crypto.subtle.importKey("raw", enc, "PBKDF2", false, ["deriveBits"]);
     const bits = await window.crypto.subtle.deriveBits(
-      { name: "PBKDF2", salt: saltBytes, iterations: 10000, hash: "SHA-256" },
+      { name: "PBKDF2", salt: rand, iterations: 10000, hash: "SHA-256" },
       keyMaterial,
       256
     );
     return { saltHex, hashHex: bytesToHex(bits) };
   }
 
+  function wirePasswordToggles(root) {
+    root.querySelectorAll("[data-toggle-pass]").forEach((btn) => {
+      btn.onclick = () => {
+        const input = root.querySelector(`#${btn.dataset.togglePass}`);
+        if (!input) return;
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        btn.textContent = show ? "🙈" : "👁️";
+      };
+    });
+  }
+
+  /* =========================================================
+     USER CABINET (ВХІД / РЕЄСТРАЦІЯ / ВІДНОВЛЕННЯ / ПРОФІЛЬ)
+     ========================================================= */
+  function updateMenuUserSummary() {
+    const userBtn = document.getElementById("openUserCabinetBtn");
+    if (userBtn) userBtn.classList.toggle("is-active-user", Boolean(state.currentUser));
+    const menuSummary = document.getElementById("menuUserSummary");
+    if (menuSummary) {
+      menuSummary.textContent = state.currentUser
+        ? `${state.currentUser.fullName} • ${state.currentUser.bonusPoints || 0} бонусних балів`
+        : "Реєструйтесь, збирайте бонусні бали та проходьте квіз мисливця за знижками.";
+    }
+  }
+
+  function renderUserCabinet() {
+    updateMenuUserSummary();
+    if (state.nav !== "user") return;
+    const box = document.getElementById("userCabinetContainer");
+
+    if (!state.currentUser) {
+      const tab = state.userAuthTab || "login";
+      box.innerHTML = `
+        <div class="section-heading-row">
+          <h2>Кабінет мисливця за шарою</h2>
+          <button class="secondary-btn" id="userBackBtn" type="button">← Назад</button>
+        </div>
+
+        <div class="cabinet-tabs" role="tablist">
+          <button class="cabinet-tab ${tab === "login" ? "is-active" : ""}" data-utab="login" type="button">Вхід</button>
+          <button class="cabinet-tab ${tab === "register" ? "is-active" : ""}" data-utab="register" type="button">Реєстрація</button>
+          <button class="cabinet-tab ${tab === "recover" ? "is-active" : ""}" data-utab="recover" type="button">Відновлення</button>
+        </div>
+
+        ${tab === "login" ? `
+          <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Увійдіть за вашим Email або телефоном та паролем:</p>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="userLoginContact">Email або номер телефону</label>
+              <input id="userLoginContact" type="text" autocomplete="username" placeholder="example@gmail.com або +380..." />
+            </div>
+            <div class="form-field">
+              <label for="userLoginPassword">Пароль</label>
+              <div class="password-wrap">
+                <input id="userLoginPassword" type="password" autocomplete="current-password" placeholder="Введіть пароль..." />
+                <button class="password-toggle-btn" type="button" data-toggle-pass="userLoginPassword" aria-label="Показати пароль">👁️</button>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <button class="primary-btn" id="userLoginSubmitBtn" type="button">Увійти в кабінет</button>
+            <button class="secondary-btn" id="goRegisterHintBtn" type="button">Немає акаунту? Реєстрація (+50 балів)</button>
+          </div>
+        ` : ""}
+
+        ${tab === "register" ? `
+          <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Створіть акаунт за 15 секунд і отримайте <strong>+50 бонусних балів</strong> на старті:</p>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="regNameInput">Ім'я або нікнейм *</label>
+              <input id="regNameInput" type="text" placeholder="Наприклад: Ярослав" />
+            </div>
+            <div class="form-field">
+              <label for="regEmailInput">Email *</label>
+              <input id="regEmailInput" type="email" autocomplete="email" placeholder="example@gmail.com" />
+            </div>
+            <div class="form-field">
+              <label for="regPhoneInput">Телефон (необов'язково)</label>
+              <input id="regPhoneInput" type="tel" autocomplete="tel" placeholder="+380..." />
+            </div>
+            <div class="form-field">
+              <label for="regRegionSelect">Регіон акцій</label>
+              <select id="regRegionSelect">
+                <option value="UA">Україна (UA)</option>
+                <option value="DE">Німеччина (DE)</option>
+                <option value="ALL">Україна + Німеччина</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="regPassInput">Пароль (мін. 6 символів) *</label>
+              <div class="password-wrap">
+                <input id="regPassInput" type="password" autocomplete="new-password" placeholder="Придумайте пароль" />
+                <button class="password-toggle-btn" type="button" data-toggle-pass="regPassInput" aria-label="Показати пароль">👁️</button>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="regPassConfirmInput">Повторіть пароль *</label>
+              <div class="password-wrap">
+                <input id="regPassConfirmInput" type="password" autocomplete="new-password" placeholder="Повторіть пароль" />
+                <button class="password-toggle-btn" type="button" data-toggle-pass="regPassConfirmInput" aria-label="Показати пароль">👁️</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <button class="primary-btn" id="userRegisterSubmitBtn" type="button">Зареєструватися (+50 балів)</button>
+          </div>
+        ` : ""}
+
+        ${tab === "recover" ? `
+          <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Введіть ваш Email або телефон для отримання коду відновлення:</p>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="recContactInput">Email або телефон</label>
+              <input id="recContactInput" type="text" value="${escapeHtml(state.userRecoveryTarget || "")}" placeholder="example@gmail.com" />
+            </div>
+          </div>
+          <div>
+            <button class="secondary-btn" id="recRequestCodeBtn" type="button">Згенерувати код відновлення</button>
+          </div>
+          ${state.userRecoveryCode ? `
+            <div class="tool-result-item">
+              <strong>Код відновлення: ${escapeHtml(state.userRecoveryCode)}</strong>
+              <span>Введіть цей код та новий пароль нижче:</span>
+            </div>
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="recCodeInput">Код (6 цифр)</label>
+                <input id="recCodeInput" type="text" placeholder="123456" />
+              </div>
+              <div class="form-field">
+                <label for="recNewPassInput">Новий пароль (мін. 6 символів)</label>
+                <div class="password-wrap">
+                  <input id="recNewPassInput" type="password" placeholder="Новий пароль" />
+                  <button class="password-toggle-btn" type="button" data-toggle-pass="recNewPassInput" aria-label="Показати пароль">👁️</button>
+                </div>
+              </div>
+            </div>
+            <div>
+              <button class="primary-btn" id="recConfirmBtn" type="button">Змінити пароль і увійти</button>
+            </div>
+          ` : ""}
+        ` : ""}
+      `;
+
+      wirePasswordToggles(box);
+      box.querySelector("#userBackBtn").onclick = () => { state.nav = "home"; render({ refreshUser: false, refreshAdmin: false }); };
+      box.querySelectorAll("[data-utab]").forEach((b) => {
+        b.onclick = () => {
+          state.userAuthTab = b.dataset.utab;
+          renderUserCabinet();
+        };
+      });
+
+      if (tab === "login") {
+        box.querySelector("#goRegisterHintBtn").onclick = () => {
+          state.userAuthTab = "register";
+          renderUserCabinet();
+        };
+        const doUserLogin = async () => {
+          const contact = box.querySelector("#userLoginContact").value.trim().toLowerCase();
+          const pass = box.querySelector("#userLoginPassword").value;
+          if (!contact || !pass) {
+            showToast("Введіть Email/телефон та пароль");
+            return;
+          }
+          const matched = state.usersList.find(
+            (u) => (u.email || "").toLowerCase() === contact || (u.phone || "").replace(/\s+/g, "") === contact.replace(/\s+/g, "")
+          );
+          if (!matched) {
+            showToast("Користувача не знайдено — перейдіть у «Реєстрація»");
+            return;
+          }
+          const ok = matched.saltHex && matched.hashHex
+            ? await verifyPbkdf2(pass, matched.saltHex, matched.hashHex)
+            : true;
+          if (!ok) {
+            showToast("Невірний пароль");
+            return;
+          }
+          state.currentUser = matched;
+          state.userSubTab = "profile";
+          writeJsonStorage("yahalyava_current_user", state.currentUser);
+          showToast(`Вітаємо, ${matched.fullName}!`);
+          render({ refreshUser: true, refreshAdmin: false });
+        };
+        box.querySelector("#userLoginSubmitBtn").onclick = doUserLogin;
+        box.querySelector("#userLoginPassword").onkeydown = (e) => { if (e.key === "Enter") doUserLogin(); };
+      }
+
+      if (tab === "register") {
+        const doUserRegister = async () => {
+          const fullName = box.querySelector("#regNameInput").value.trim();
+          const email = box.querySelector("#regEmailInput").value.trim().toLowerCase();
+          const phone = box.querySelector("#regPhoneInput").value.trim();
+          const region = box.querySelector("#regRegionSelect").value;
+          const pass = box.querySelector("#regPassInput").value;
+          const confirm = box.querySelector("#regPassConfirmInput").value;
+          if (!fullName) { showToast("Вкажіть ваше ім'я або нікнейм"); return; }
+          if (!email || !email.includes("@")) { showToast("Введіть коректний Email"); return; }
+          if (pass.length < 6) { showToast("Пароль має містити мінімум 6 символів"); return; }
+          if (pass !== confirm) { showToast("Паролі не співпадають"); return; }
+          if (state.usersList.some((u) => (u.email || "").toLowerCase() === email)) {
+            showToast("Цей Email вже зареєстровано — увійдіть у вкладці «Вхід»");
+            return;
+          }
+          const hashed = await hashPbkdf2(pass);
+          const created = {
+            id: Date.now(),
+            fullName,
+            email,
+            phone,
+            region,
+            bonusPoints: 50,
+            lastCheckInDate: "",
+            hunterBadge: "Новачок шари",
+            ...hashed
+          };
+          state.usersList = [created, ...state.usersList];
+          state.currentUser = created;
+          state.userSubTab = "profile";
+          writeJsonStorage("yahalyava_users_list", state.usersList);
+          writeJsonStorage("yahalyava_current_user", created);
+          showToast(`Акаунт створено! +50 балів нараховано!`);
+          render({ refreshUser: true, refreshAdmin: false });
+        };
+        box.querySelector("#userRegisterSubmitBtn").onclick = doUserRegister;
+        box.querySelector("#regPassConfirmInput").onkeydown = (e) => { if (e.key === "Enter") doUserRegister(); };
+      }
+
+      if (tab === "recover") {
+        box.querySelector("#recRequestCodeBtn").onclick = () => {
+          const contact = box.querySelector("#recContactInput").value.trim().toLowerCase();
+          const found = state.usersList.find((u) => (u.email || "").toLowerCase() === contact || (u.phone || "") === contact);
+          if (!found) { showToast("Акаунт з таким Email/телефоном не знайдено"); return; }
+          state.userRecoveryTarget = contact;
+          state.userRecoveryCode = String(Math.floor(100000 + Math.random() * 900000));
+          renderUserCabinet();
+        };
+        const confirmBtn = box.querySelector("#recConfirmBtn");
+        if (confirmBtn) {
+          confirmBtn.onclick = async () => {
+            const code = box.querySelector("#recCodeInput").value.trim();
+            const newPass = box.querySelector("#recNewPassInput").value;
+            if (code !== state.userRecoveryCode) { showToast("Невірний код"); return; }
+            if (newPass.length < 6) { showToast("Пароль має бути від 6 символів"); return; }
+            const hashed = await hashPbkdf2(newPass);
+            state.usersList = state.usersList.map((u) => {
+              if ((u.email || "").toLowerCase() === state.userRecoveryTarget || (u.phone || "") === state.userRecoveryTarget) {
+                return { ...u, ...hashed };
+              }
+              return u;
+            });
+            const updatedUser = state.usersList.find((u) => (u.email || "").toLowerCase() === state.userRecoveryTarget || (u.phone || "") === state.userRecoveryTarget);
+            state.currentUser = updatedUser || null;
+            state.userRecoveryCode = "";
+            state.userRecoveryTarget = "";
+            writeJsonStorage("yahalyava_users_list", state.usersList);
+            writeJsonStorage("yahalyava_current_user", state.currentUser);
+            showToast("Пароль змінено, вхід виконано!");
+            render({ refreshUser: true, refreshAdmin: false });
+          };
+        }
+      }
+      return;
+    }
+
+    // Logged-in User Cabinet
+    const u = state.currentUser;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const checkedInToday = u.lastCheckInDate === todayStr;
+    const subTab = state.userSubTab || "profile";
+
+    box.innerHTML = `
+      <div class="section-heading-row">
+        <h2>Кабінет користувача</h2>
+        <button class="secondary-btn" id="userHomeBackBtn" type="button">← На головну</button>
+      </div>
+
+      <div class="user-hero-card">
+        <div>
+          <div style="font-size:0.8em;opacity:0.9;">Статус: ${escapeHtml(u.hunterBadge || "Мисливець за шарою")}</div>
+          <h2 style="margin:4px 0 0;">${escapeHtml(u.fullName)}</h2>
+          <div style="font-size:0.85em;opacity:0.92;">${escapeHtml(u.email)} ${u.phone ? `• ${escapeHtml(u.phone)}` : ""} • ${escapeHtml(u.region || "UA")}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:1.8em;font-weight:900;">${u.bonusPoints || 0}</div>
+          <div style="font-size:0.78em;">бонусних балів</div>
+        </div>
+      </div>
+
+      <div class="cabinet-tabs">
+        <button class="cabinet-tab ${subTab === "profile" ? "is-active" : ""}" data-usub="profile" type="button">Бонуси та статус</button>
+        <button class="cabinet-tab ${subTab === "edit" ? "is-active" : ""}" data-usub="edit" type="button">Редагувати профіль</button>
+        <button class="cabinet-tab ${subTab === "submit" ? "is-active" : ""}" data-usub="submit" type="button">Запропонувати акцію</button>
+      </div>
+
+      ${subTab === "profile" ? `
+        <div class="admin-stat-row">
+          <div class="stat-box"><strong>${state.savedKeys.length}</strong><span>У скарбничці</span></div>
+          <div class="stat-box"><strong>${state.deals.length}</strong><span>Доступно акцій</span></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="primary-btn" id="userCheckInBtn" type="button" ${checkedInToday ? "disabled" : ""}>
+            ${checkedInToday ? "Бонус на сьогодні вже забрано ✓" : "Забрати щоденний бонус (+25 балів)"}
+          </button>
+          <button class="secondary-btn" id="userQuizBtn" type="button">Міні-тест: який ти мисливець?</button>
+          <button class="secondary-btn" id="userOpenSavedBtn" type="button">Моя скарбничка</button>
+          <button class="danger-btn" id="userLogoutBtn" type="button">Вийти</button>
+        </div>
+      ` : ""}
+
+      ${subTab === "edit" ? `
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="editProfName">Ім'я</label>
+            <input id="editProfName" type="text" value="${escapeHtml(u.fullName)}" />
+          </div>
+          <div class="form-field">
+            <label for="editProfPhone">Телефон</label>
+            <input id="editProfPhone" type="tel" value="${escapeHtml(u.phone || "")}" placeholder="+380..." />
+          </div>
+          <div class="form-field">
+            <label for="editProfRegion">Регіон</label>
+            <select id="editProfRegion">
+              <option value="UA" ${u.region === "UA" ? "selected" : ""}>Україна (UA)</option>
+              <option value="DE" ${u.region === "DE" ? "selected" : ""}>Німеччина (DE)</option>
+              <option value="ALL" ${u.region === "ALL" ? "selected" : ""}>Україна + Німеччина</option>
+            </select>
+          </div>
+        </div>
+        <div><button class="primary-btn" id="saveUserProfileBtn" type="button">Зберегти профіль</button></div>
+      ` : ""}
+
+      ${subTab === "submit" ? `
+        <p style="margin:0;color:var(--text-muted);font-size:0.88em;">Знайшли вигідну акцію чи промокод? Додайте в стрічку та отримайте <strong>+15 балів</strong>!</p>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="subDealTitle">Назва акції *</label>
+            <input id="subDealTitle" type="text" placeholder="Наприклад: Знижка -30% на каву" />
+          </div>
+          <div class="form-field">
+            <label for="subDealPromo">Промокод (якщо є)</label>
+            <input id="subDealPromo" type="text" placeholder="COFFEE30" />
+          </div>
+          <div class="form-field">
+            <label for="subDealUrl">Посилання</label>
+            <input id="subDealUrl" type="url" placeholder="https://..." />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="subDealDesc">Опис акції</label>
+          <textarea id="subDealDesc" rows="2" placeholder="Як отримати знижку або подарунок..."></textarea>
+        </div>
+        <div><button class="primary-btn" id="submitUserDealBtn" type="button">Опублікувати пропозицію (+15 балів)</button></div>
+      ` : ""}
+    `;
+
+    box.querySelector("#userHomeBackBtn").onclick = () => { state.nav = "home"; render({ refreshUser: false, refreshAdmin: false }); };
+    box.querySelectorAll("[data-usub]").forEach((b) => {
+      b.onclick = () => { state.userSubTab = b.dataset.usub; renderUserCabinet(); };
+    });
+
+    const syncUserToList = () => {
+      state.usersList = state.usersList.map((item) => item.id === state.currentUser.id ? state.currentUser : item);
+      writeJsonStorage("yahalyava_users_list", state.usersList);
+      writeJsonStorage("yahalyava_current_user", state.currentUser);
+    };
+
+    if (subTab === "profile") {
+      box.querySelector("#userCheckInBtn").onclick = () => {
+        if (checkedInToday) return;
+        state.currentUser.bonusPoints = (state.currentUser.bonusPoints || 0) + 25;
+        state.currentUser.lastCheckInDate = todayStr;
+        syncUserToList();
+        showToast("+25 бонусних балів нараховано!");
+        renderUserCabinet();
+      };
+      box.querySelector("#userQuizBtn").onclick = () => {
+        const badges = ["Козацький Снайпер Промокодів", "Агент Безкоштовної Кави", "Король Тест-Драйвів DE/UA", "Магістр Розпродажів"];
+        const picked = badges[Math.floor(Math.random() * badges.length)];
+        state.currentUser.hunterBadge = picked;
+        state.currentUser.bonusPoints = (state.currentUser.bonusPoints || 0) + 15;
+        syncUserToList();
+        showToast(`Твій титул: ${picked} (+15 балів)!`);
+        renderUserCabinet();
+      };
+      box.querySelector("#userOpenSavedBtn").onclick = () => { state.nav = "saved"; render({ refreshUser: false, refreshAdmin: false }); };
+      box.querySelector("#userLogoutBtn").onclick = () => {
+        state.currentUser = null;
+        localStorage.removeItem("yahalyava_current_user");
+        showToast("Ви вийшли з кабінету");
+        renderUserCabinet();
+      };
+    }
+
+    if (subTab === "edit") {
+      box.querySelector("#saveUserProfileBtn").onclick = () => {
+        const name = box.querySelector("#editProfName").value.trim();
+        if (!name) { showToast("Вкажіть ім'я"); return; }
+        state.currentUser.fullName = name;
+        state.currentUser.phone = box.querySelector("#editProfPhone").value.trim();
+        state.currentUser.region = box.querySelector("#editProfRegion").value;
+        syncUserToList();
+        showToast("Профіль збережено!");
+        state.userSubTab = "profile";
+        renderUserCabinet();
+      };
+    }
+
+    if (subTab === "submit") {
+      box.querySelector("#submitUserDealBtn").onclick = () => {
+        const title = box.querySelector("#subDealTitle").value.trim();
+        if (!title) { showToast("Вкажіть назву акції"); return; }
+        const deal = {
+          syncKey: `user_deal_${Date.now()}`,
+          title,
+          summary: box.querySelector("#subDealDesc").value.trim() || `Пропозиція від ${u.fullName}`,
+          description: box.querySelector("#subDealDesc").value.trim() || title,
+          category: "GUTSCHEINE",
+          badge: "NEU",
+          brandName: `${u.fullName} • Спільнота`,
+          promoCode: box.querySelector("#subDealPromo").value.trim().toUpperCase(),
+          targetUrl: box.querySelector("#subDealUrl").value.trim() || "https://yahalyva.pp.ua",
+          imageUri: "assets/img_hero_promo_1796315687994.jpg",
+          expiresAtLabel: "Від користувача",
+          isFeatured: false,
+          isPublished: true
+        };
+        state.adminDeals = [deal, ...state.adminDeals];
+        writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
+        state.currentUser.bonusPoints = (state.currentUser.bonusPoints || 0) + 15;
+        syncUserToList();
+        recomputeDeals();
+        showToast("Акцію додано! +15 бонусних балів!");
+        state.userSubTab = "profile";
+        render({ refreshUser: true, refreshAdmin: false });
+      };
+    }
+  }
+
+  /* =========================================================
+     ADMIN CABINET (ВХІД / ПОВНЕ РЕДАГУВАННЯ / ПУБЛІКАЦІЯ)
+     ========================================================= */
   function buildPortalFeedPayload() {
     return {
       feedVersion: (state.feedVersion || 2) + 1,
@@ -807,7 +1189,7 @@
         targetUrl: "https://yahalyva.pp.ua",
         isActive: false
       },
-      deals: state.deals.slice(0, 20),
+      deals: state.deals.slice(0, 24),
       ads: [],
       giveaways: [],
       menuItems: []
@@ -821,99 +1203,127 @@
     if (!state.isAdminUnlocked) {
       const cfg = state.webAdminConfig;
       const registeredEmail = (cfg && cfg.email) ? cfg.email : ANDROID_DEFAULT_ADMIN_EMAIL;
+      const authTab = state.adminAuthTab || "login";
+
       box.innerHTML = `
         <div class="section-heading-row">
           <h2>Вхід у Кабінет Адміна</h2>
           <button class="secondary-btn" id="adminBackBtn" type="button">← Назад</button>
         </div>
-        <p style="margin:0;color:var(--text-muted);font-size:0.9em;">
-          Використовуйте ваш адмін-email та пароль із Android-додатка (за замовчуванням: <strong>${escapeHtml(registeredEmail)}</strong>), або встановіть новий пароль для веб-адмінки.
-        </p>
-        <div class="form-grid">
-          <div class="form-field">
-            <label for="adminLoginEmail">Email адміністратора</label>
-            <input id="adminLoginEmail" type="email" value="${escapeHtml(registeredEmail)}" />
-          </div>
-          <div class="form-field">
-            <label for="adminLoginPass">Пароль</label>
-            <input id="adminLoginPass" type="password" placeholder="Введіть пароль..." />
-          </div>
+
+        <div class="cabinet-tabs">
+          <button class="cabinet-tab ${authTab === "login" ? "is-active" : ""}" data-atab="login" type="button">Вхід адміна</button>
+          <button class="cabinet-tab ${authTab === "setup" ? "is-active" : ""}" data-atab="setup" type="button">Встановити / Змінити пароль</button>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="primary-btn" id="adminSignInBtn" type="button">Увійти в адмінку</button>
-          <button class="secondary-btn" id="adminToggleResetBtn" type="button">Забули пароль / Налаштувати веб-пароль</button>
-        </div>
-        <div id="adminResetBox" hidden style="border-top:1px solid var(--outline);padding-top:14px;display:flex;flex-direction:column;gap:10px;">
-          <p style="margin:0;font-size:0.86em;color:var(--text-muted);">
-            Для безпеки введіть ваш зареєстрований email (<strong>${escapeHtml(ANDROID_DEFAULT_ADMIN_EMAIL)}</strong> або <strong>${escapeHtml(OWNER_RECOVERY_EMAIL)}</strong>) та новий пароль (мін. 6 символів):
+
+        ${authTab === "login" ? `
+          <p style="margin:0;color:var(--text-muted);font-size:0.9em;">
+            Увійдіть з вашим адмін-email (<strong>${escapeHtml(registeredEmail)}</strong>) і паролем. Якщо міняли пароль на смартфоні — встановіть веб-пароль у сусідній вкладці.
           </p>
           <div class="form-grid">
             <div class="form-field">
-              <label for="resetEmailInput">Підтвердження Email</label>
-              <input id="resetEmailInput" type="email" placeholder="${escapeHtml(OWNER_RECOVERY_EMAIL)}" />
+              <label for="adminLoginEmail">Email адміністратора</label>
+              <input id="adminLoginEmail" type="email" autocomplete="username" value="${escapeHtml(registeredEmail)}" />
+            </div>
+            <div class="form-field">
+              <label for="adminLoginPass">Пароль</label>
+              <div class="password-wrap">
+                <input id="adminLoginPass" type="password" autocomplete="current-password" placeholder="Введіть пароль..." />
+                <button class="password-toggle-btn" type="button" data-toggle-pass="adminLoginPass" aria-label="Показати пароль">👁️</button>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="primary-btn" id="adminSignInBtn" type="button">Увійти в адмінку</button>
+            <button class="secondary-btn" id="adminGoSetupBtn" type="button">Забули / Встановити веб-пароль</button>
+          </div>
+        ` : `
+          <p style="margin:0;font-size:0.88em;color:var(--text-muted);">
+            Для безпеки підтвердіть ваш email власника (<strong>${escapeHtml(ANDROID_DEFAULT_ADMIN_EMAIL)}</strong> або <strong>${escapeHtml(OWNER_RECOVERY_EMAIL)}</strong>) та задайте новий пароль для веб-адмінки (мін. 6 символів):
+          </p>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="resetEmailInput">Email власника</label>
+              <input id="resetEmailInput" type="email" value="${escapeHtml(OWNER_RECOVERY_EMAIL)}" placeholder="${escapeHtml(OWNER_RECOVERY_EMAIL)}" />
             </div>
             <div class="form-field">
               <label for="resetPassInput">Новий пароль веб-адмінки</label>
-              <input id="resetPassInput" type="password" placeholder="Мінімум 6 символів" />
+              <div class="password-wrap">
+                <input id="resetPassInput" type="password" autocomplete="new-password" placeholder="Мінімум 6 символів" />
+                <button class="password-toggle-btn" type="button" data-toggle-pass="resetPassInput" aria-label="Показати пароль">👁️</button>
+              </div>
             </div>
           </div>
           <div><button class="primary-btn" id="saveNewAdminPassBtn" type="button">Зберегти пароль і увійти</button></div>
-        </div>
+        `}
       `;
 
-      box.querySelector("#adminBackBtn").onclick = () => { state.nav = "home"; render(); };
-      box.querySelector("#adminToggleResetBtn").onclick = () => {
-        const rb = box.querySelector("#adminResetBox");
-        rb.hidden = !rb.hidden;
-      };
-      box.querySelector("#adminSignInBtn").onclick = async () => {
-        const email = box.querySelector("#adminLoginEmail").value.trim().toLowerCase();
-        const pass = box.querySelector("#adminLoginPass").value;
-        if (!pass) { showToast("Введіть пароль"); return; }
+      wirePasswordToggles(box);
+      box.querySelector("#adminBackBtn").onclick = () => { state.nav = "home"; render({ refreshUser: false, refreshAdmin: false }); };
+      box.querySelectorAll("[data-atab]").forEach((b) => {
+        b.onclick = () => { state.adminAuthTab = b.dataset.atab; renderAdminCabinet(); };
+      });
 
-        let ok = false;
-        if (cfg && cfg.saltHex && cfg.hashHex && email === (cfg.email || "").toLowerCase()) {
-          ok = await verifyPbkdf2(pass, cfg.saltHex, cfg.hashHex);
-        }
-        if (!ok && (email === ANDROID_DEFAULT_ADMIN_EMAIL.toLowerCase() || email === OWNER_RECOVERY_EMAIL.toLowerCase())) {
-          ok = await verifyPbkdf2(pass, ANDROID_INITIAL_SALT_HEX, ANDROID_INITIAL_HASH_HEX);
-        }
-        if (ok) {
+      if (authTab === "login") {
+        box.querySelector("#adminGoSetupBtn").onclick = () => {
+          state.adminAuthTab = "setup";
+          renderAdminCabinet();
+        };
+        const doAdminLogin = async () => {
+          const email = box.querySelector("#adminLoginEmail").value.trim().toLowerCase();
+          const pass = box.querySelector("#adminLoginPass").value;
+          if (!pass) { showToast("Введіть пароль"); return; }
+
+          let ok = false;
+          if (cfg && cfg.saltHex && cfg.hashHex && (email === (cfg.email || "").toLowerCase() || email === ANDROID_DEFAULT_ADMIN_EMAIL.toLowerCase() || email === OWNER_RECOVERY_EMAIL.toLowerCase())) {
+            ok = await verifyPbkdf2(pass, cfg.saltHex, cfg.hashHex);
+          }
+          if (!ok && (email === ANDROID_DEFAULT_ADMIN_EMAIL.toLowerCase() || email === OWNER_RECOVERY_EMAIL.toLowerCase())) {
+            ok = await verifyPbkdf2(pass, ANDROID_INITIAL_SALT_HEX, ANDROID_INITIAL_HASH_HEX);
+          }
+          if (ok) {
+            state.isAdminUnlocked = true;
+            sessionStorage.setItem("yahalyava_admin_unlocked", "1");
+            showToast("Вітаємо в Адмін-панелі!");
+            render({ refreshUser: false, refreshAdmin: true });
+          } else {
+            showToast("Невірний пароль — спробуйте вкладку «Встановити пароль»");
+          }
+        };
+        box.querySelector("#adminSignInBtn").onclick = doAdminLogin;
+        box.querySelector("#adminLoginPass").onkeydown = (e) => { if (e.key === "Enter") doAdminLogin(); };
+      } else {
+        const doSaveAdminPass = async () => {
+          const email = box.querySelector("#resetEmailInput").value.trim().toLowerCase();
+          const newPass = box.querySelector("#resetPassInput").value;
+          if (email !== ANDROID_DEFAULT_ADMIN_EMAIL.toLowerCase() && email !== OWNER_RECOVERY_EMAIL.toLowerCase()) {
+            showToast("Email не співпадає з власником порталу");
+            return;
+          }
+          if (newPass.length < 6) {
+            showToast("Пароль має бути від 6 символів");
+            return;
+          }
+          const hashed = await hashPbkdf2(newPass);
+          state.webAdminConfig = { email, ...hashed };
+          writeJsonStorage("yahalyava_web_admin_cfg", state.webAdminConfig);
           state.isAdminUnlocked = true;
           sessionStorage.setItem("yahalyava_admin_unlocked", "1");
-          showToast("Вітаємо в Адмін-панелі!");
-          render();
-        } else {
-          showToast("Невірний email або пароль");
-        }
-      };
-      box.querySelector("#saveNewAdminPassBtn").onclick = async () => {
-        const email = box.querySelector("#resetEmailInput").value.trim().toLowerCase();
-        const newPass = box.querySelector("#resetPassInput").value;
-        if (email !== ANDROID_DEFAULT_ADMIN_EMAIL.toLowerCase() && email !== OWNER_RECOVERY_EMAIL.toLowerCase()) {
-          showToast("Email не співпадає з власником порталу");
-          return;
-        }
-        if (newPass.length < 6) {
-          showToast("Пароль має бути від 6 символів");
-          return;
-        }
-        if (!window.crypto?.subtle) {
-          showToast("Потрібне захищене з'єднання HTTPS");
-          return;
-        }
-        const hashed = await hashPbkdf2(newPass);
-        state.webAdminConfig = { email, ...hashed };
-        localStorage.setItem("yahalyava_web_admin_cfg", JSON.stringify(state.webAdminConfig));
-        state.isAdminUnlocked = true;
-        sessionStorage.setItem("yahalyava_admin_unlocked", "1");
-        showToast("Пароль збережено, вхід виконано!");
-        render();
-      };
+          showToast("Пароль збережено, вхід виконано!");
+          render({ refreshUser: false, refreshAdmin: true });
+        };
+        box.querySelector("#saveNewAdminPassBtn").onclick = doSaveAdminPass;
+        box.querySelector("#resetPassInput").onkeydown = (e) => { if (e.key === "Enter") doSaveAdminPass(); };
+      }
       return;
     }
 
     // Unlocked Admin Dashboard
+    const editingDeal = state.adminEditingKey
+      ? state.deals.find((d) => d.syncKey === state.adminEditingKey) || null
+      : null;
+    const ann = state.announcement || { title: "", message: "", targetUrl: "https://yahalyva.pp.ua", isActive: false };
+
     box.innerHTML = `
       <div class="section-heading-row">
         <h2>Адмін-панель YaHalyava</h2>
@@ -932,85 +1342,121 @@
         <div class="stat-box"><strong>${escapeHtml(state.syncSource)}</strong><span>Джерело стрічки</span></div>
       </div>
 
-      <div class="device-guide-box" style="display:flex;flex-direction:column;gap:12px;">
-        <h3 style="margin:0;">Святковий банер на головній</h3>
-        <div class="form-field">
-          <label for="adminHolidaySelect">Режим свята</label>
-          <select id="adminHolidaySelect">
-            <option value="AUTO" ${state.holidayOverride === "AUTO" ? "selected" : ""}>Авто за датою (зараз: Святий Миколай)</option>
-            <option value="ST_NICHOLAS" ${state.holidayOverride === "ST_NICHOLAS" ? "selected" : ""}>Святий Миколай</option>
-            <option value="CHRISTMAS" ${state.holidayOverride === "CHRISTMAS" ? "selected" : ""}>Різдво Христове</option>
-            <option value="NEW_YEAR" ${state.holidayOverride === "NEW_YEAR" ? "selected" : ""}>Новий Рік</option>
-            <option value="VALENTINE" ${state.holidayOverride === "VALENTINE" ? "selected" : ""}>День закоханих</option>
-            <option value="UKRAINE_DAY" ${state.holidayOverride === "UKRAINE_DAY" ? "selected" : ""}>День Незалежності</option>
-            <option value="NONE" ${state.holidayOverride === "NONE" ? "selected" : ""}>Вимкнути банер</option>
-          </select>
+      <!-- Add OR Edit Deal Form -->
+      <div class="device-guide-box" id="adminDealEditorBox" style="display:flex;flex-direction:column;gap:12px;border-color:${editingDeal ? "var(--coral)" : "var(--outline)"};">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;">${editingDeal ? `✏️ Редагування: ${escapeHtml(editingDeal.title.slice(0, 48))}` : "+ Додати нову акцію"}</h3>
+          ${editingDeal ? `<button class="secondary-btn" id="cancelEditDealBtn" type="button">Скасувати</button>` : ""}
         </div>
-      </div>
-
-      <div class="device-guide-box" style="display:flex;flex-direction:column;gap:12px;">
-        <h3 style="margin:0;">+ Додати нову акцію</h3>
         <div class="form-grid">
           <div class="form-field">
             <label for="newDealTitle">Заголовок акції</label>
-            <input id="newDealTitle" type="text" placeholder="Наприклад: Безкоштовна кава та десерт" />
+            <input id="newDealTitle" type="text" value="${escapeHtml(editingDeal ? editingDeal.title : "")}" placeholder="Наприклад: Безкоштовна кава та десерт" />
           </div>
           <div class="form-field">
             <label for="newDealBrand">Бренд / Партнер</label>
-            <input id="newDealBrand" type="text" placeholder="Наприклад: Rozetka UA або Berlin DE" />
+            <input id="newDealBrand" type="text" value="${escapeHtml(editingDeal ? (editingDeal.brandName || "") : "")}" placeholder="Наприклад: Rozetka UA або Berlin DE" />
           </div>
           <div class="form-field">
             <label for="newDealCategory">Категорія</label>
             <select id="newDealCategory">
-              <option value="GRATISPROBEN">Пробники за так</option>
-              <option value="GEWINNSPIELE">Розіграші</option>
-              <option value="PRODUKTTESTS">Тест-драйв</option>
-              <option value="GUTSCHEINE">Промокоди</option>
+              <option value="GRATISPROBEN" ${editingDeal?.category === "GRATISPROBEN" ? "selected" : ""}>Пробники за так</option>
+              <option value="GEWINNSPIELE" ${editingDeal?.category === "GEWINNSPIELE" ? "selected" : ""}>Розіграші</option>
+              <option value="PRODUKTTESTS" ${editingDeal?.category === "PRODUKTTESTS" ? "selected" : ""}>Тест-драйв</option>
+              <option value="GUTSCHEINE" ${editingDeal?.category === "GUTSCHEINE" ? "selected" : ""}>Промокоди</option>
             </select>
-          </div>
-          <div class="form-field">
-            <label for="newDealPromo">Промокод (необов'язково)</label>
-            <input id="newDealPromo" type="text" placeholder="SHARA2026" />
-          </div>
-          <div class="form-field">
-            <label for="newDealUrl">Посилання на акцію</label>
-            <input id="newDealUrl" type="url" placeholder="https://..." />
           </div>
           <div class="form-field">
             <label for="newDealBadge">Мітка</label>
             <select id="newDealBadge">
-              <option value="TOP">TOP</option>
-              <option value="GRATIS">GRATIS</option>
-              <option value="HOT">HOT</option>
-              <option value="NEU">NEU</option>
+              <option value="TOP" ${editingDeal?.badge === "TOP" ? "selected" : ""}>TOP</option>
+              <option value="GRATIS" ${editingDeal?.badge === "GRATIS" ? "selected" : ""}>GRATIS</option>
+              <option value="HOT" ${editingDeal?.badge === "HOT" ? "selected" : ""}>HOT</option>
+              <option value="NEU" ${editingDeal?.badge === "NEU" ? "selected" : ""}>NEU</option>
             </select>
           </div>
+          <div class="form-field">
+            <label for="newDealPromo">Промокод (необов'язково)</label>
+            <input id="newDealPromo" type="text" value="${escapeHtml(editingDeal ? (editingDeal.promoCode || "") : "")}" placeholder="SHARA2026" />
+          </div>
+          <div class="form-field">
+            <label for="newDealExpiry">Термін дії</label>
+            <input id="newDealExpiry" type="text" value="${escapeHtml(editingDeal ? (editingDeal.expiresAtLabel || "") : "Актуально зараз")}" placeholder="До 31.12.2026" />
+          </div>
+          <div class="form-field">
+            <label for="newDealUrl">Посилання на акцію</label>
+            <input id="newDealUrl" type="url" value="${escapeHtml(editingDeal ? (editingDeal.targetUrl || "") : "")}" placeholder="https://..." />
+          </div>
+          <div class="form-field">
+            <label for="newDealImg">URL картинки або банер</label>
+            <input id="newDealImg" type="text" value="${escapeHtml(editingDeal ? (editingDeal.imageUri || "") : "assets/img_hero_promo_1796315687994.jpg")}" placeholder="https://..." />
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="secondary-btn" data-preset-img="assets/img_hero_promo_1796315687994.jpg" type="button">Банер: Хіт</button>
+          <button class="secondary-btn" data-preset-img="assets/img_deal_samples_1796315687202.jpg" type="button">Банер: Пробники</button>
+          <button class="secondary-btn" data-preset-img="assets/img_deal_prizes_1796315688180.jpg" type="button">Банер: Призи</button>
+          <button class="secondary-btn" data-preset-img="assets/img_ad_banner_de_1796315687784.jpg" type="button">Банер: DE</button>
         </div>
         <div class="form-field">
-          <label for="newDealSummary">Короткий опис</label>
-          <textarea id="newDealSummary" rows="2" placeholder="Як отримати та у чому вигода..."></textarea>
+          <label for="newDealSummary">Короткий опис (для картки)</label>
+          <textarea id="newDealSummary" rows="2" placeholder="Як отримати та у чому вигода...">${escapeHtml(editingDeal ? (editingDeal.summary || "") : "")}</textarea>
+        </div>
+        <div class="form-field">
+          <label for="newDealDesc">Повний опис (для детального вікна)</label>
+          <textarea id="newDealDesc" rows="3" placeholder="Детальні умови акції...">${escapeHtml(editingDeal ? (editingDeal.description || "") : "")}</textarea>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <label style="display:flex;gap:6px;align-items:center;font-weight:700;font-size:0.88em;">
-            <input type="checkbox" id="newDealFeatured" checked /> Показати в «Гарячій шарі»
+            <input type="checkbox" id="newDealFeatured" ${editingDeal ? (editingDeal.isFeatured ? "checked" : "") : "checked"} /> Показати в «Гарячій шарі»
           </label>
-          <button class="primary-btn" id="adminAddDealBtn" type="button">Опублікувати акцію</button>
+          <button class="primary-btn" id="adminSaveDealBtn" type="button">${editingDeal ? "Зберегти зміни" : "Опублікувати акцію"}</button>
         </div>
       </div>
 
-      <div class="device-guide-box" style="display:flex;flex-direction:column;gap:10px;">
-        <h3 style="margin:0;">Синхронізація акцій з GitHub (для сайту та Android)</h3>
-        <p style="margin:0;color:var(--text-muted);font-size:0.85em;">
-          Щоб додані акції бачили всі користувачі і в Android-додатку, і на сайті — завантажте оновлений <code>portal-feed.json</code> або збережіть на GitHub.
-        </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="secondary-btn" id="adminDownloadFeedBtn" type="button">Завантажити portal-feed.json</button>
-          <button class="secondary-btn" id="adminCopyFeedBtn" type="button">Скопіювати JSON</button>
+      <!-- Holiday & Live Announcement Settings -->
+      <div class="install-grid">
+        <div class="device-guide-box" style="display:flex;flex-direction:column;gap:10px;">
+          <h3 style="margin:0;">Святковий банер</h3>
+          <div class="form-field">
+            <label for="adminHolidaySelect">Режим свята</label>
+            <select id="adminHolidaySelect">
+              <option value="AUTO" ${state.holidayOverride === "AUTO" ? "selected" : ""}>Авто за датою</option>
+              <option value="ST_NICHOLAS" ${state.holidayOverride === "ST_NICHOLAS" ? "selected" : ""}>Святий Миколай</option>
+              <option value="CHRISTMAS" ${state.holidayOverride === "CHRISTMAS" ? "selected" : ""}>Різдво Христове</option>
+              <option value="NEW_YEAR" ${state.holidayOverride === "NEW_YEAR" ? "selected" : ""}>Новий Рік</option>
+              <option value="VALENTINE" ${state.holidayOverride === "VALENTINE" ? "selected" : ""}>День закоханих</option>
+              <option value="UKRAINE_DAY" ${state.holidayOverride === "UKRAINE_DAY" ? "selected" : ""}>День Незалежності</option>
+              <option value="NONE" ${state.holidayOverride === "NONE" ? "selected" : ""}>Вимкнути банер</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="device-guide-box" style="display:flex;flex-direction:column;gap:10px;">
+          <h3 style="margin:0;">Оголошення на головній</h3>
+          <div class="form-field">
+            <label for="annTitleInput">Заголовок</label>
+            <input id="annTitleInput" type="text" value="${escapeHtml(ann.title || "")}" placeholder="🚀 Нова акція дня!" />
+          </div>
+          <div class="form-field">
+            <label for="annMsgInput">Текст</label>
+            <input id="annMsgInput" type="text" value="${escapeHtml(ann.message || "")}" placeholder="Коротке повідомлення..." />
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <label style="display:flex;gap:6px;align-items:center;font-size:0.86em;font-weight:700;">
+              <input type="checkbox" id="annActiveCheck" ${ann.isActive ? "checked" : ""} /> Показувати банер
+            </label>
+            <button class="secondary-btn" id="saveAnnBtn" type="button">Зберегти оголошення</button>
+          </div>
         </div>
       </div>
 
+      <!-- Feed List with Edit & Hide/Delete on EVERY Deal -->
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <h3 style="margin:0;">Акції у стрічці (${state.deals.length})</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;">Усі акції у стрічці (${state.deals.length})</h3>
+          ${state.hiddenDealKeys.length > 0 ? `<button class="secondary-btn" id="restoreHiddenDealsBtn" type="button">Відновити приховані (${state.hiddenDealKeys.length})</button>` : ""}
+        </div>
         ${state.deals.map((d, idx) => `
           <div class="admin-deal-row">
             <div style="min-width:0;flex:1;">
@@ -1019,27 +1465,41 @@
                 ${escapeHtml(d.brandName || "YaHalyava")} • ${escapeHtml(d.category)} ${d.promoCode ? `• ${escapeHtml(d.promoCode)}` : ""}
               </div>
             </div>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="secondary-btn" data-admin-open="${idx}" type="button">Перегляд</button>
-              ${state.adminDeals.some((ad) => ad.syncKey === d.syncKey)
-                ? `<button class="danger-btn" data-admin-del="${escapeHtml(d.syncKey)}" type="button">Видалити</button>`
-                : ""}
+              <button class="secondary-btn" data-admin-edit="${escapeHtml(d.syncKey)}" type="button">✏️ Редагувати</button>
+              <button class="danger-btn" data-admin-del="${escapeHtml(d.syncKey)}" type="button">${state.adminDeals.some((ad) => ad.syncKey === d.syncKey) ? "Видалити" : "Приховати"}</button>
             </div>
           </div>
         `).join("")}
+      </div>
+
+      <!-- Export / GitHub Sync -->
+      <div class="device-guide-box" style="display:flex;flex-direction:column;gap:10px;">
+        <h3 style="margin:0;">Синхронізація акцій з GitHub (сайт ↔ смартфон)</h3>
+        <p style="margin:0;color:var(--text-muted);font-size:0.85em;">
+          Щоб усі зміни з ПК-адмінки бачилися на інших пристроях і на смартфоні — скопіюйте або завантажте <code>portal-feed.json</code> і оновіть файл у репозиторії GitHub.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="secondary-btn" id="adminDownloadFeedBtn" type="button">Завантажити portal-feed.json</button>
+          <button class="secondary-btn" id="adminCopyFeedBtn" type="button">Скопіювати JSON</button>
+          <a class="primary-btn" href="https://github.com/waveyaro/YaHalyva-App/edit/main/portal-feed.json" target="_blank" rel="noopener noreferrer">Оновити на GitHub ↗</a>
+        </div>
       </div>
     `;
 
     box.querySelector("#adminLockBtn").onclick = () => {
       state.isAdminUnlocked = false;
+      state.adminEditingKey = null;
       sessionStorage.removeItem("yahalyava_admin_unlocked");
       showToast("Адмінку заблоковано");
-      render();
+      render({ refreshUser: false, refreshAdmin: true });
     };
     box.querySelector("#adminSyncNowBtn").onclick = async () => {
       state.adminStatusMsg = "Синхронізація з Promoter.in.ua, YarPrint та GitHub...";
       renderAdminCabinet();
       await syncDealsFromAllSources(true);
+      renderAdminCabinet();
     };
     box.querySelector("#adminHolidaySelect").onchange = (e) => {
       state.holidayOverride = e.target.value;
@@ -1049,31 +1509,79 @@
       renderHolidayBanner();
       showToast("Налаштування свята оновлено");
     };
-    box.querySelector("#adminAddDealBtn").onclick = () => {
+    box.querySelector("#saveAnnBtn").onclick = () => {
+      state.announcement = {
+        id: `ota_${Date.now()}`,
+        title: box.querySelector("#annTitleInput").value.trim() || "Оголошення YaHalyava",
+        message: box.querySelector("#annMsgInput").value.trim(),
+        targetUrl: "https://yahalyva.pp.ua",
+        isActive: box.querySelector("#annActiveCheck").checked
+      };
+      state.dismissedOtaId = "";
+      writeJsonStorage("yahalyava_admin_announcement", state.announcement);
+      renderOtaBanner();
+      showToast("Оголошення оновлено!");
+    };
+    box.querySelectorAll("[data-preset-img]").forEach((b) => {
+      b.onclick = () => { box.querySelector("#newDealImg").value = b.dataset.presetImg; };
+    });
+    const cancelBtn = box.querySelector("#cancelEditDealBtn");
+    if (cancelBtn) {
+      cancelBtn.onclick = () => { state.adminEditingKey = null; renderAdminCabinet(); };
+    }
+    box.querySelector("#adminSaveDealBtn").onclick = () => {
       const title = box.querySelector("#newDealTitle").value.trim();
       if (!title) { showToast("Вкажіть заголовок акції"); return; }
-      const deal = {
-        syncKey: `web_admin_${Date.now()}`,
+      const summaryVal = box.querySelector("#newDealSummary").value.trim();
+      const descVal = box.querySelector("#newDealDesc").value.trim();
+      const payload = {
         title,
-        summary: box.querySelector("#newDealSummary").value.trim() || "Спеціальна акція від адміна YaHalyava!",
-        description: box.querySelector("#newDealSummary").value.trim() || title,
+        brandName: box.querySelector("#newDealBrand").value.trim() || "YaHalyava UA",
         category: box.querySelector("#newDealCategory").value,
         badge: box.querySelector("#newDealBadge").value,
-        brandName: box.querySelector("#newDealBrand").value.trim() || "YaHalyava UA",
         promoCode: box.querySelector("#newDealPromo").value.trim().toUpperCase(),
+        expiresAtLabel: box.querySelector("#newDealExpiry").value.trim() || "Актуально зараз",
         targetUrl: box.querySelector("#newDealUrl").value.trim() || "https://yahalyva.pp.ua",
-        imageUri: "assets/img_hero_promo_1796315687994.jpg",
-        expiresAtLabel: "Додано щойно",
+        imageUri: box.querySelector("#newDealImg").value.trim() || "assets/img_hero_promo_1796315687994.jpg",
+        summary: summaryVal || "Спеціальна акція YaHalyava!",
+        description: descVal || summaryVal || title,
         isFeatured: box.querySelector("#newDealFeatured").checked,
         isPublished: true
       };
-      state.adminDeals = [deal, ...state.adminDeals];
-      localStorage.setItem("yahalyava_admin_deals", JSON.stringify(state.adminDeals));
+
+      if (state.adminEditingKey) {
+        const key = state.adminEditingKey;
+        const isLocalAdminDeal = state.adminDeals.some((d) => d.syncKey === key);
+        if (isLocalAdminDeal) {
+          state.adminDeals = state.adminDeals.map((d) => (d.syncKey === key ? { ...d, ...payload } : d));
+          writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
+        } else {
+          state.dealOverrides = { ...(state.dealOverrides || {}), [key]: payload };
+          writeJsonStorage("yahalyava_deal_overrides", state.dealOverrides);
+        }
+        state.adminEditingKey = null;
+        state.adminStatusMsg = `Зміни у «${title}» збережено!`;
+        showToast("Зміни збережено!");
+      } else {
+        const deal = { syncKey: `web_admin_${Date.now()}`, ...payload };
+        state.adminDeals = [deal, ...state.adminDeals];
+        writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
+        state.adminStatusMsg = `Акцію «${title}» додано в стрічку!`;
+        showToast("Акцію додано!");
+      }
       recomputeDeals();
-      state.adminStatusMsg = `Акцію «${title}» додано в стрічку!`;
-      showToast("Акцію додано!");
-      render();
+      render({ refreshUser: false, refreshAdmin: true });
     };
+    const restoreBtn = box.querySelector("#restoreHiddenDealsBtn");
+    if (restoreBtn) {
+      restoreBtn.onclick = () => {
+        state.hiddenDealKeys = [];
+        writeJsonStorage("yahalyava_hidden_deals", []);
+        recomputeDeals();
+        showToast("Приховані акції відновлено");
+        render({ refreshUser: false, refreshAdmin: true });
+      };
+    }
     box.querySelector("#adminDownloadFeedBtn").onclick = () => {
       const json = JSON.stringify(buildPortalFeedPayload(), null, 2);
       const blob = new Blob([json], { type: "application/json" });
@@ -1091,14 +1599,27 @@
     box.querySelectorAll("[data-admin-open]").forEach((b) => {
       b.onclick = () => openDealModal(state.deals[Number(b.dataset.adminOpen)]);
     });
+    box.querySelectorAll("[data-admin-edit]").forEach((b) => {
+      b.onclick = () => {
+        state.adminEditingKey = b.dataset.adminEdit;
+        renderAdminCabinet();
+        box.querySelector("#adminDealEditorBox")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+    });
     box.querySelectorAll("[data-admin-del]").forEach((b) => {
       b.onclick = () => {
         const key = b.dataset.adminDel;
-        state.adminDeals = state.adminDeals.filter((d) => d.syncKey !== key);
-        localStorage.setItem("yahalyava_admin_deals", JSON.stringify(state.adminDeals));
+        if (state.adminDeals.some((d) => d.syncKey === key)) {
+          state.adminDeals = state.adminDeals.filter((d) => d.syncKey !== key);
+          writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
+        } else {
+          state.hiddenDealKeys = Array.from(new Set([...(state.hiddenDealKeys || []), key]));
+          writeJsonStorage("yahalyava_hidden_deals", state.hiddenDealKeys);
+        }
+        if (state.adminEditingKey === key) state.adminEditingKey = null;
         recomputeDeals();
-        showToast("Акцію видалено");
-        render();
+        showToast("Акцію прибрано зі стрічки");
+        render({ refreshUser: false, refreshAdmin: true });
       };
     });
   }
@@ -1272,10 +1793,40 @@
     });
   }
 
-  function render() {
+  function renderOtaBanner() {
+    const el = document.getElementById("otaBanner");
+    if (!el) return;
+    const ann = state.announcement;
+    if (!ann || !ann.isActive || state.dismissedOtaId === ann.id) {
+      el.hidden = true;
+      return;
+    }
+    el.innerHTML = `
+      <div style="min-width:0;flex:1;">
+        <strong>${escapeHtml(ann.title || "Оголошення YaHalyava")}</strong>
+        ${ann.message ? `<div style="font-size:0.86em;color:var(--text-muted);margin-top:2px;">${escapeHtml(ann.message)}</div>` : ""}
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        ${ann.targetUrl ? `<a class="claim-btn" href="${escapeHtml(ann.targetUrl)}" target="_blank" rel="noopener noreferrer">Відкрити →</a>` : ""}
+        <button class="secondary-btn" id="closeOtaBannerBtn" type="button" aria-label="Закрити">✕</button>
+      </div>
+    `;
+    el.hidden = false;
+    el.querySelector("#closeOtaBannerBtn").onclick = () => {
+      state.dismissedOtaId = ann.id || "1";
+      sessionStorage.setItem("yahalyava_dismissed_ota", state.dismissedOtaId);
+      el.hidden = true;
+    };
+  }
+
+  function render(opts = {}) {
+    const refreshUser = opts.refreshUser !== false;
+    const refreshAdmin = opts.refreshAdmin !== false;
+
     applyDeviceAndTheme();
     applyI18n();
     renderHolidayBanner();
+    renderOtaBanner();
     renderCategories();
 
     document.getElementById("humorQuoteText").textContent = JOKES[state.jokeIdx % JOKES.length];
@@ -1348,8 +1899,9 @@
     }
 
     renderPartners();
-    renderUserCabinet();
-    renderAdminCabinet();
+    updateMenuUserSummary();
+    if (refreshUser) renderUserCabinet();
+    if (refreshAdmin) renderAdminCabinet();
   }
 
   async function syncDealsFromAllSources(manual = false) {
@@ -1363,14 +1915,16 @@
         const data = await res.json();
         if (Array.isArray(data.deals) && data.deals.length > 0) {
           state.liveDeals = data.deals;
-          state.announcement = data.announcement || null;
+          if (!state.announcement?.isActive && data.announcement) {
+            state.announcement = data.announcement;
+          }
           state.feedVersion = data.feedVersion || 2;
           state.syncSource = data.sourceUsed && data.sourceUsed !== "NONE" ? `Live ${data.sourceUsed}` : "Live Cloud";
           recomputeDeals();
           badge.textContent = `● ${state.deals.length} акцій`;
           state.adminStatusMsg = `Оновлено! Завантажено ${data.deals.length} актуальних акцій (${state.syncSource}).`;
           if (manual) showToast(`Оновлено ${state.deals.length} акцій!`);
-          render();
+          render({ refreshUser: false, refreshAdmin: false });
           return;
         }
       }
@@ -1384,13 +1938,15 @@
         const data = await resp.json();
         if (Array.isArray(data.deals) && data.deals.length > 0) {
           state.liveDeals = data.deals;
-          state.announcement = data.announcement || null;
+          if (!state.announcement?.isActive && data.announcement) {
+            state.announcement = data.announcement;
+          }
           state.feedVersion = data.feedVersion || 2;
           state.syncSource = "GitHub Feed";
           recomputeDeals();
           badge.textContent = `● Sync v${state.feedVersion}`;
           if (manual) showToast(`Оновлено ${state.deals.length} акцій!`);
-          render();
+          render({ refreshUser: false, refreshAdmin: false });
           return;
         }
       } catch (_) {}
@@ -1399,7 +1955,7 @@
     recomputeDeals();
     badge.textContent = "● Offline";
     if (manual) showToast("Використано локальний кеш акцій");
-    render();
+    render({ refreshUser: false, refreshAdmin: false });
   }
 
   // Smart TV & Keyboard Navigation

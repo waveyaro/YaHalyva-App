@@ -7,17 +7,24 @@ function decodeHtml(str) {
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
-    .replace(/&#039;|&apos;/gi, "'")
+    .replace(/&#039;|&apos;|&rsquo;|&lsquo;/gi, "'")
+    .replace(/&ldquo;|&rdquo;/gi, '"')
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&laquo;/gi, "«")
     .replace(/&raquo;/gi, "»")
     .replace(/&mdash;/gi, "—")
     .replace(/&ndash;/gi, "–")
+    .replace(/&hellip;/gi, "...")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    })
     .replace(/&#(\d+);/g, (_, num) => {
       const code = Number(num);
-      return Number.isFinite(code) ? String.fromCharCode(code) : "";
+      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
     })
+    .replace(/\[\s*\.\.\.\s*\]|\[\s*…\s*\]/g, "...")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -65,8 +72,8 @@ function extractPromoCode(text) {
 }
 
 function firstImageFromHtml(html) {
-  const m = String(html || "").match(/<img[^>]+src=["']([^"']+)["']/i);
-  return m && m[1] ? m[1] : "";
+  const m = String(html || "").match(/<img[^>]+(?:data-lazy-src|data-src|data-original|src)=["']([^"']+)["']/i);
+  return m && m[1] ? m[1].replace(/\\\//g, "/") : "";
 }
 
 async function fetchWithTimeout(url, opts = {}, timeoutMs = 6000) {
@@ -105,7 +112,10 @@ async function fetchPromoterWpJson() {
       }
     } catch (_) {}
     if (!imageUrl) {
-      imageUrl = firstImageFromHtml(item?.content?.rendered || "");
+      imageUrl = item?.yoast_head_json?.og_image?.[0]?.url || "";
+    }
+    if (!imageUrl) {
+      imageUrl = firstImageFromHtml(item?.content?.rendered || "") || firstImageFromHtml(item?.excerpt?.rendered || "");
     }
     const signal = `${titleRaw} ${excerptRaw} ${contentRaw}`;
     const category = detectCategory(signal);

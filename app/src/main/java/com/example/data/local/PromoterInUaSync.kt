@@ -43,25 +43,7 @@ object PromoterInUaSync {
     suspend fun fetchBrandedDeals(): PromoterSyncResult = withContext(Dispatchers.IO) {
         val errors = mutableListOf<String>()
 
-        // Strategy 1: RSS 2.0 feed (/feed/)
-        try {
-            val xml = httpGetText(RSS_URL)
-            val rawPosts = parseRssPosts(xml)
-            if (rawPosts.isNotEmpty()) {
-                return@withContext PromoterSyncResult(
-                    deals = rawPosts.take(MAX_ITEMS).mapIndexed { idx, post ->
-                        toBrandedHumorousDeal(post, idx)
-                    },
-                    sourceUsed = "RSS"
-                )
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            errors += "RSS: ${t.message ?: t::class.java.simpleName}"
-        }
-
-        // Strategy 2: WordPress REST JSON (/wp-json/wp/v2/posts)
+        // Strategy 1: WordPress REST JSON (/wp-json/wp/v2/posts) — includes article images
         try {
             val json = httpGetText(WP_JSON_URL)
             val rawPosts = parseWpJsonPosts(json)
@@ -77,6 +59,24 @@ object PromoterInUaSync {
             throw ce
         } catch (t: Throwable) {
             errors += "JSON: ${t.message ?: t::class.java.simpleName}"
+        }
+
+        // Strategy 2: RSS 2.0 feed (/feed/)
+        try {
+            val xml = httpGetText(RSS_URL)
+            val rawPosts = parseRssPosts(xml)
+            if (rawPosts.isNotEmpty()) {
+                return@withContext PromoterSyncResult(
+                    deals = rawPosts.take(MAX_ITEMS).mapIndexed { idx, post ->
+                        toBrandedHumorousDeal(post, idx)
+                    },
+                    sourceUsed = "RSS"
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            errors += "RSS: ${t.message ?: t::class.java.simpleName}"
         }
 
         // Strategy 3: HTML homepage fallback
@@ -227,10 +227,26 @@ object PromoterInUaSync {
             val embedded = obj.optJSONObject("_embedded")
             val mediaArr = embedded?.optJSONArray("wp:featuredmedia")
             if (mediaArr != null && mediaArr.length() > 0) {
-                featuredImg = mediaArr.optJSONObject(0)?.optString("source_url").orEmpty()
+                val mediaObj = mediaArr.optJSONObject(0)
+                featuredImg = mediaObj?.optString("source_url").orEmpty()
+                if (featuredImg.isBlank()) {
+                    featuredImg = mediaObj?.optJSONObject("media_details")
+                        ?.optJSONObject("sizes")
+                        ?.optJSONObject("medium_large")
+                        ?.optString("source_url")
+                        .orEmpty()
+                }
             }
             if (featuredImg.isBlank()) {
-                featuredImg = extractFirstImageUrl(contentHtml).orEmpty()
+                featuredImg = obj.optJSONObject("yoast_head_json")
+                    ?.optJSONArray("og_image")
+                    ?.optJSONObject(0)
+                    ?.optString("url")
+                    .orEmpty()
+            }
+            if (featuredImg.isBlank()) {
+                featuredImg = extractFirstImageUrl(contentHtml)
+                    ?: extractFirstImageUrl(excerptHtml).orEmpty()
             }
 
             val cleanTitle = stripHtml(titleHtml)
@@ -568,10 +584,12 @@ object PromoterInUaSync {
     private fun extractFirstImageUrl(html: String): String? {
         if (html.isBlank()) return null
         val imgRegex = Regex(
-            """<img[^>]+(?:data-src|data-lazy-src|src)=["']([^"']+)["']""",
+            """<img[^>]+(?:data-lazy-src|data-src|data-original|src)=["']([^"']+)["']""",
             RegexOption.IGNORE_CASE
         )
-        val match = imgRegex.find(html)?.groupValues?.getOrNull(1) ?: return null
+        val match = imgRegex.find(html)?.groupValues?.getOrNull(1)
+            ?.replace("\\/", "/")
+            ?: return null
         return resolveAbsoluteUrl(match)
     }
 

@@ -1370,7 +1370,10 @@ fun YaHalyavaApp(
                 },
                 onOpenAiAssistant = { showAiAssistantDialog = true },
                 isAutoUpdateEnabled = autoUpdateAppMode,
-                onToggleAutoUpdate = viewModel::setAutoUpdateAppMode
+                onToggleAutoUpdate = viewModel::setAutoUpdateAppMode,
+                gitHubSyncState = gitHubSyncState,
+                onCheckUpdatesNow = { viewModel.syncGitHubNow(manual = true) },
+                onInstallAppUpdate = viewModel::installOrDownloadAvailableUpdate
             )
         }
 

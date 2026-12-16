@@ -30,14 +30,21 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Feedback
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -58,7 +65,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.R
+import com.example.data.local.ApkDownloadStatus
+import com.example.data.local.GitHubSyncUiState
 import com.example.data.local.YarPrintSiteSync
 import com.example.data.model.CategoryButtonEntity
 import com.example.data.model.MenuActionType
@@ -94,7 +104,10 @@ fun PortalMenuSheet(
     onOpenHunterQuiz: () -> Unit = {},
     onOpenAiAssistant: () -> Unit = {},
     isAutoUpdateEnabled: Boolean = true,
-    onToggleAutoUpdate: (Boolean) -> Unit = {}
+    onToggleAutoUpdate: (Boolean) -> Unit = {},
+    gitHubSyncState: GitHubSyncUiState = GitHubSyncUiState(),
+    onCheckUpdatesNow: () -> Unit = {},
+    onInstallAppUpdate: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -835,54 +848,154 @@ fun PortalMenuSheet(
                 }
 
                 item(key = "menu_app_update_mode") {
+                    val availableRelease = gitHubSyncState.availableUpdate
+                    val dlStatus = gitHubSyncState.apkDownloadStatus
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(
+                            1.dp,
+                            if (availableRelease != null) CoralPrimary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("menu_sheet_auto_update_mode")
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = PortalText.tr(
-                                        language,
-                                        uk = "🔄 Оновлення додатку: ${if (isAutoUpdateEnabled) "Авто" else "Вручну"}",
-                                        de = "🔄 App-Updates: ${if (isAutoUpdateEnabled) "Auto" else "Manuell"}",
-                                        en = "🔄 App Updates: ${if (isAutoUpdateEnabled) "Auto" else "Manual"}",
-                                        he = "🔄 עדכוני אפליקציה: ${if (isAutoUpdateEnabled) "אוטומטי" else "ידני"}",
-                                        fr = "🔄 Mises à jour : ${if (isAutoUpdateEnabled) "Auto" else "Manuel"}",
-                                        ru = "🔄 Обновление приложения: ${if (isAutoUpdateEnabled) "Авто" else "Вручную"}"
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = PortalText.tr(
-                                        language,
-                                        uk = if (isAutoUpdateEnabled) "Автозавантаження нової версії у фоні поверх старої" else "Завантажувати нову версію лише після вашого натискання",
-                                        de = if (isAutoUpdateEnabled) "Lädt Updates im Hintergrund automatisch herunter" else "Lädt Updates nur nach Ihrem Tipp",
-                                        en = if (isAutoUpdateEnabled) "Auto-download new APK in background while app is open" else "Download new APK only when you tap Update",
-                                        he = if (isAutoUpdateEnabled) "הורדה אוטומטית ברקע בעת פתיחת האפליקציה" else "הורדה רק בלחיצה ידנית",
-                                        fr = if (isAutoUpdateEnabled) "Téléchargement automatique en arrière-plan" else "Téléchargement manuel uniquement",
-                                        ru = if (isAutoUpdateEnabled) "Автозагрузка новой версии в фоне поверх старой" else "Скачивать новую версию только по вашему нажатию"
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "🔄 Оновлення додатку: ${if (isAutoUpdateEnabled) "Авто" else "Вручну"}",
+                                            de = "🔄 App-Updates: ${if (isAutoUpdateEnabled) "Auto" else "Manuell"}",
+                                            en = "🔄 App Updates: ${if (isAutoUpdateEnabled) "Auto" else "Manual"}",
+                                            he = "🔄 עדכוני אפליקציה: ${if (isAutoUpdateEnabled) "אוטומטי" else "ידני"}",
+                                            fr = "🔄 Mises à jour : ${if (isAutoUpdateEnabled) "Auto" else "Manuel"}",
+                                            ru = "🔄 Обновление приложения: ${if (isAutoUpdateEnabled) "Авто" else "Вручную"}"
+                                        ),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    val statusSubtitle = when {
+                                        gitHubSyncState.isSyncing -> PortalText.tr(
+                                            language,
+                                            uk = "Версія v${BuildConfig.VERSION_NAME} • Перевірка оновлень...",
+                                            de = "Version v${BuildConfig.VERSION_NAME} • Suche nach Updates...",
+                                            en = "Version v${BuildConfig.VERSION_NAME} • Checking for updates...",
+                                            he = "גרסה v${BuildConfig.VERSION_NAME} • בודק עדכונים...",
+                                            fr = "Version v${BuildConfig.VERSION_NAME} • Recherche...",
+                                            ru = "Версия v${BuildConfig.VERSION_NAME} • Проверка обновлений..."
+                                        )
+                                        availableRelease != null -> PortalText.tr(
+                                            language,
+                                            uk = "Встановлено v${BuildConfig.VERSION_NAME} → Доступна v${availableRelease.versionName}",
+                                            de = "Installiert v${BuildConfig.VERSION_NAME} → Neu v${availableRelease.versionName}",
+                                            en = "Installed v${BuildConfig.VERSION_NAME} → New v${availableRelease.versionName}",
+                                            he = "מותקנת v${BuildConfig.VERSION_NAME} → זמינה v${availableRelease.versionName}",
+                                            fr = "Installée v${BuildConfig.VERSION_NAME} → Dispo v${availableRelease.versionName}",
+                                            ru = "Установлена v${BuildConfig.VERSION_NAME} → Доступна v${availableRelease.versionName}"
+                                        )
+                                        gitHubSyncState.latestCheckedVersionName != null -> PortalText.tr(
+                                            language,
+                                            uk = "Версія v${BuildConfig.VERSION_NAME} • Встановлена остання",
+                                            de = "Version v${BuildConfig.VERSION_NAME} • Aktuell",
+                                            en = "Version v${BuildConfig.VERSION_NAME} • Up to date",
+                                            he = "גרסה v${BuildConfig.VERSION_NAME} • עדכנית",
+                                            fr = "Version v${BuildConfig.VERSION_NAME} • À jour",
+                                            ru = "Версия v${BuildConfig.VERSION_NAME} • Установлена последняя"
+                                        )
+                                        else -> PortalText.tr(
+                                            language,
+                                            uk = "Версія v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE})",
+                                            de = "Version v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE})",
+                                            en = "Version v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE})",
+                                            he = "גרסה v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE})",
+                                            fr = "Version v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE})",
+                                            ru = "Версия v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE})"
+                                        )
+                                    }
+                                    Text(
+                                        text = statusSubtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (availableRelease != null) CoralPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = isAutoUpdateEnabled,
+                                    onCheckedChange = onToggleAutoUpdate,
+                                    modifier = Modifier.testTag("menu_sheet_auto_update_switch")
                                 )
                             }
-                            Switch(
-                                checked = isAutoUpdateEnabled,
-                                onCheckedChange = onToggleAutoUpdate,
-                                modifier = Modifier.testTag("menu_sheet_auto_update_switch")
-                            )
+
+                            if (availableRelease != null) {
+                                if (dlStatus == ApkDownloadStatus.DOWNLOADING) {
+                                    LinearProgressIndicator(
+                                        progress = { gitHubSyncState.apkDownloadProgress.coerceIn(0, 100) / 100f },
+                                        color = CoralPrimary,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                } else {
+                                    Button(
+                                        onClick = onInstallAppUpdate,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("menu_sheet_install_update_button")
+                                    ) {
+                                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (dlStatus == ApkDownloadStatus.NEEDS_INSTALL_PERMISSION) {
+                                                PortalText.tr(language, "Дозволити та встановити v${availableRelease.versionName}", "Erlauben & v${availableRelease.versionName} installieren", "Allow & Install v${availableRelease.versionName}", "אשר והתקן v${availableRelease.versionName}", "Autoriser & Installer v${availableRelease.versionName}", "Разрешить и установить v${availableRelease.versionName}")
+                                            } else {
+                                                PortalText.tr(language, "Встановити v${availableRelease.versionName}", "v${availableRelease.versionName} installieren", "Install v${availableRelease.versionName}", "התקן v${availableRelease.versionName}", "Installer v${availableRelease.versionName}", "Установить v${availableRelease.versionName}")
+                                            },
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = onCheckUpdatesNow,
+                                    enabled = !gitHubSyncState.isSyncing,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("menu_sheet_check_updates_button")
+                                ) {
+                                    if (gitHubSyncState.isSyncing) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = if (gitHubSyncState.isSyncing) "Перевірка..." else "Перевірити оновлення",
+                                            de = if (gitHubSyncState.isSyncing) "Prüfe..." else "Nach Updates suchen",
+                                            en = if (gitHubSyncState.isSyncing) "Checking..." else "Check for Updates",
+                                            he = if (gitHubSyncState.isSyncing) "בודק..." else "בדוק עדכונים",
+                                            fr = if (gitHubSyncState.isSyncing) "Vérification..." else "Vérifier les mises à jour",
+                                            ru = if (gitHubSyncState.isSyncing) "Проверка..." else "Проверить обновления"
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
                 }

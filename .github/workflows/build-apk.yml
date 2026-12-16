@@ -71,8 +71,16 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Compute monotonic APK version
+        run: |
+          RUN_NUM="${GITHUB_RUN_NUMBER:-1}"
+          VERSION_CODE=$((RUN_NUM + 100))
+          echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=1.0.$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "Building version 1.0.$VERSION_CODE (versionCode=$VERSION_CODE)"
+
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --no-configuration-cache --console=plain --stacktrace -PappVersionCode=${{ github.run_number }} -PappVersionName=1.0.${{ github.run_number }} -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
+        run: ./gradlew assembleDebug --no-daemon --no-configuration-cache --console=plain --stacktrace -PappVersionCode=${{ env.APP_VERSION_CODE }} -PappVersionName=${{ env.APP_VERSION_NAME }} -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
 
       - name: Prepare YaHalyava APK and Release Manifest
         run: |
@@ -80,13 +88,13 @@ jobs:
           ls -lh YaHalyava.apk
           cat > release-manifest.json <<EOF
           {
-            "versionCode": ${{ github.run_number }},
-            "versionName": "1.0.${{ github.run_number }}",
+            "versionCode": ${{ env.APP_VERSION_CODE }},
+            "versionName": "${{ env.APP_VERSION_NAME }}",
             "commitSha": "${{ github.sha }}",
             "branch": "${{ github.ref_name }}",
             "apkUrl": "https://github.com/${{ github.repository }}/releases/latest/download/YaHalyava.apk",
             "feedUrl": "https://raw.githubusercontent.com/${{ github.repository }}/main/portal-feed.json",
-            "releaseNotes": "Автоматическая сборка YaHalyava v1.0.${{ github.run_number }}"
+            "releaseNotes": "Автоматическая сборка YaHalyava v${{ env.APP_VERSION_NAME }}"
           }
           EOF
           cat release-manifest.json
@@ -106,9 +114,9 @@ jobs:
         with:
           tag_name: latest
           target_commitish: ${{ github.sha }}
-          name: YaHalyava Latest APK (v1.0.${{ github.run_number }})
+          name: YaHalyava Latest APK (v${{ env.APP_VERSION_NAME }})
           body: |
-            Автоматическая сборка Android APK v1.0.${{ github.run_number }}.
+            Автоматическая сборка Android APK v${{ env.APP_VERSION_NAME }}.
             Скачайте файл **YaHalyava.apk** ниже в разделе Assets.
             Commit: `${{ github.sha }}`
           files: |

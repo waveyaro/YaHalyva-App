@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.local.AdminPreferencesRepository
 import com.example.data.local.ApkAutoUpdater
 import com.example.data.local.ApkDownloadStatus
@@ -642,11 +643,15 @@ class YaHalyavaViewModel(
 
             val dismissedUpdateCode = adminPrefs.dismissedUpdateVersionCode.first()
             val candidateRelease = result.latestRelease
+            val isNewer = candidateRelease != null && GitHubAutoSyncManager.isUpdateAvailable(candidateRelease)
             val updateAvailable = if (
                 candidateRelease != null &&
-                GitHubAutoSyncManager.isUpdateAvailable(candidateRelease) &&
-                candidateRelease.versionCode != dismissedUpdateCode
+                isNewer &&
+                (manual || candidateRelease.versionCode != dismissedUpdateCode)
             ) {
+                if (manual && candidateRelease.versionCode == dismissedUpdateCode) {
+                    adminPrefs.setDismissedUpdateVersionCode(0)
+                }
                 candidateRelease
             } else {
                 null
@@ -658,9 +663,15 @@ class YaHalyavaViewModel(
                 null
             }
 
-            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+            val prevState = _gitHubSyncState.value
+            val isDifferentUpdate = updateAvailable != null &&
+                prevState.availableUpdate?.versionCode != updateAvailable.versionCode
+            val shouldResetDownload = apkDownloadJob?.isActive != true &&
+                (isDifferentUpdate || (manual && prevState.apkDownloadStatus == ApkDownloadStatus.FAILED))
+
+            _gitHubSyncState.value = prevState.copy(
                 isSyncing = false,
-                lastSyncMillis = if (feed != null || candidateRelease != null) now else _gitHubSyncState.value.lastSyncMillis,
+                lastSyncMillis = if (feed != null || candidateRelease != null) now else prevState.lastSyncMillis,
                 lastFeedVersion = feedVersion,
                 syncedDealsCount = dealsCount,
                 syncedAdsCount = adsCount,
@@ -668,6 +679,11 @@ class YaHalyavaViewModel(
                 syncedMenuItemsCount = menuItemsCount,
                 liveAnnouncement = activeAnnouncement,
                 availableUpdate = updateAvailable,
+                latestCheckedVersionName = candidateRelease?.versionName ?: prevState.latestCheckedVersionName,
+                apkDownloadStatus = if (shouldResetDownload) ApkDownloadStatus.IDLE else prevState.apkDownloadStatus,
+                apkDownloadProgress = if (shouldResetDownload) 0 else prevState.apkDownloadProgress,
+                apkDownloadError = if (shouldResetDownload) null else prevState.apkDownloadError,
+                releaseError = if (candidateRelease == null) result.releaseError else null,
                 lastError = syncError
             )
 
@@ -677,31 +693,45 @@ class YaHalyavaViewModel(
             }
 
             if (manual) {
-                if (syncError == null) {
-                    postStatusMessage(
-                        PortalText.tr(
-                            language.value,
-                            uk = "Синхронізовано з GitHub (v$feedVersion): $dealsCount акцій, $adsCount банерів, $menuItemsCount матеріалів",
-                            de = "Mit GitHub synchronisiert (v$feedVersion): $dealsCount Deals, $menuItemsCount Infos",
-                            en = "Synced with GitHub (v$feedVersion): $dealsCount deals, $adsCount ads, $menuItemsCount materials",
-                            he = "סונכרן מ-GitHub (v$feedVersion): $dealsCount מבצעים, $menuItemsCount תכנים",
-                            fr = "Synchronisé avec GitHub (v$feedVersion) : $dealsCount offres, $menuItemsCount infos",
-                            ru = "Синхронизировано с GitHub (v$feedVersion): $dealsCount акций, $adsCount баннеров, $menuItemsCount материалов"
-                        )
+                val msg = when {
+                    updateAvailable != null -> PortalText.tr(
+                        language.value,
+                        uk = "Знайдено нову версію v${updateAvailable.versionName}!",
+                        de = "Neue Version v${updateAvailable.versionName} gefunden!",
+                        en = "New version v${updateAvailable.versionName} found!",
+                        he = "נמצאה גרסה חדשה v${updateAvailable.versionName}!",
+                        fr = "Nouvelle version v${updateAvailable.versionName} trouvée !",
+                        ru = "Найдена новая версия v${updateAvailable.versionName}!"
                     )
-                } else {
-                    postStatusMessage(
-                        PortalText.tr(
-                            language.value,
-                            uk = "Не вдалося перевірити оновлення на GitHub ($syncError)",
-                            de = "GitHub-Sync fehlgeschlagen ($syncError)",
-                            en = "GitHub sync failed ($syncError)",
-                            he = "סנכרון GitHub נכשל ($syncError)",
-                            fr = "Échec de sync GitHub ($syncError)",
-                            ru = "Не удалось проверить обновления на GitHub ($syncError)"
-                        )
+                    syncError != null -> PortalText.tr(
+                        language.value,
+                        uk = "Не вдалося перевірити оновлення на GitHub ($syncError)",
+                        de = "GitHub-Sync fehlgeschlagen ($syncError)",
+                        en = "GitHub sync failed ($syncError)",
+                        he = "סנכרון GitHub נכשל ($syncError)",
+                        fr = "Échec de sync GitHub ($syncError)",
+                        ru = "Не удалось проверить обновления на GitHub ($syncError)"
+                    )
+                    candidateRelease == null && result.releaseError != null -> PortalText.tr(
+                        language.value,
+                        uk = "Стрічку оновлено (v$feedVersion), але APK-реліз не знайдено (${result.releaseError})",
+                        de = "Feed aktualisiert (v$feedVersion), aber kein APK-Release (${result.releaseError})",
+                        en = "Feed synced (v$feedVersion), but no APK release found (${result.releaseError})",
+                        he = "הפיד עודכן (v$feedVersion), אך לא נמצא APK (${result.releaseError})",
+                        fr = "Flux synchronisé (v$feedVersion), aucun APK trouvé (${result.releaseError})",
+                        ru = "Лента обновлена (v$feedVersion), но релиз APK не найден (${result.releaseError})"
+                    )
+                    else -> PortalText.tr(
+                        language.value,
+                        uk = "Встановлена остання версія v${BuildConfig.VERSION_NAME} • Стрічка v$feedVersion",
+                        de = "Aktuellste Version v${BuildConfig.VERSION_NAME} • Feed v$feedVersion",
+                        en = "Up to date: v${BuildConfig.VERSION_NAME} • Feed v$feedVersion",
+                        he = "מותקנת הגרסה העדכנית v${BuildConfig.VERSION_NAME} • פיד v$feedVersion",
+                        fr = "À jour : v${BuildConfig.VERSION_NAME} • Flux v$feedVersion",
+                        ru = "Установлена последняя версия v${BuildConfig.VERSION_NAME} • Лента v$feedVersion"
                     )
                 }
+                postStatusMessage(msg)
             }
         } catch (ce: CancellationException) {
             throw ce

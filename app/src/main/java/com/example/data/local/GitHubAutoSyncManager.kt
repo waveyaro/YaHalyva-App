@@ -54,7 +54,8 @@ data class GitHubReleaseInfo(
     val versionName: String,
     val apkUrl: String,
     val releaseNotes: String = "",
-    val commitSha: String = ""
+    val commitSha: String = "",
+    val sourceRepo: String = ""
 )
 
 data class GitHubSyncFetchResult(
@@ -86,10 +87,12 @@ data class GitHubSyncUiState(
     val isPublishingCloudOta: Boolean = false,
     val liveAnnouncement: GitHubAnnouncement? = null,
     val availableUpdate: GitHubReleaseInfo? = null,
+    val latestCheckedVersionName: String? = null,
     val apkDownloadStatus: ApkDownloadStatus = ApkDownloadStatus.IDLE,
     val apkDownloadProgress: Int = 0,
     val downloadedApkPath: String? = null,
     val apkDownloadError: String? = null,
+    val releaseError: String? = null,
     val lastError: String? = null
 )
 
@@ -98,54 +101,91 @@ object GitHubAutoSyncManager {
     private const val CONNECT_TIMEOUT_MS = 6_000
     private const val READ_TIMEOUT_MS = 8_000
 
-    fun feedUrl(): String =
-        "https://raw.githubusercontent.com/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/${BuildConfig.GITHUB_BRANCH}/portal-feed.json"
+    private val candidateRepos: List<String> = listOf(
+        BuildConfig.GITHUB_REPO,
+        "YaHalyva-App",
+        "YaHalyava-"
+    ).filter { it.isNotBlank() }.distinct()
 
-    fun releaseManifestUrl(): String =
-        "https://github.com/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/releases/latest/download/release-manifest.json"
+    fun feedUrl(repo: String = BuildConfig.GITHUB_REPO): String =
+        "https://raw.githubusercontent.com/${BuildConfig.GITHUB_OWNER}/$repo/${BuildConfig.GITHUB_BRANCH}/portal-feed.json"
 
-    fun latestReleaseApiUrl(): String =
-        "https://api.github.com/repos/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/releases/latest"
+    fun releaseManifestUrl(repo: String = BuildConfig.GITHUB_REPO): String =
+        "https://github.com/${BuildConfig.GITHUB_OWNER}/$repo/releases/latest/download/release-manifest.json"
 
-    fun latestApkDownloadUrl(): String =
-        "https://github.com/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/releases/latest/download/YaHalyava.apk"
+    fun latestReleaseApiUrl(repo: String = BuildConfig.GITHUB_REPO): String =
+        "https://api.github.com/repos/${BuildConfig.GITHUB_OWNER}/$repo/releases/latest"
+
+    fun latestApkDownloadUrl(repo: String = BuildConfig.GITHUB_REPO): String =
+        "https://github.com/${BuildConfig.GITHUB_OWNER}/$repo/releases/latest/download/YaHalyava.apk"
 
     suspend fun fetchUpdates(): GitHubSyncFetchResult = withContext(Dispatchers.IO) {
         var feedPayload: GitHubFeedPayload? = null
         var feedErr: String? = null
-        try {
-            val rawFeed = httpGet(feedUrl())
-            feedPayload = parsePortalFeedJson(rawFeed)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            feedErr = t.message ?: "FEED_SYNC_FAILED"
-        }
-
-        var releaseInfo: GitHubReleaseInfo? = null
-        var releaseErr: String? = null
-        try {
-            val rawManifest = httpGet(releaseManifestUrl())
-            releaseInfo = parseReleaseManifestJson(rawManifest)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (manifestErr: Throwable) {
+        for (repo in candidateRepos) {
             try {
-                val rawApi = httpGet(latestReleaseApiUrl())
-                releaseInfo = parseGitHubReleaseApiJson(rawApi)
+                val rawFeed = httpGet(feedUrl(repo))
+                feedPayload = parsePortalFeedJson(rawFeed)
+                feedErr = null
+                break
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (apiErr: Throwable) {
-                releaseErr = apiErr.message ?: manifestErr.message ?: "RELEASE_CHECK_FAILED"
+            } catch (t: Throwable) {
+                if (feedErr == null) {
+                    feedErr = t.message ?: "FEED_SYNC_FAILED"
+                }
             }
         }
 
+        val discoveredReleases = mutableListOf<GitHubReleaseInfo>()
+        var releaseErr: String? = null
+        for (repo in candidateRepos) {
+            val fallbackApk = latestApkDownloadUrl(repo)
+            try {
+                val rawManifest = httpGet(releaseManifestUrl(repo))
+                val parsed = parseReleaseManifestJson(rawManifest, fallbackApkUrl = fallbackApk)
+                    .copy(sourceRepo = repo)
+                if (parsed.versionCode > 0 || parsed.versionName.isNotBlank()) {
+                    discoveredReleases += parsed
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (manifestErr: Throwable) {
+                try {
+                    val rawApi = httpGet(latestReleaseApiUrl(repo))
+                    val parsed = parseGitHubReleaseApiJson(rawApi, fallbackApkUrl = fallbackApk)
+                        ?.copy(sourceRepo = repo)
+                    if (parsed != null) {
+                        discoveredReleases += parsed
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (apiErr: Throwable) {
+                    if (releaseErr == null) {
+                        releaseErr = "$repo: ${apiErr.message ?: manifestErr.message ?: "RELEASE_CHECK_FAILED"}"
+                    }
+                }
+            }
+        }
+
+        val bestRelease = pickNewestRelease(discoveredReleases)
+
         GitHubSyncFetchResult(
             feed = feedPayload,
-            latestRelease = releaseInfo,
+            latestRelease = bestRelease,
             feedError = feedErr,
-            releaseError = releaseErr
+            releaseError = if (bestRelease != null) null else releaseErr
         )
+    }
+
+    internal fun pickNewestRelease(releases: List<GitHubReleaseInfo>): GitHubReleaseInfo? {
+        var best: GitHubReleaseInfo? = null
+        for (candidate in releases) {
+            if (best == null || isUpdateAvailable(candidate, best.versionCode, best.versionName)) {
+                best = candidate
+            }
+        }
+        return best
     }
 
     fun isUpdateAvailable(
@@ -455,13 +495,16 @@ object GitHubAutoSyncManager {
         return root.toString(2)
     }
 
-    fun parseReleaseManifestJson(rawJson: String): GitHubReleaseInfo {
+    fun parseReleaseManifestJson(
+        rawJson: String,
+        fallbackApkUrl: String = latestApkDownloadUrl()
+    ): GitHubReleaseInfo {
         val root = SimpleJsonParser.parseObject(rawJson)
         val versionCode = root.optInt("versionCode", 0)
         val versionName = root.optString("versionName", "").trim()
             .ifBlank { if (versionCode > 0) "1.0.$versionCode" else "" }
         val apkUrl = root.optString("apkUrl", "").trim()
-            .ifBlank { latestApkDownloadUrl() }
+            .ifBlank { fallbackApkUrl }
         val releaseNotes = root.optString("releaseNotes", "").trim()
         val commitSha = root.optString("commitSha", "").trim()
         return GitHubReleaseInfo(
@@ -473,7 +516,10 @@ object GitHubAutoSyncManager {
         )
     }
 
-    fun parseGitHubReleaseApiJson(rawJson: String): GitHubReleaseInfo? {
+    fun parseGitHubReleaseApiJson(
+        rawJson: String,
+        fallbackApkUrl: String = latestApkDownloadUrl()
+    ): GitHubReleaseInfo? {
         val root = SimpleJsonParser.parseObject(rawJson)
         val releaseName = root.optString("name", "").trim()
         val tagName = root.optString("tag_name", "").trim()
@@ -484,7 +530,7 @@ object GitHubAutoSyncManager {
         val buildNumber = versionMatch?.groupValues?.getOrNull(2)?.toIntOrNull() ?: 0
         if (buildNumber <= 0 && versionName.isBlank()) return null
 
-        var apkDownloadUrl = latestApkDownloadUrl()
+        var apkDownloadUrl = fallbackApkUrl
         for (asset in root.optObjectList("assets")) {
             val assetName = asset.optString("name", "")
             val downloadUrl = asset.optString("browser_download_url", "")

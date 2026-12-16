@@ -162,4 +162,30 @@ class GitHubAutoSyncTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun pickNewestRelease_selectsHighestVersionAcrossRepos() {
+        val legacy = com.example.data.local.GitHubReleaseInfo(
+            versionCode = 20,
+            versionName = "1.0.20",
+            apkUrl = "https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk",
+            sourceRepo = "YaHalyava-"
+        )
+        val resetBuild = com.example.data.local.GitHubReleaseInfo(
+            versionCode = 3,
+            versionName = "1.0.3",
+            apkUrl = "https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk",
+            sourceRepo = "YaHalyva-App"
+        )
+        val offsetBuild = com.example.data.local.GitHubReleaseInfo(
+            versionCode = 104,
+            versionName = "1.0.104",
+            apkUrl = "https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk",
+            sourceRepo = "YaHalyva-App"
+        )
+
+        assertEquals(legacy, GitHubAutoSyncManager.pickNewestRelease(listOf(resetBuild, legacy)))
+        assertEquals(offsetBuild, GitHubAutoSyncManager.pickNewestRelease(listOf(legacy, resetBuild, offsetBuild)))
+        assertTrue(GitHubAutoSyncManager.isUpdateAvailable(offsetBuild, installedVersionCode = 20, installedVersionName = "1.0.20"))
+    }
 }

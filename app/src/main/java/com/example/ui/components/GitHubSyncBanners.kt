@@ -530,7 +530,8 @@ fun AdminGitHubAutoSyncCard(
                 )
             }
 
-            syncState.availableUpdate?.let { release ->
+            val pendingRelease = syncState.availableUpdate
+            if (pendingRelease != null) {
                 if (syncState.apkDownloadStatus == ApkDownloadStatus.DOWNLOADING) {
                     LinearProgressIndicator(
                         progress = { syncState.apkDownloadProgress.coerceIn(0, 100) / 100f },
@@ -548,16 +549,44 @@ fun AdminGitHubAutoSyncCard(
                         Text(
                             PortalText.tr(
                                 language,
-                                uk = "Встановити новий APK v${release.versionName}",
-                                de = "Neues APK v${release.versionName} installieren",
-                                en = "Install New APK v${release.versionName}",
-                                he = "התקן APK חדש v${release.versionName}",
-                                fr = "Installer APK v${release.versionName}",
-                                ru = "Установить новый APK v${release.versionName}"
+                                uk = "Встановити новий APK v${pendingRelease.versionName}",
+                                de = "Neues APK v${pendingRelease.versionName} installieren",
+                                en = "Install New APK v${pendingRelease.versionName}",
+                                he = "התקן APK חדש v${pendingRelease.versionName}",
+                                fr = "Installer APK v${pendingRelease.versionName}",
+                                ru = "Установить новый APK v${pendingRelease.versionName}"
                             )
                         )
                     }
                 }
+            } else if (syncState.releaseError != null && syncState.lastError == null) {
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Реліз APK не знайдено: ${syncState.releaseError}",
+                        de = "Kein APK-Release gefunden: ${syncState.releaseError}",
+                        en = "APK release check failed: ${syncState.releaseError}",
+                        he = "לא נמצא APK: ${syncState.releaseError}",
+                        fr = "Aucun APK trouvé : ${syncState.releaseError}",
+                        ru = "Релиз APK не найден: ${syncState.releaseError}"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else if (syncState.latestCheckedVersionName != null) {
+                Text(
+                    text = PortalText.tr(
+                        language,
+                        uk = "Встановлена остання версія APK (v${BuildConfig.VERSION_NAME})",
+                        de = "Aktuellste APK-Version installiert (v${BuildConfig.VERSION_NAME})",
+                        en = "Latest APK version installed (v${BuildConfig.VERSION_NAME})",
+                        he = "הגרסה העדכנית מותקנת (v${BuildConfig.VERSION_NAME})",
+                        fr = "Dernière version APK installée (v${BuildConfig.VERSION_NAME})",
+                        ru = "Установлена последняя версия APK (v${BuildConfig.VERSION_NAME})"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = EmeraldSecondary
+                )
             }
 
             Button(

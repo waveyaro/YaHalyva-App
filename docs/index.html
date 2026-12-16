@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#FF5722" />
-  <meta name="description" content="YaHalyava — бесплатные пробники, розыгрыши, промокоды, украинский юмор и локальные партнёрские акции UA / DE для смартфонов, ПК и Smart TV." />
-  <title>YaHalyava — Світ Халяви, Скидок і Промокодів</title>
+  <meta name="description" content="YaHalyava — безкоштовні пробники, розіграші, промокоди, український гумор та партнерські акції UA / DE для смартфонів, ПК і Smart TV." />
+  <title>YaHalyava — Світ Халяви, Знижок і Промокодів</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css" />
@@ -19,111 +19,168 @@
       </div>
       <nav class="rail-items">
         <button class="rail-btn is-active focusable" data-nav="home" id="railHomeBtn">
-          <span class="nav-ico">🏠</span>
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          </span>
           <span class="nav-lbl" data-i18n="nav_home">Шара</span>
         </button>
         <button class="rail-btn focusable" data-nav="saved" id="railSavedBtn">
-          <span class="nav-ico">🔖</span>
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+          </span>
           <span class="nav-lbl" data-i18n="nav_saved">Скарбничка</span>
           <span class="badge-count" id="railSavedCount" hidden>0</span>
         </button>
         <button class="rail-btn focusable" data-nav="partners" id="railPartnersBtn">
-          <span class="nav-ico">🇺🇦</span>
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1 14l-4-4 1.41-1.41L11 13.17l5.59-5.59L18 9l-7 7z"/></svg>
+          </span>
           <span class="nav-lbl" data-i18n="nav_partners">Партнери</span>
         </button>
-        <button class="rail-btn focusable" data-nav="download" id="railDownloadBtn">
-          <span class="nav-ico">📲</span>
-          <span class="nav-lbl" data-i18n="nav_apk">Android APK</span>
+        <button class="rail-btn focusable" data-nav="menu" id="railMenuBtn">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+          </span>
+          <span class="nav-lbl" data-i18n="nav_menu">Меню</span>
         </button>
       </nav>
       <div class="rail-footer">
-        <span class="device-pill" id="railDeviceBadge">💻 PC</span>
+        <span class="device-pill" id="railDeviceBadge">PC</span>
       </div>
     </aside>
 
     <!-- Main Adaptive Content -->
     <main class="main-stage" id="mainStage">
       <div class="content-container">
-        <!-- Patriotic Top Strip -->
-        <div class="patriotic-banner" role="region" aria-label="Ukraine & Germany Support Banner">
-          <div class="ua-flag-stripe" aria-hidden="true"></div>
-          <div class="patriotic-text">
-            <strong>🇺🇦 Слава Україні!</strong>
-            <span data-i18n="patriotic_sub">Безкоштовні акції, пробники та локальні знижки UA &amp; DE в реальному часі</span>
+
+        <!-- 1. Top Patriotic Banner (Matches Smartphone App) -->
+        <div class="patriotic-banner" role="region" aria-label="Made in Ukraine">
+          <div class="patriotic-left">
+            <svg class="ua-trident-flag" viewBox="0 0 36 24" width="34" height="22" aria-hidden="true">
+              <defs>
+                <clipPath id="uaFlagClip"><rect width="36" height="24" rx="4"/></clipPath>
+              </defs>
+              <g clip-path="url(#uaFlagClip)">
+                <rect width="36" height="12" fill="#0057B7"/>
+                <rect y="12" width="36" height="12" fill="#FFD700"/>
+                <path d="M18 5.2v13.6M13.5 8.5v5.3c0 2.1 2 3.2 4.5 3.2s4.5-1.1 4.5-3.2V8.5M13.5 12h9" stroke="#FFFFFF" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+              </g>
+              <rect width="36" height="24" rx="4" fill="none" stroke="rgba(255,215,0,0.65)" stroke-width="1"/>
+            </svg>
+            <div class="patriotic-lines">
+              <strong class="patriotic-line1" data-i18n="patriotic_line1">Немає війни • Слава Україні!</strong>
+              <span class="patriotic-line2" data-i18n="patriotic_line2">Зроблено в Україні</span>
+            </div>
           </div>
-          <div class="device-switcher" role="group" aria-label="Адаптація під пристрій">
-            <button class="mode-chip focusable is-active" data-mode="auto" id="modeAutoBtn" title="Автоматично">Auto</button>
-            <button class="mode-chip focusable" data-mode="mobile" id="modeMobileBtn" title="Мобільний">📱</button>
-            <button class="mode-chip focusable" data-mode="pc" id="modePcBtn" title="ПК / Десктоп">💻</button>
-            <button class="mode-chip focusable" data-mode="tv" id="modeTvBtn" title="Smart TV (пульт)">📺 TV</button>
+
+          <div class="patriotic-right">
+            <span class="ua-mini-pill" id="patrioticLangPill">UA</span>
+            <div class="device-switcher" role="group" aria-label="Режим пристрою">
+              <button class="mode-chip focusable is-active" data-mode="auto" id="modeAutoBtn" title="Авто">Auto</button>
+              <button class="mode-chip focusable" data-mode="mobile" id="modeMobileBtn" title="Смартфон">Смартфон</button>
+              <button class="mode-chip focusable" data-mode="pc" id="modePcBtn" title="ПК">ПК</button>
+              <button class="mode-chip focusable" data-mode="tv" id="modeTvBtn" title="Smart TV">TV</button>
+            </div>
           </div>
         </div>
 
-        <!-- Top Header -->
+        <!-- 2. Auto-Holiday Celebration Banner (Matches Smartphone App) -->
+        <section class="holiday-banner" id="holidayBanner" hidden aria-label="Святковий банер">
+          <div class="holiday-top-row">
+            <div class="holiday-title-group">
+              <span class="holiday-emoji" id="holidayEmoji" aria-hidden="true">🎅🎁</span>
+              <h2 class="holiday-title" id="holidayTitle">Святий Миколай</h2>
+            </div>
+            <div class="holiday-badges">
+              <span class="auto-holiday-pill" id="holidayModeBadge">✨ <span data-i18n="auto_holiday">Авто-свято</span></span>
+              <button class="holiday-close-btn focusable" id="holidayCloseBtn" type="button" aria-label="Закрити святковий банер">✕</button>
+            </div>
+          </div>
+          <p class="holiday-greeting" id="holidayGreeting"></p>
+        </section>
+
+        <!-- 3. Portal Header (Compact Smartphone-Aligned Top Bar) -->
         <header class="portal-header">
           <div class="brand-lockup">
-            <img src="icon.svg" alt="YaHalyava Logo" class="brand-logo" />
-            <div>
+            <img src="icon.svg" alt="YaHalyava" class="brand-logo" />
+            <div class="brand-meta">
+              <span class="brand-subtop" data-i18n="brand_subtop">Світ халяви, знижок і гумору</span>
               <div class="brand-title-row">
                 <h1 class="brand-name">YaHalyava</h1>
                 <span class="live-dot-badge" id="syncStatusBadge">● Live Sync</span>
               </div>
-              <p class="brand-tagline" data-i18n="brand_tagline">Світ халяви, знижок і гумору • UA / DE</p>
             </div>
           </div>
 
           <div class="header-actions">
-            <button class="action-pill focusable" id="syncRefreshBtn" title="Оновити стрічку">
-              🔄 <span data-i18n="btn_refresh">Оновити</span>
+            <button class="icon-square-btn focusable" id="syncRefreshBtn" title="Оновити стрічку" aria-label="Оновити">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
             </button>
-            <button class="action-pill focusable" id="themeToggleBtn" title="Тема">
-              🌙
-            </button>
+            <button class="icon-square-btn focusable" id="themeToggleBtn" title="Тема" aria-label="Перемкнути тему">🌙</button>
             <select class="lang-select focusable" id="languageSelect" aria-label="Мова">
-              <option value="uk">🇺🇦 UA</option>
-              <option value="de">🇩🇪 DE</option>
-              <option value="en">🇬🇧 EN</option>
-              <option value="ru">🌐 RU</option>
+              <option value="uk">UA ▾</option>
+              <option value="de">DE ▾</option>
+              <option value="en">EN ▾</option>
+              <option value="ru">RU ▾</option>
             </select>
             <a class="apk-cta-btn focusable" href="https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">
-              📲 <span data-i18n="btn_get_apk">Завантажити APK</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+              <span data-i18n="btn_get_apk">APK</span>
             </a>
           </div>
         </header>
 
         <!-- TV Navigation Helper Hint (only visible in TV mode) -->
         <div class="tv-remote-bar" id="tvRemoteBar">
-          <span>📺 <strong data-i18n="tv_hint_title">Режим Smart TV активовано:</strong> <span data-i18n="tv_hint_body">керуйте стрілками пульта ◀ ▲ ▼ ▶ та кнопкою OK / Enter</span></span>
+          <span><strong data-i18n="tv_hint_title">Режим Smart TV активовано:</strong> <span data-i18n="tv_hint_body">керуйте стрілками пульта ◀ ▲ ▼ ▶ та кнопкою OK / Enter</span></span>
         </div>
 
         <!-- Home View -->
         <section id="viewHome" class="view-section">
-          <!-- Search & Categories -->
-          <div class="search-row">
-            <div class="search-box">
-              <span class="search-icon" aria-hidden="true">🔍</span>
-              <input type="search" id="searchInput" class="focusable" placeholder="Пошук акцій, пробників, промокодів... (/)" autocomplete="off" />
-              <button class="clear-search-btn focusable" id="clearSearchBtn" hidden aria-label="Очистити пошук">✕</button>
-            </div>
+          <!-- 4. Search Bar (Matches Smartphone App) -->
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            </span>
+            <input type="search" id="searchInput" class="focusable" placeholder="Шукати шару, пробники, промокоди..." autocomplete="off" />
+            <button class="clear-search-btn focusable" id="clearSearchBtn" hidden aria-label="Очистити пошук">✕</button>
           </div>
 
+          <!-- 5. Quick Tools Row: Підбір | Помічник (ІІ-Чат) | Сповіщення (Matches Smartphone App) -->
+          <div class="smart-tools-bar" role="group" aria-label="Швидкі інструменти">
+            <button class="smart-tool-pill tool-match focusable" id="openSmartMatchBtn" type="button">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+              <span data-i18n="tool_match">Підбір</span>
+            </button>
+            <button class="smart-tool-pill tool-ai focusable" id="openAdvisorBtn" type="button">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg>
+              <span data-i18n="tool_ai">ІІ-Чат</span>
+            </button>
+            <button class="smart-tool-pill tool-alerts focusable" id="openAlertsBtn" type="button">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 002 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+              <span data-i18n="tool_alerts">Новини</span>
+              <span class="tool-badge" id="alertsBadge">1</span>
+            </button>
+          </div>
+
+          <!-- 6. Category Chips -->
           <div class="category-chips" id="categoryChips" role="tablist"></div>
 
-          <!-- Ukrainian Humor Banner -->
+          <!-- 7. Ukrainian Humor Banner -->
           <div class="humor-card focusable" tabindex="0" id="humorBanner">
-            <div class="humor-badge">🇺🇦 Халявний Гумор</div>
+            <div class="humor-badge">Халявний Гумор</div>
             <p class="humor-quote" id="humorQuoteText"></p>
-            <button class="humor-next-btn focusable" id="nextJokeBtn">🎲 <span data-i18n="btn_next_joke">Ще жарт</span></button>
+            <button class="humor-next-btn focusable" id="nextJokeBtn" type="button"><span data-i18n="btn_next_joke">Ще жарт</span></button>
           </div>
 
-          <!-- Featured Carousel / Spotlight -->
+          <!-- 8. Featured Spotlight -->
           <div class="section-heading-row" id="featuredSectionHeader">
             <h2 data-i18n="featured_title">Гаряча шара та партнери UA / DE 🔥</h2>
-            <span class="detected-device-tag" id="detectedDeviceTag">💻 PC</span>
+            <span class="detected-device-tag" id="detectedDeviceTag">PC</span>
           </div>
           <div class="featured-grid" id="featuredGrid"></div>
 
-          <!-- Main Adaptive Multi-Column Deal Feed -->
+          <!-- 9. Main Deal Feed -->
           <div class="section-heading-row">
             <h2 id="feedHeading" data-i18n="feed_title">Свіжі пропозиції та халява</h2>
             <span class="deal-count-pill" id="dealCountPill">0</span>
@@ -148,62 +205,74 @@
           <div class="partners-grid" id="partnersGrid"></div>
         </section>
 
-        <!-- Download / Multi-Device Install View -->
-        <section id="viewDownload" class="view-section" hidden>
+        <!-- Menu & Multi-Device Install View (Matches Smartphone Menu Tab) -->
+        <section id="viewMenu" class="view-section" hidden>
           <div class="install-card">
             <div class="install-hero">
               <img src="icon.svg" alt="YaHalyava" class="brand-logo-lg" />
               <div>
-                <h2>YaHalyava Multi-Device</h2>
+                <h2>YaHalyava Меню</h2>
                 <p data-i18n="install_subtitle">Один портал для смартфонів Android, ПК, планшетів та Smart TV.</p>
               </div>
             </div>
             <div class="install-grid">
               <div class="device-guide-box">
-                <h3>📱 Android Смартфон / Планшет</h3>
+                <h3>Android Смартфон (APK)</h3>
                 <p data-i18n="guide_android">Завантажте актуальний APK напряму з GitHub Releases без Google Play або додайте сайт на головний екран.</p>
                 <a class="primary-btn focusable" href="https://github.com/waveyaro/YaHalyava-/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">
-                  ⬇️ Завантажити YaHalyava.apk
+                  Завантажити YaHalyava.apk
                 </a>
               </div>
               <div class="device-guide-box">
-                <h3>💻 Персональний ПК / Ноутбук</h3>
-                <p data-i18n="guide_pc">Відкривайте сайт у будь-якому браузері (Chrome, Edge, Safari). Інтерфейс автоматично розширюється у 2–3 колонки з боковою панеллю.</p>
-                <button class="secondary-btn focusable" id="copySiteLinkBtn">🔗 Скопіювати посилання сайту</button>
+                <h3>Режим екрана (ПК / Смартфон / TV)</h3>
+                <p data-i18n="guide_pc">Відкривайте сайт у будь-якому браузері або перемкніть вигляд прямо під мобільний інтерфейс, ПК чи Smart TV.</p>
+                <div class="menu-mode-buttons">
+                  <button class="secondary-btn focusable menu-device-btn" data-set-device="mobile" type="button">Як на смартфоні</button>
+                  <button class="secondary-btn focusable menu-device-btn" data-set-device="pc" type="button">Як на ПК</button>
+                  <button class="secondary-btn focusable" id="activateTvModeBtn" type="button">TV-режим</button>
+                </div>
               </div>
               <div class="device-guide-box">
-                <h3>📺 Smart TV / Android TV</h3>
-                <p data-i18n="guide_tv">Працює як у браузері Smart TV, так і через APK на Android TV / Google TV з підтримкою пульта (D-pad) та великим шрифтом.</p>
-                <button class="secondary-btn focusable" id="activateTvModeBtn">📺 Увімкнути TV-режим</button>
+                <h3>Поділитися сайтом</h3>
+                <p data-i18n="guide_tv">Працює на смартфоні, планшеті, ПК та Smart TV за єдиною адресою yahalyva.pp.ua.</p>
+                <button class="secondary-btn focusable" id="copySiteLinkBtn" type="button">Скопіювати yahalyva.pp.ua</button>
               </div>
             </div>
           </div>
         </section>
 
         <footer class="portal-footer">
-          <span>YaHalyava Portal • Made in Ukraine 🇺🇦 • Yarovoy Studio</span>
+          <span>YaHalyava Portal • Зроблено в Україні • Yarovoy Studio</span>
           <a href="https://github.com/waveyaro/YaHalyava-/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
         </footer>
       </div>
     </main>
 
-    <!-- Mobile Bottom Navigation Bar -->
+    <!-- Mobile Bottom Navigation Bar (4 Balanced Tabs, Matches Smartphone App) -->
     <nav class="bottom-nav" aria-label="Мобільна навігація">
       <button class="bottom-btn is-active focusable" data-nav="home">
-        <span>🏠</span>
+        <span class="bottom-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        </span>
         <small data-i18n="nav_home">Шара</small>
       </button>
       <button class="bottom-btn focusable" data-nav="saved">
-        <span>🔖</span>
-        <small data-i18n="nav_saved">Збережені</small>
+        <span class="bottom-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+        </span>
+        <small data-i18n="nav_saved">Скарбничка</small>
       </button>
       <button class="bottom-btn focusable" data-nav="partners">
-        <span>🇺🇦</span>
+        <span class="bottom-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1 14l-4-4 1.41-1.41L11 13.17l5.59-5.59L18 9l-7 7z"/></svg>
+        </span>
         <small data-i18n="nav_partners">Партнери</small>
       </button>
-      <button class="bottom-btn focusable" data-nav="download">
-        <span>📲</span>
-        <small data-i18n="nav_apk">APK / TV</small>
+      <button class="bottom-btn focusable" data-nav="menu">
+        <span class="bottom-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+        </span>
+        <small data-i18n="nav_menu">Меню</small>
       </button>
     </nav>
   </div>
@@ -229,6 +298,17 @@
           <a class="primary-btn focusable" id="modalOpenUrlBtn" href="#" target="_blank" rel="noopener noreferrer">Перейти до акції ↗</a>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Smart Tool Modal (Підбір / ІІ-Чат / Новини) -->
+  <div class="modal-backdrop" id="toolModal" hidden role="dialog" aria-modal="true" aria-labelledby="toolModalTitle">
+    <div class="modal-card">
+      <div class="modal-top">
+        <strong id="toolModalTitle">Інструмент YaHalyava</strong>
+        <button class="modal-close focusable" id="toolModalCloseBtn" aria-label="Закрити">✕</button>
+      </div>
+      <div class="modal-body" id="toolModalBody"></div>
     </div>
   </div>
 

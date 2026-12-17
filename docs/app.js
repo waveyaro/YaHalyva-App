@@ -407,18 +407,36 @@
     return st ? toHolidayObj(st.resolveCustomHolidayMatch("AUTO")) : null;
   }
 
+  function triggerBannerEntrance(el, key) {
+    const wasHidden = el.hidden;
+    const prevKey = el.dataset.animKey || "";
+    const nextKey = String(key || "");
+    el.hidden = false;
+    if (wasHidden || prevKey !== nextKey) {
+      el.dataset.animKey = nextKey;
+      el.classList.remove("is-banner-entering");
+      void el.offsetWidth;
+      el.classList.add("is-banner-entering");
+    }
+  }
+
   function renderHolidayBanner() {
     const el = document.getElementById("holidayBanner");
     const holiday = resolveActiveHoliday();
     if (!holiday || state.dismissedHoliday === holiday.code) {
       el.hidden = true;
+      el.classList.remove("is-banner-entering");
       return;
     }
-    el.className = "holiday-banner" + (holiday.themeClass ? ` ${holiday.themeClass}` : "");
+    const baseClass = "holiday-banner" + (holiday.themeClass ? ` ${holiday.themeClass}` : "");
+    if (el.dataset.baseClass !== baseClass) {
+      el.className = baseClass;
+      el.dataset.baseClass = baseClass;
+    }
     document.getElementById("holidayEmoji").textContent = holiday.emoji;
     document.getElementById("holidayTitle").textContent = holiday.title[state.lang] || holiday.title.uk;
     document.getElementById("holidayGreeting").textContent = holiday.greeting[state.lang] || holiday.greeting.uk;
-    el.hidden = false;
+    triggerBannerEntrance(el, holiday.code);
   }
 
   function detectAutoDevice() {
@@ -515,9 +533,20 @@
   function showToast(msg) {
     const el = document.getElementById("toastBanner");
     el.textContent = msg;
-    el.hidden = false;
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => { el.hidden = true; }, 2400);
+    clearTimeout(showToast._hideT);
+    el.classList.remove("is-entering", "is-leaving");
+    el.hidden = false;
+    void el.offsetWidth;
+    el.classList.add("is-entering");
+    showToast._t = setTimeout(() => {
+      el.classList.remove("is-entering");
+      el.classList.add("is-leaving");
+      showToast._hideT = setTimeout(() => {
+        el.hidden = true;
+        el.classList.remove("is-leaving");
+      }, 200);
+    }, 2400);
   }
 
   function toggleBookmark(syncKey) {
@@ -1666,6 +1695,7 @@
     const ann = state.announcement;
     if (!ann || !ann.isActive || state.dismissedOtaId === ann.id) {
       el.hidden = true;
+      el.classList.remove("is-banner-entering");
       return;
     }
     el.innerHTML = `
@@ -1678,13 +1708,17 @@
         <button class="secondary-btn" id="closeOtaBannerBtn" type="button" aria-label="Закрити">✕</button>
       </div>
     `;
-    el.hidden = false;
+    triggerBannerEntrance(el, ann.id || `${ann.title}|${ann.message}`);
     el.querySelector("#closeOtaBannerBtn").onclick = () => {
       state.dismissedOtaId = ann.id || "1";
       sessionStorage.setItem("yahalyava_dismissed_ota", state.dismissedOtaId);
       el.hidden = true;
+      el.classList.remove("is-banner-entering");
     };
   }
+
+  const seenDealKeys = new Set();
+  let lastFeedSig = "";
 
   function render(opts = {}) {
     const refreshUser = opts.refreshUser !== false;
@@ -1725,6 +1759,25 @@
       return matchesCat && matchesSearch;
     });
 
+    const feedSig = `${state.nav}|${state.category}|${q}`;
+    const isViewChange = feedSig !== lastFeedSig;
+    const isHomeVisible = state.nav === "home";
+    const isInitialHome = seenDealKeys.size === 0;
+    const newlySeenThisFrame = [];
+    const decorateDealCard = (deal, idx) => {
+      const card = createDealCardElement(deal);
+      const isFresh = isHomeVisible && !isInitialHome && deal.syncKey && !seenDealKeys.has(deal.syncKey);
+      if (isFresh) {
+        card.classList.add("is-new-deal");
+        card.style.setProperty("--stagger", `${Math.min(idx, 8) * 40}ms`);
+      } else if (isViewChange && (isHomeVisible || state.nav === "saved")) {
+        card.classList.add("is-entering");
+        card.style.setProperty("--stagger", `${Math.min(idx, 8) * (q ? 15 : 35)}ms`);
+      }
+      if (isHomeVisible && deal.syncKey) newlySeenThisFrame.push(deal.syncKey);
+      return card;
+    };
+
     const featured = state.deals.filter((d) => d.isFeatured);
     const featuredGrid = document.getElementById("featuredGrid");
     featuredGrid.innerHTML = "";
@@ -1732,7 +1785,7 @@
     document.getElementById("featuredSectionHeader").hidden = !showFeatured;
     featuredGrid.hidden = !showFeatured;
     if (showFeatured) {
-      featured.forEach((d) => featuredGrid.appendChild(createDealCardElement(d)));
+      featured.forEach((d, idx) => featuredGrid.appendChild(decorateDealCard(d, idx)));
     }
 
     const dealsGrid = document.getElementById("dealsGrid");
@@ -1743,7 +1796,7 @@
       : [];
     let inlineAdCursor = 0;
     filtered.forEach((d, idx) => {
-      dealsGrid.appendChild(createDealCardElement(d));
+      dealsGrid.appendChild(decorateDealCard(d, idx));
       if ((idx + 1) % 4 === 0) {
         if (inlineAds.length && window.YaHalyavaMenu) {
           dealsGrid.appendChild(window.YaHalyavaMenu.renderAdBannerElement(inlineAds[inlineAdCursor % inlineAds.length]));
@@ -1772,8 +1825,10 @@
       const dict = I18N[state.lang] || I18N.uk;
       savedGrid.innerHTML = `<div class="partner-card" style="grid-column:1/-1;text-align:center;">${escapeHtml(dict.empty_saved)}</div>`;
     } else {
-      savedDeals.forEach((d) => savedGrid.appendChild(createDealCardElement(d)));
+      savedDeals.forEach((d, idx) => savedGrid.appendChild(decorateDealCard(d, idx)));
     }
+    newlySeenThisFrame.forEach((k) => seenDealKeys.add(k));
+    lastFeedSig = feedSig;
 
     if (state.nav === "menu" && window.YaHalyavaMenu) {
       window.YaHalyavaMenu.renderMenu(buildMenuCtx());

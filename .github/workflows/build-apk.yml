@@ -65,14 +65,15 @@ jobs:
         run: |
           if [ ! -s debug.keystore ]; then
             if [ -n "$KEYSTORE_B64_SECRET" ]; then
-              printf '%s' "$KEYSTORE_B64_SECRET" | tr -d '\r\n ' | base64 -d > debug.keystore
+              printf '%s' "$KEYSTORE_B64_SECRET" | tr -d '[:space:]' | base64 -d > debug.keystore
             elif [ -s debug.keystore.base64 ]; then
-              tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+              tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
             fi
           fi
           if [ ! -s debug.keystore ]; then
-            echo "::error::Missing debug keystore. Keep debug.keystore.base64 in the repository or set the ANDROID_DEBUG_KEYSTORE GitHub Actions secret so APK updates can install over existing versions without uninstalling."
-            exit 1
+            echo "::warning::ANDROID_DEBUG_KEYSTORE secret is not set; generating a temporary debug keystore for this build. Users will need to uninstall any differently signed APK before installing this build. Add ANDROID_DEBUG_KEYSTORE in GitHub Actions secrets for persistent in-place updates."
+            rm -f debug.keystore
+            keytool -genkeypair -noprompt -keystore debug.keystore -storetype PKCS12 -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=YaHalyava,O=Android,C=UA"
           fi
           SIGN_INFO="$(keytool -J-Duser.language=en -list -v -keystore debug.keystore -storepass android -alias androiddebugkey)"
           SHA1="$(printf '%s\n' "$SIGN_INFO" | awk '/SHA1:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"

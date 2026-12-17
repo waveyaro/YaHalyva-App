@@ -334,6 +334,7 @@
     dealOverrides: readJsonStorage("yahalyava_deal_overrides", {}),
     hiddenDealKeys: readJsonStorage("yahalyava_hidden_deals", []),
     deals: [...STARTER_DEALS],
+    allAdminDeals: [...STARTER_DEALS],
     announcement: readJsonStorage("yahalyava_admin_announcement", null),
     dismissedOtaId: sessionStorage.getItem("yahalyava_dismissed_ota") || "",
     feedVersion: 2,
@@ -372,18 +373,38 @@
     state.adminDeals.forEach(add);
     state.liveDeals.forEach(add);
     STARTER_DEALS.forEach(add);
-    state.deals = merged;
+    state.allAdminDeals = merged;
+    state.deals = merged.filter((d) => d.isPublished !== false);
   }
 
   function resolveActiveHoliday() {
     if (state.holidayOverride === "NONE") return null;
+    const st = window.YaHalyavaStore;
+    const toHolidayObj = (ch) => {
+      if (!ch) return null;
+      const styleHit = st.HOLIDAY_STYLES.find((hs) => hs.value === ch.stylePreset);
+      const t = ch.customTitle || "Свято YaHalyava";
+      const g = ch.customGreeting || "";
+      return {
+        code: `CUSTOM:${ch.id}`,
+        emoji: ch.emoji || "🎉",
+        themeClass: styleHit ? styleHit.themeClass : "",
+        title: { uk: t, de: t, en: t, ru: t },
+        greeting: { uk: g, de: g, en: g, ru: g }
+      };
+    };
+    if (state.holidayOverride && state.holidayOverride.startsWith("CUSTOM:") && st) {
+      return toHolidayObj(st.resolveCustomHolidayMatch(state.holidayOverride));
+    }
     if (state.holidayOverride !== "AUTO") {
       return HOLIDAY_PRESETS.find((h) => h.code === state.holidayOverride) || null;
     }
     const now = new Date();
     const m = now.getMonth() + 1;
     const d = now.getDate();
-    return HOLIDAY_PRESETS.find((h) => h.matches(m, d)) || null;
+    const builtIn = HOLIDAY_PRESETS.find((h) => h.matches(m, d));
+    if (builtIn) return builtIn;
+    return st ? toHolidayObj(st.resolveCustomHolidayMatch("AUTO")) : null;
   }
 
   function renderHolidayBanner() {
@@ -429,7 +450,7 @@
     document.getElementById("themeToggleBtn").textContent = state.theme === "dark" ? "☀️" : "🌙";
 
     document.querySelectorAll(".mode-chip").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.mode === state.deviceMode);
+      btn.classList.toggle("is-active", (btn.dataset.mode || btn.dataset.wmMode) === state.deviceMode);
     });
   }
 
@@ -446,20 +467,11 @@
   }
 
   function resolveImageUrl(uri) {
-    if (!uri) return "assets/img_hero_promo_1796315687994.jpg";
-    if (uri.startsWith("http://") || uri.startsWith("https://")) {
-      if (/^http:\/\/(?:www\.)?promoter\.in\.ua/i.test(uri)) {
-        return "https://" + uri.slice(7);
-      }
-      return uri;
+    const fb = "assets/img_hero_promo_1796315687994.jpg";
+    if (window.YaHalyavaStore) {
+      return window.YaHalyavaStore.safeImageUrl(uri, fb);
     }
-    const map = {
-      "drawable:img_deal_samples": "assets/img_deal_samples_1796315687202.jpg",
-      "drawable:img_deal_prizes": "assets/img_deal_prizes_1796315688180.jpg",
-      "drawable:img_hero_promo": "assets/img_hero_promo_1796315687994.jpg",
-      "drawable:img_ad_banner_de": "assets/img_ad_banner_de_1796315687784.jpg"
-    };
-    return map[uri] || uri;
+    return uri || fb;
   }
 
   function resolveLocalDrawableFallbackUrl(uri) {
@@ -519,11 +531,19 @@
   }
 
   function escapeHtml(str) {
+    if (window.YaHalyavaStore) return window.YaHalyavaStore.escapeHtml(str);
     return String(str || "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;");
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function safeUrl(raw) {
+    if (window.YaHalyavaStore) return window.YaHalyavaStore.safeUrl(raw);
+    const val = String(raw || "").trim();
+    return /^https?:\/\//i.test(val) ? val : "";
   }
 
   function copyPromo(code) {
@@ -574,7 +594,15 @@
     }
 
     const urlBtn = document.getElementById("modalOpenUrlBtn");
-    urlBtn.href = deal.targetUrl || "#";
+    const safeTarget = safeUrl(deal.targetUrl);
+    if (safeTarget) {
+      urlBtn.href = safeTarget;
+      urlBtn.hidden = false;
+    } else {
+      urlBtn.removeAttribute("href");
+      urlBtn.hidden = true;
+    }
+    renderAdSlot("modalAdSlot", "DETAIL_BOTTOM");
     modal.hidden = false;
     document.getElementById("modalCloseBtn").focus();
   }
@@ -656,10 +684,13 @@
         copyPromo(deal.promoCode);
         return;
       }
-      if (e.target.closest(".claim-btn") && deal.targetUrl) {
-        e.stopPropagation();
-        window.open(deal.targetUrl, "_blank", "noopener,noreferrer");
-        return;
+      if (e.target.closest(".claim-btn")) {
+        const target = safeUrl(deal.targetUrl);
+        if (target) {
+          e.stopPropagation();
+          window.open(target, "_blank", "noopener,noreferrer");
+          return;
+        }
       }
       openDealModal(deal);
     });
@@ -912,6 +943,10 @@
             showToast("Користувача не знайдено — перейдіть у «Реєстрація»");
             return;
           }
+          if (matched.isActive === false) {
+            showToast("Акаунт тимчасово заблоковано адміністратором");
+            return;
+          }
           const ok = matched.saltHex && matched.hashHex
             ? await verifyPbkdf2(pass, matched.saltHex, matched.hashHex)
             : true;
@@ -1118,6 +1153,10 @@
         renderUserCabinet();
       };
       box.querySelector("#userQuizBtn").onclick = () => {
+        if (window.YaHalyavaMenu) {
+          window.YaHalyavaMenu.openHunterQuizModal(buildMenuCtx());
+          return;
+        }
         const badges = ["Козацький Снайпер Промокодів", "Агент Безкоштовної Кави", "Король Тест-Драйвів DE/UA", "Магістр Розпродажів"];
         const picked = badges[Math.floor(Math.random() * badges.length)];
         state.currentUser.hunterBadge = picked;
@@ -1153,52 +1192,169 @@
       box.querySelector("#submitUserDealBtn").onclick = () => {
         const title = box.querySelector("#subDealTitle").value.trim();
         if (!title) { showToast("Вкажіть назву акції"); return; }
-        const deal = {
-          syncKey: `user_deal_${Date.now()}`,
-          title,
-          summary: box.querySelector("#subDealDesc").value.trim() || `Пропозиція від ${u.fullName}`,
-          description: box.querySelector("#subDealDesc").value.trim() || title,
-          category: "GUTSCHEINE",
-          badge: "NEU",
-          brandName: `${u.fullName} • Спільнота`,
-          promoCode: box.querySelector("#subDealPromo").value.trim().toUpperCase(),
-          targetUrl: box.querySelector("#subDealUrl").value.trim() || "https://yahalyva.pp.ua",
-          imageUri: "assets/img_hero_promo_1796315687994.jpg",
-          expiresAtLabel: "Від користувача",
-          isFeatured: false,
-          isPublished: true
-        };
-        state.adminDeals = [deal, ...state.adminDeals];
-        writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
+        const desc = box.querySelector("#subDealDesc").value.trim();
+        const promo = box.querySelector("#subDealPromo").value.trim().toUpperCase();
+        const url = safeUrl(box.querySelector("#subDealUrl").value);
+        if (window.YaHalyavaStore) {
+          window.YaHalyavaStore.upsertInLocal("submissions", "id", {
+            id: window.YaHalyavaStore.makeId("sub"),
+            title,
+            summary: desc || `Пропозиція від ${u.fullName}`,
+            description: desc || title,
+            category: "GUTSCHEINE",
+            promoCode: promo,
+            targetUrl: url,
+            authorName: u.fullName || u.email || "Користувач",
+            status: "PENDING",
+            createdAt: Date.now()
+          });
+        }
         state.currentUser.bonusPoints = (state.currentUser.bonusPoints || 0) + 15;
         syncUserToList();
-        recomputeDeals();
-        showToast("Акцію додано! +15 бонусних балів!");
+        showToast("Заявку надіслано на перевірку адміну! +15 балів!");
         state.userSubTab = "profile";
-        render({ refreshUser: true, refreshAdmin: false });
+        render({ refreshUser: true, refreshAdmin: true });
       };
     }
   }
 
   /* =========================================================
-     ADMIN CABINET (ВХІД / ПОВНЕ РЕДАГУВАННЯ / ПУБЛІКАЦІЯ)
+     ADMIN CABINET & SHARED CONTEXT BUILDERS
      ========================================================= */
-  function buildPortalFeedPayload() {
+  function getBuiltInCategoryLabel(key) {
+    const hit = CATEGORIES.find((c) => c.key === key);
+    return hit ? (hit[state.lang] || hit.uk) : key;
+  }
+
+  function renderAdSlot(containerId, slotName) {
+    const el = document.getElementById(containerId);
+    if (!el || !window.YaHalyavaStore || !window.YaHalyavaMenu) return;
+    el.innerHTML = "";
+    const live = window.YaHalyavaStore.getAds().filter((a) => a.slot === slotName && window.YaHalyavaStore.isAdLive(a));
+    live.forEach((ad) => el.appendChild(window.YaHalyavaMenu.renderAdBannerElement(ad)));
+  }
+
+  function buildMenuCtx() {
     return {
-      feedVersion: (state.feedVersion || 2) + 1,
-      updatedAt: new Date().toISOString(),
-      announcement: state.announcement || {
-        id: `ota_${Date.now()}`,
-        title: "🚀 Живі оновлення YaHalyava",
-        message: "Свіжі акції та промокоди оновлено!",
-        targetUrl: "https://yahalyva.pp.ua",
-        isActive: false
+      lang: state.lang,
+      state,
+      showToast,
+      render,
+      getBuiltInCategoryLabel,
+      selectCategory: (key) => {
+        state.category = key || "ALL";
+        state.nav = "home";
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
       },
-      deals: state.deals.slice(0, 24),
-      ads: [],
-      giveaways: [],
-      menuItems: []
+      applySearch: (q) => {
+        state.search = String(q || "");
+        const inp = document.getElementById("searchInput");
+        if (inp) inp.value = state.search;
+        const clr = document.getElementById("clearSearchBtn");
+        if (clr) clr.hidden = !state.search;
+        state.nav = "home";
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      },
+      openAdvisor: openAdvisorModal,
+      syncNow: () => syncDealsFromAllSources(true),
+      copySiteLink: () => {
+        navigator.clipboard?.writeText(window.location.href).catch(() => {});
+        showToast("Посилання yahalyva.pp.ua скопійовано!");
+      },
+      setDeviceMode: (mode) => {
+        state.deviceMode = mode || "auto";
+        localStorage.setItem("yahalyava_device_mode", state.deviceMode);
+        applyDeviceAndTheme();
+        showToast(`Режим екрана: ${mode}`);
+        if (state.nav === "menu" && window.YaHalyavaMenu) {
+          window.YaHalyavaMenu.renderMenu(buildMenuCtx());
+        }
+      },
+      awardQuizBadge: (badge) => {
+        if (!state.currentUser) return;
+        state.currentUser.hunterBadge = badge;
+        state.currentUser.bonusPoints = (state.currentUser.bonusPoints || 0) + 15;
+        state.usersList = state.usersList.map((item) => item.id === state.currentUser.id ? state.currentUser : item);
+        writeJsonStorage("yahalyava_users_list", state.usersList);
+        writeJsonStorage("yahalyava_current_user", state.currentUser);
+        showToast(`Твій титул: ${badge} (+15 балів)!`);
+        render({ refreshUser: true, refreshAdmin: false });
+      }
     };
+  }
+
+  function lockAdmin() {
+    state.isAdminUnlocked = false;
+    state.adminEditingKey = null;
+    sessionStorage.removeItem("yahalyava_admin_unlocked");
+    window.YaHalyavaAdmin?.onLock();
+    showToast("Адмінку заблоковано");
+    render({ refreshUser: false, refreshAdmin: true });
+  }
+
+  function buildAdminCtx() {
+    return {
+      lang: state.lang,
+      state,
+      HOLIDAY_PRESETS,
+      showToast,
+      render,
+      recomputeDeals,
+      renderHolidayBanner,
+      renderOtaBanner,
+      openDealModal,
+      syncNow: () => syncDealsFromAllSources(true),
+      writeJsonStorage,
+      hashPbkdf2,
+      lockAdmin,
+      saveUsersList: () => writeJsonStorage("yahalyava_users_list", state.usersList),
+      publishDealFromSubmission: (dealObj) => {
+        state.adminDeals = [dealObj].concat(state.adminDeals || []);
+        writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
+        recomputeDeals();
+      },
+      importCoreFeedDeals: (parsed) => {
+        if (!parsed || typeof parsed !== "object") return;
+        if (Array.isArray(parsed.deals)) {
+          state.adminDeals = parsed.deals.filter((d) => d && d.title).map((d) => Object.assign({}, d, {
+            syncKey: String(d.syncKey || `imp_deal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+            targetUrl: safeUrl(d.targetUrl) || "",
+            imageUri: resolveImageUrl(d.imageUri)
+          }));
+          state.hiddenDealKeys = [];
+          writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
+          writeJsonStorage("yahalyava_hidden_deals", []);
+        }
+        if (parsed.announcement && typeof parsed.announcement === "object") {
+          state.announcement = {
+            id: String(parsed.announcement.id || `ota_${Date.now()}`),
+            title: String(parsed.announcement.title || "").trim(),
+            message: String(parsed.announcement.message || "").trim(),
+            targetUrl: safeUrl(parsed.announcement.targetUrl) || "",
+            isActive: Boolean(parsed.announcement.isActive)
+          };
+          state.dismissedOtaId = "";
+          writeJsonStorage("yahalyava_admin_announcement", state.announcement);
+        }
+        if (Number(parsed.feedVersion) > 0) state.feedVersion = Number(parsed.feedVersion);
+        recomputeDeals();
+      },
+      getBuiltInCategoryLabel
+    };
+  }
+
+  function buildPortalFeedPayload() {
+    if (window.YaHalyavaStore) {
+      return window.YaHalyavaStore.buildFullFeedPayload({
+        allDealsForExport: state.allAdminDeals || state.deals,
+        deals: state.deals,
+        feedVersion: state.feedVersion,
+        announcement: state.announcement
+      });
+    }
+    return { feedVersion: (state.feedVersion || 2) + 1, updatedAt: new Date().toISOString(), deals: state.deals.slice(0, 24) };
   }
 
   function renderAdminCabinet() {
@@ -1289,6 +1445,7 @@
           if (ok) {
             state.isAdminUnlocked = true;
             sessionStorage.setItem("yahalyava_admin_unlocked", "1");
+            window.YaHalyavaAdmin?.onUnlock(buildAdminCtx());
             showToast("Вітаємо в Адмін-панелі!");
             render({ refreshUser: false, refreshAdmin: true });
           } else {
@@ -1314,6 +1471,7 @@
           writeJsonStorage("yahalyava_web_admin_cfg", state.webAdminConfig);
           state.isAdminUnlocked = true;
           sessionStorage.setItem("yahalyava_admin_unlocked", "1");
+          window.YaHalyavaAdmin?.onUnlock(buildAdminCtx());
           showToast("Пароль збережено, вхід виконано!");
           render({ refreshUser: false, refreshAdmin: true });
         };
@@ -1323,310 +1481,10 @@
       return;
     }
 
-    // Unlocked Admin Dashboard
-    const editingDeal = state.adminEditingKey
-      ? state.deals.find((d) => d.syncKey === state.adminEditingKey) || null
-      : null;
-    const ann = state.announcement || { title: "", message: "", targetUrl: "https://yahalyva.pp.ua", isActive: false };
-
-    box.innerHTML = `
-      <div class="section-heading-row">
-        <h2>Адмін-панель YaHalyava</h2>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="secondary-btn" id="adminSyncNowBtn" type="button">Оновити акції (Promoter + YarPrint)</button>
-          <button class="danger-btn" id="adminLockBtn" type="button">Вийти</button>
-        </div>
-      </div>
-
-      ${state.adminStatusMsg ? `<div class="tool-result-item"><strong>${escapeHtml(state.adminStatusMsg)}</strong></div>` : ""}
-
-      <div class="admin-stat-row">
-        <div class="stat-box"><strong>${state.deals.length}</strong><span>Активних акцій</span></div>
-        <div class="stat-box"><strong>${state.deals.filter((d) => d.isFeatured).length}</strong><span>У топі (Featured)</span></div>
-        <div class="stat-box"><strong>${state.usersList.length}</strong><span>Користувачів (веб)</span></div>
-        <div class="stat-box"><strong>${escapeHtml(state.syncSource)}</strong><span>Джерело стрічки</span></div>
-      </div>
-
-      <!-- Add OR Edit Deal Form -->
-      <div class="device-guide-box" id="adminDealEditorBox" style="display:flex;flex-direction:column;gap:12px;border-color:${editingDeal ? "var(--coral)" : "var(--outline)"};">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h3 style="margin:0;">${editingDeal ? `✏️ Редагування: ${escapeHtml(editingDeal.title.slice(0, 48))}` : "+ Додати нову акцію"}</h3>
-          ${editingDeal ? `<button class="secondary-btn" id="cancelEditDealBtn" type="button">Скасувати</button>` : ""}
-        </div>
-        <div class="form-grid">
-          <div class="form-field">
-            <label for="newDealTitle">Заголовок акції</label>
-            <input id="newDealTitle" type="text" value="${escapeHtml(editingDeal ? editingDeal.title : "")}" placeholder="Наприклад: Безкоштовна кава та десерт" />
-          </div>
-          <div class="form-field">
-            <label for="newDealBrand">Бренд / Партнер</label>
-            <input id="newDealBrand" type="text" value="${escapeHtml(editingDeal ? (editingDeal.brandName || "") : "")}" placeholder="Наприклад: Rozetka UA або Berlin DE" />
-          </div>
-          <div class="form-field">
-            <label for="newDealCategory">Категорія</label>
-            <select id="newDealCategory">
-              <option value="GRATISPROBEN" ${editingDeal?.category === "GRATISPROBEN" ? "selected" : ""}>Пробники за так</option>
-              <option value="GEWINNSPIELE" ${editingDeal?.category === "GEWINNSPIELE" ? "selected" : ""}>Розіграші</option>
-              <option value="PRODUKTTESTS" ${editingDeal?.category === "PRODUKTTESTS" ? "selected" : ""}>Тест-драйв</option>
-              <option value="GUTSCHEINE" ${editingDeal?.category === "GUTSCHEINE" ? "selected" : ""}>Промокоди</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="newDealBadge">Мітка</label>
-            <select id="newDealBadge">
-              <option value="TOP" ${editingDeal?.badge === "TOP" ? "selected" : ""}>TOP</option>
-              <option value="GRATIS" ${editingDeal?.badge === "GRATIS" ? "selected" : ""}>GRATIS</option>
-              <option value="HOT" ${editingDeal?.badge === "HOT" ? "selected" : ""}>HOT</option>
-              <option value="NEU" ${editingDeal?.badge === "NEU" ? "selected" : ""}>NEU</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="newDealPromo">Промокод (необов'язково)</label>
-            <input id="newDealPromo" type="text" value="${escapeHtml(editingDeal ? (editingDeal.promoCode || "") : "")}" placeholder="SHARA2026" />
-          </div>
-          <div class="form-field">
-            <label for="newDealExpiry">Термін дії</label>
-            <input id="newDealExpiry" type="text" value="${escapeHtml(editingDeal ? (editingDeal.expiresAtLabel || "") : "Актуально зараз")}" placeholder="До 31.12.2026" />
-          </div>
-          <div class="form-field">
-            <label for="newDealUrl">Посилання на акцію</label>
-            <input id="newDealUrl" type="url" value="${escapeHtml(editingDeal ? (editingDeal.targetUrl || "") : "")}" placeholder="https://..." />
-          </div>
-          <div class="form-field">
-            <label for="newDealImg">URL картинки або банер</label>
-            <input id="newDealImg" type="text" value="${escapeHtml(editingDeal ? (editingDeal.imageUri || "") : "assets/img_hero_promo_1796315687994.jpg")}" placeholder="https://..." />
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="secondary-btn" data-preset-img="assets/img_hero_promo_1796315687994.jpg" type="button">Банер: Хіт</button>
-          <button class="secondary-btn" data-preset-img="assets/img_deal_samples_1796315687202.jpg" type="button">Банер: Пробники</button>
-          <button class="secondary-btn" data-preset-img="assets/img_deal_prizes_1796315688180.jpg" type="button">Банер: Призи</button>
-          <button class="secondary-btn" data-preset-img="assets/img_ad_banner_de_1796315687784.jpg" type="button">Банер: DE</button>
-        </div>
-        <div class="form-field">
-          <label for="newDealSummary">Короткий опис (для картки)</label>
-          <textarea id="newDealSummary" rows="2" placeholder="Як отримати та у чому вигода...">${escapeHtml(editingDeal ? (editingDeal.summary || "") : "")}</textarea>
-        </div>
-        <div class="form-field">
-          <label for="newDealDesc">Повний опис (для детального вікна)</label>
-          <textarea id="newDealDesc" rows="3" placeholder="Детальні умови акції...">${escapeHtml(editingDeal ? (editingDeal.description || "") : "")}</textarea>
-        </div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <label style="display:flex;gap:6px;align-items:center;font-weight:700;font-size:0.88em;">
-            <input type="checkbox" id="newDealFeatured" ${editingDeal ? (editingDeal.isFeatured ? "checked" : "") : "checked"} /> Показати в «Гарячій шарі»
-          </label>
-          <button class="primary-btn" id="adminSaveDealBtn" type="button">${editingDeal ? "Зберегти зміни" : "Опублікувати акцію"}</button>
-        </div>
-      </div>
-
-      <!-- Holiday & Live Announcement Settings -->
-      <div class="install-grid">
-        <div class="device-guide-box" style="display:flex;flex-direction:column;gap:10px;">
-          <h3 style="margin:0;">Святковий банер</h3>
-          <div class="form-field">
-            <label for="adminHolidaySelect">Режим свята</label>
-            <select id="adminHolidaySelect">
-              <option value="AUTO" ${state.holidayOverride === "AUTO" ? "selected" : ""}>Авто за датою</option>
-              <option value="ST_NICHOLAS" ${state.holidayOverride === "ST_NICHOLAS" ? "selected" : ""}>Святий Миколай</option>
-              <option value="CHRISTMAS" ${state.holidayOverride === "CHRISTMAS" ? "selected" : ""}>Різдво Христове</option>
-              <option value="NEW_YEAR" ${state.holidayOverride === "NEW_YEAR" ? "selected" : ""}>Новий Рік</option>
-              <option value="VALENTINE" ${state.holidayOverride === "VALENTINE" ? "selected" : ""}>День закоханих</option>
-              <option value="UKRAINE_DAY" ${state.holidayOverride === "UKRAINE_DAY" ? "selected" : ""}>День Незалежності</option>
-              <option value="NONE" ${state.holidayOverride === "NONE" ? "selected" : ""}>Вимкнути банер</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="device-guide-box" style="display:flex;flex-direction:column;gap:10px;">
-          <h3 style="margin:0;">Оголошення на головній</h3>
-          <div class="form-field">
-            <label for="annTitleInput">Заголовок</label>
-            <input id="annTitleInput" type="text" value="${escapeHtml(ann.title || "")}" placeholder="🚀 Нова акція дня!" />
-          </div>
-          <div class="form-field">
-            <label for="annMsgInput">Текст</label>
-            <input id="annMsgInput" type="text" value="${escapeHtml(ann.message || "")}" placeholder="Коротке повідомлення..." />
-          </div>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <label style="display:flex;gap:6px;align-items:center;font-size:0.86em;font-weight:700;">
-              <input type="checkbox" id="annActiveCheck" ${ann.isActive ? "checked" : ""} /> Показувати банер
-            </label>
-            <button class="secondary-btn" id="saveAnnBtn" type="button">Зберегти оголошення</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Feed List with Edit & Hide/Delete on EVERY Deal -->
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h3 style="margin:0;">Усі акції у стрічці (${state.deals.length})</h3>
-          ${state.hiddenDealKeys.length > 0 ? `<button class="secondary-btn" id="restoreHiddenDealsBtn" type="button">Відновити приховані (${state.hiddenDealKeys.length})</button>` : ""}
-        </div>
-        ${state.deals.map((d, idx) => `
-          <div class="admin-deal-row">
-            <div style="min-width:0;flex:1;">
-              <strong>${escapeHtml(d.title)}</strong>
-              <div style="font-size:0.8em;color:var(--text-muted);">
-                ${escapeHtml(d.brandName || "YaHalyava")} • ${escapeHtml(d.category)} ${d.promoCode ? `• ${escapeHtml(d.promoCode)}` : ""}
-              </div>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="secondary-btn" data-admin-open="${idx}" type="button">Перегляд</button>
-              <button class="secondary-btn" data-admin-edit="${escapeHtml(d.syncKey)}" type="button">✏️ Редагувати</button>
-              <button class="danger-btn" data-admin-del="${escapeHtml(d.syncKey)}" type="button">${state.adminDeals.some((ad) => ad.syncKey === d.syncKey) ? "Видалити" : "Приховати"}</button>
-            </div>
-          </div>
-        `).join("")}
-      </div>
-
-      <!-- Export / GitHub Sync -->
-      <div class="device-guide-box" style="display:flex;flex-direction:column;gap:10px;">
-        <h3 style="margin:0;">Синхронізація акцій з GitHub (сайт ↔ смартфон)</h3>
-        <p style="margin:0;color:var(--text-muted);font-size:0.85em;">
-          Щоб усі зміни з ПК-адмінки бачилися на інших пристроях і на смартфоні — скопіюйте або завантажте <code>portal-feed.json</code> і оновіть файл у репозиторії GitHub.
-        </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="secondary-btn" id="adminDownloadFeedBtn" type="button">Завантажити portal-feed.json</button>
-          <button class="secondary-btn" id="adminCopyFeedBtn" type="button">Скопіювати JSON</button>
-          <a class="primary-btn" href="https://github.com/waveyaro/YaHalyva-App/edit/main/portal-feed.json" target="_blank" rel="noopener noreferrer">Оновити на GitHub ↗</a>
-        </div>
-      </div>
-    `;
-
-    box.querySelector("#adminLockBtn").onclick = () => {
-      state.isAdminUnlocked = false;
-      state.adminEditingKey = null;
-      sessionStorage.removeItem("yahalyava_admin_unlocked");
-      showToast("Адмінку заблоковано");
-      render({ refreshUser: false, refreshAdmin: true });
-    };
-    box.querySelector("#adminSyncNowBtn").onclick = async () => {
-      state.adminStatusMsg = "Синхронізація з Promoter.in.ua, YarPrint та GitHub...";
-      renderAdminCabinet();
-      await syncDealsFromAllSources(true);
-      renderAdminCabinet();
-    };
-    box.querySelector("#adminHolidaySelect").onchange = (e) => {
-      state.holidayOverride = e.target.value;
-      localStorage.setItem("yahalyava_holiday_override", state.holidayOverride);
-      state.dismissedHoliday = "";
-      sessionStorage.removeItem("yahalyava_dismissed_holiday");
-      renderHolidayBanner();
-      showToast("Налаштування свята оновлено");
-    };
-    box.querySelector("#saveAnnBtn").onclick = () => {
-      state.announcement = {
-        id: `ota_${Date.now()}`,
-        title: box.querySelector("#annTitleInput").value.trim() || "Оголошення YaHalyava",
-        message: box.querySelector("#annMsgInput").value.trim(),
-        targetUrl: "https://yahalyva.pp.ua",
-        isActive: box.querySelector("#annActiveCheck").checked
-      };
-      state.dismissedOtaId = "";
-      writeJsonStorage("yahalyava_admin_announcement", state.announcement);
-      renderOtaBanner();
-      showToast("Оголошення оновлено!");
-    };
-    box.querySelectorAll("[data-preset-img]").forEach((b) => {
-      b.onclick = () => { box.querySelector("#newDealImg").value = b.dataset.presetImg; };
-    });
-    const cancelBtn = box.querySelector("#cancelEditDealBtn");
-    if (cancelBtn) {
-      cancelBtn.onclick = () => { state.adminEditingKey = null; renderAdminCabinet(); };
+    // Unlocked 7-Tab Admin Dashboard
+    if (window.YaHalyavaAdmin) {
+      window.YaHalyavaAdmin.renderDashboard(box, buildAdminCtx());
     }
-    box.querySelector("#adminSaveDealBtn").onclick = () => {
-      const title = box.querySelector("#newDealTitle").value.trim();
-      if (!title) { showToast("Вкажіть заголовок акції"); return; }
-      const summaryVal = box.querySelector("#newDealSummary").value.trim();
-      const descVal = box.querySelector("#newDealDesc").value.trim();
-      const payload = {
-        title,
-        brandName: box.querySelector("#newDealBrand").value.trim() || "YaHalyava UA",
-        category: box.querySelector("#newDealCategory").value,
-        badge: box.querySelector("#newDealBadge").value,
-        promoCode: box.querySelector("#newDealPromo").value.trim().toUpperCase(),
-        expiresAtLabel: box.querySelector("#newDealExpiry").value.trim() || "Актуально зараз",
-        targetUrl: box.querySelector("#newDealUrl").value.trim() || "https://yahalyva.pp.ua",
-        imageUri: box.querySelector("#newDealImg").value.trim() || "assets/img_hero_promo_1796315687994.jpg",
-        summary: summaryVal || "Спеціальна акція YaHalyava!",
-        description: descVal || summaryVal || title,
-        isFeatured: box.querySelector("#newDealFeatured").checked,
-        isPublished: true
-      };
-
-      if (state.adminEditingKey) {
-        const key = state.adminEditingKey;
-        const isLocalAdminDeal = state.adminDeals.some((d) => d.syncKey === key);
-        if (isLocalAdminDeal) {
-          state.adminDeals = state.adminDeals.map((d) => (d.syncKey === key ? { ...d, ...payload } : d));
-          writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
-        } else {
-          state.dealOverrides = { ...(state.dealOverrides || {}), [key]: payload };
-          writeJsonStorage("yahalyava_deal_overrides", state.dealOverrides);
-        }
-        state.adminEditingKey = null;
-        state.adminStatusMsg = `Зміни у «${title}» збережено!`;
-        showToast("Зміни збережено!");
-      } else {
-        const deal = { syncKey: `web_admin_${Date.now()}`, ...payload };
-        state.adminDeals = [deal, ...state.adminDeals];
-        writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
-        state.adminStatusMsg = `Акцію «${title}» додано в стрічку!`;
-        showToast("Акцію додано!");
-      }
-      recomputeDeals();
-      render({ refreshUser: false, refreshAdmin: true });
-    };
-    const restoreBtn = box.querySelector("#restoreHiddenDealsBtn");
-    if (restoreBtn) {
-      restoreBtn.onclick = () => {
-        state.hiddenDealKeys = [];
-        writeJsonStorage("yahalyava_hidden_deals", []);
-        recomputeDeals();
-        showToast("Приховані акції відновлено");
-        render({ refreshUser: false, refreshAdmin: true });
-      };
-    }
-    box.querySelector("#adminDownloadFeedBtn").onclick = () => {
-      const json = JSON.stringify(buildPortalFeedPayload(), null, 2);
-      const blob = new Blob([json], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "portal-feed.json";
-      a.click();
-      showToast("portal-feed.json завантажено");
-    };
-    box.querySelector("#adminCopyFeedBtn").onclick = () => {
-      const json = JSON.stringify(buildPortalFeedPayload(), null, 2);
-      navigator.clipboard?.writeText(json).catch(() => {});
-      showToast("JSON скопійовано у буфер обміну");
-    };
-    box.querySelectorAll("[data-admin-open]").forEach((b) => {
-      b.onclick = () => openDealModal(state.deals[Number(b.dataset.adminOpen)]);
-    });
-    box.querySelectorAll("[data-admin-edit]").forEach((b) => {
-      b.onclick = () => {
-        state.adminEditingKey = b.dataset.adminEdit;
-        renderAdminCabinet();
-        box.querySelector("#adminDealEditorBox")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      };
-    });
-    box.querySelectorAll("[data-admin-del]").forEach((b) => {
-      b.onclick = () => {
-        const key = b.dataset.adminDel;
-        if (state.adminDeals.some((d) => d.syncKey === key)) {
-          state.adminDeals = state.adminDeals.filter((d) => d.syncKey !== key);
-          writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
-        } else {
-          state.hiddenDealKeys = Array.from(new Set([...(state.hiddenDealKeys || []), key]));
-          writeJsonStorage("yahalyava_hidden_deals", state.hiddenDealKeys);
-        }
-        if (state.adminEditingKey === key) state.adminEditingKey = null;
-        recomputeDeals();
-        showToast("Акцію прибрано зі стрічки");
-        render({ refreshUser: false, refreshAdmin: true });
-      };
-    });
   }
 
   /* =========================================================
@@ -1739,12 +1597,12 @@
         <div class="tool-result-item">
           <strong>${escapeHtml(ann.title || "Оновлення YaHalyava")}</strong>
           <span style="font-size:0.86em;color:var(--text-muted);">${escapeHtml(ann.message || "")}</span>
-          ${ann.targetUrl ? `<div><a class="claim-btn" href="${escapeHtml(ann.targetUrl)}" target="_blank" rel="noopener noreferrer">Відкрити →</a></div>` : ""}
+          ${safeUrl(ann.targetUrl) ? `<div><a class="claim-btn" href="${escapeHtml(safeUrl(ann.targetUrl))}" target="_blank" rel="noopener noreferrer">Відкрити →</a></div>` : ""}
         </div>
       ` : ""}
       ${holiday ? `
         <div class="tool-result-item">
-          <strong>${holiday.emoji} ${escapeHtml(holiday.title[state.lang] || holiday.title.uk)}</strong>
+          <strong>${escapeHtml(holiday.emoji)} ${escapeHtml(holiday.title[state.lang] || holiday.title.uk)}</strong>
           <span style="font-size:0.86em;color:var(--text-muted);">${escapeHtml(holiday.greeting[state.lang] || holiday.greeting.uk)}</span>
         </div>
       ` : ""}
@@ -1768,12 +1626,16 @@
   function renderCategories() {
     const container = document.getElementById("categoryChips");
     container.innerHTML = "";
-    CATEGORIES.forEach((cat) => {
+    const buttons = window.YaHalyavaStore
+      ? window.YaHalyavaStore.getCategoryButtons().filter((c) => c.isVisible !== false)
+      : CATEGORIES.map((c) => ({ categoryKey: c.key, customLabel: "", emoji: "" }));
+    buttons.forEach((cb) => {
       const btn = document.createElement("button");
-      btn.className = "cat-chip focusable" + (state.category === cat.key ? " is-active" : "");
-      btn.textContent = cat[state.lang] || cat.uk;
+      btn.className = "cat-chip focusable" + (state.category === cb.categoryKey ? " is-active" : "");
+      const base = (cb.customLabel || "").trim() || getBuiltInCategoryLabel(cb.categoryKey) || cb.categoryKey;
+      btn.textContent = cb.emoji ? `${cb.emoji} ${base}` : base;
       btn.onclick = () => {
-        state.category = cat.key;
+        state.category = cb.categoryKey;
         render();
       };
       container.appendChild(btn);
@@ -1812,7 +1674,7 @@
         ${ann.message ? `<div style="font-size:0.86em;color:var(--text-muted);margin-top:2px;">${escapeHtml(ann.message)}</div>` : ""}
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
-        ${ann.targetUrl ? `<a class="claim-btn" href="${escapeHtml(ann.targetUrl)}" target="_blank" rel="noopener noreferrer">Відкрити →</a>` : ""}
+        ${safeUrl(ann.targetUrl) ? `<a class="claim-btn" href="${escapeHtml(safeUrl(ann.targetUrl))}" target="_blank" rel="noopener noreferrer">Відкрити →</a>` : ""}
         <button class="secondary-btn" id="closeOtaBannerBtn" type="button" aria-label="Закрити">✕</button>
       </div>
     `;
@@ -1832,6 +1694,7 @@
     applyI18n();
     renderHolidayBanner();
     renderOtaBanner();
+    renderAdSlot("headerAdSlot", "HEADER_BANNER");
     renderCategories();
 
     document.getElementById("humorQuoteText").textContent = JOKES[state.jokeIdx % JOKES.length];
@@ -1851,14 +1714,14 @@
     document.getElementById("viewAdmin").hidden = state.nav !== "admin";
 
     const q = state.search.trim().toLowerCase();
+    const activeCatBtn = window.YaHalyavaStore
+      ? window.YaHalyavaStore.getCategoryButtons().find((c) => c.categoryKey === state.category)
+      : null;
+    const catKw = activeCatBtn && activeCatBtn.filterKeyword ? activeCatBtn.filterKeyword.trim().toLowerCase() : "";
     const filtered = state.deals.filter((d) => {
-      const matchesCat = state.category === "ALL" || d.category === state.category;
-      const matchesSearch =
-        !q ||
-        (d.title || "").toLowerCase().includes(q) ||
-        (d.summary || "").toLowerCase().includes(q) ||
-        (d.brandName || "").toLowerCase().includes(q) ||
-        (d.promoCode || "").toLowerCase().includes(q);
+      const hay = `${d.title || ""} ${d.summary || ""} ${d.description || ""} ${d.brandName || ""} ${d.promoCode || ""} ${d.category || ""}`.toLowerCase();
+      const matchesCat = state.category === "ALL" || d.category === state.category || (catKw && hay.includes(catKw));
+      const matchesSearch = !q || hay.includes(q);
       return matchesCat && matchesSearch;
     });
 
@@ -1875,19 +1738,28 @@
     const dealsGrid = document.getElementById("dealsGrid");
     dealsGrid.innerHTML = "";
     document.getElementById("dealCountPill").textContent = String(filtered.length);
+    const inlineAds = window.YaHalyavaStore
+      ? window.YaHalyavaStore.getAds().filter((a) => a.slot === "FEED_INLINE" && window.YaHalyavaStore.isAdLive(a))
+      : [];
+    let inlineAdCursor = 0;
     filtered.forEach((d, idx) => {
       dealsGrid.appendChild(createDealCardElement(d));
       if ((idx + 1) % 4 === 0) {
-        const ad = document.createElement("div");
-        ad.className = "ad-banner-card";
-        ad.innerHTML = `
-          <div>
-            <div style="font-size:0.75em;font-weight:800;color:var(--ua-gold);">РЕКЛАМА • УКРАЇНА</div>
-            <strong style="font-size:1.05em;">Підключайте SalesDoubler / Admitad UA або замовляйте банер у YaHalyava</strong>
-          </div>
-          <a class="claim-btn focusable" href="https://www.salesdoubler.com.ua" target="_blank" rel="noopener noreferrer">Детальніше →</a>
-        `;
-        dealsGrid.appendChild(ad);
+        if (inlineAds.length && window.YaHalyavaMenu) {
+          dealsGrid.appendChild(window.YaHalyavaMenu.renderAdBannerElement(inlineAds[inlineAdCursor % inlineAds.length]));
+          inlineAdCursor += 1;
+        } else {
+          const ad = document.createElement("div");
+          ad.className = "ad-banner-card";
+          ad.innerHTML = `
+            <div>
+              <div style="font-size:0.75em;font-weight:800;color:var(--ua-gold);">РЕКЛАМА • УКРАЇНА</div>
+              <strong style="font-size:1.05em;">Підключайте SalesDoubler / Admitad UA або замовляйте банер у YaHalyava</strong>
+            </div>
+            <a class="claim-btn focusable" href="https://www.salesdoubler.com.ua" target="_blank" rel="noopener noreferrer">Детальніше →</a>
+          `;
+          dealsGrid.appendChild(ad);
+        }
       }
     });
 
@@ -1903,6 +1775,9 @@
       savedDeals.forEach((d) => savedGrid.appendChild(createDealCardElement(d)));
     }
 
+    if (state.nav === "menu" && window.YaHalyavaMenu) {
+      window.YaHalyavaMenu.renderMenu(buildMenuCtx());
+    }
     renderPartners();
     updateMenuUserSummary();
     if (refreshUser) renderUserCabinet();
@@ -1918,6 +1793,7 @@
       const res = await fetch(`${LIVE_SYNC_ENDPOINT}?t=${Date.now()}`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
+        window.YaHalyavaStore?.applyRemoteFeed(data);
         if (Array.isArray(data.deals) && data.deals.length > 0) {
           state.liveDeals = data.deals;
           if (!state.announcement?.isActive && data.announcement) {
@@ -1929,7 +1805,8 @@
           badge.textContent = `● ${state.deals.length} акцій`;
           state.adminStatusMsg = `Оновлено! Завантажено ${data.deals.length} актуальних акцій (${state.syncSource}).`;
           if (manual) showToast(`Оновлено ${state.deals.length} акцій!`);
-          render({ refreshUser: false, refreshAdmin: false });
+          const modalOpen = !document.getElementById("adminModal")?.hidden;
+          render({ refreshUser: false, refreshAdmin: manual || (state.nav === "admin" && !modalOpen) });
           return;
         }
       }
@@ -1941,6 +1818,7 @@
         const resp = await fetch(`${baseUrl}?t=${Date.now()}`, { cache: "no-store" });
         if (!resp.ok) continue;
         const data = await resp.json();
+        window.YaHalyavaStore?.applyRemoteFeed(data);
         if (Array.isArray(data.deals) && data.deals.length > 0) {
           state.liveDeals = data.deals;
           if (!state.announcement?.isActive && data.announcement) {
@@ -1951,7 +1829,8 @@
           recomputeDeals();
           badge.textContent = `● Sync v${state.feedVersion}`;
           if (manual) showToast(`Оновлено ${state.deals.length} акцій!`);
-          render({ refreshUser: false, refreshAdmin: false });
+          const modalOpen = !document.getElementById("adminModal")?.hidden;
+          render({ refreshUser: false, refreshAdmin: manual || (state.nav === "admin" && !modalOpen) });
           return;
         }
       } catch (_) {}
@@ -1967,14 +1846,21 @@
   document.addEventListener("keydown", (e) => {
     const dealModal = document.getElementById("dealModal");
     const toolModal = document.getElementById("toolModal");
+    const adminModal = document.getElementById("adminModal");
     const activeTag = document.activeElement?.tagName;
-    if (e.key === "Escape" || e.key === "Backspace") {
-      if (!dealModal.hidden && activeTag !== "INPUT" && activeTag !== "TEXTAREA") {
+    const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
+    if (e.key === "Escape" || (e.key === "Backspace" && !isTyping)) {
+      if (!dealModal.hidden) {
         e.preventDefault();
         dealModal.hidden = true;
         return;
       }
-      if (!toolModal.hidden && activeTag !== "INPUT" && activeTag !== "TEXTAREA") {
+      if (adminModal && !adminModal.hidden) {
+        e.preventDefault();
+        adminModal.hidden = true;
+        return;
+      }
+      if (!toolModal.hidden) {
         e.preventDefault();
         toolModal.hidden = true;
         return;
@@ -2027,7 +1913,7 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  document.getElementById("menuOpenUserBtn").addEventListener("click", () => {
+  document.getElementById("menuOpenUserBtn")?.addEventListener("click", () => {
     state.nav = "user";
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2037,15 +1923,6 @@
     state.nav = "admin";
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
-  });
-
-  document.querySelectorAll(".mode-chip").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.deviceMode = btn.dataset.mode;
-      localStorage.setItem("yahalyava_device_mode", state.deviceMode);
-      applyDeviceAndTheme();
-      showToast(`Режим екрана: ${btn.textContent.trim()}`);
-    });
   });
 
   document.getElementById("holidayCloseBtn").addEventListener("click", () => {
@@ -2095,7 +1972,7 @@
     syncDealsFromAllSources(true);
   });
 
-  document.getElementById("menuSyncNowBtn").addEventListener("click", () => {
+  document.getElementById("menuSyncNowBtn")?.addEventListener("click", () => {
     syncDealsFromAllSources(true);
   });
 
@@ -2115,7 +1992,15 @@
     if (e.target.id === "toolModal") e.target.hidden = true;
   });
 
-  document.getElementById("copySiteLinkBtn").addEventListener("click", () => {
+  document.getElementById("adminModalCloseBtn")?.addEventListener("click", () => {
+    document.getElementById("adminModal").hidden = true;
+  });
+
+  document.getElementById("adminModal")?.addEventListener("click", (e) => {
+    if (e.target.id === "adminModal") e.target.hidden = true;
+  });
+
+  document.getElementById("copySiteLinkBtn")?.addEventListener("click", () => {
     navigator.clipboard?.writeText(window.location.href).catch(() => {});
     showToast("Посилання yahalyva.pp.ua скопійовано!");
   });
@@ -2123,6 +2008,9 @@
   window.addEventListener("resize", applyDeviceAndTheme);
 
   recomputeDeals();
+  if (state.isAdminUnlocked) {
+    window.YaHalyavaAdmin?.onUnlock(buildAdminCtx());
+  }
   render();
   syncDealsFromAllSources(false);
 })();

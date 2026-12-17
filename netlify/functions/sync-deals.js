@@ -71,8 +71,14 @@ function extractPromoCode(text) {
   return "";
 }
 
+function safeHttpUrl(raw, fallback = "") {
+  const clean = String(raw || "").replace(/\\\//g, "/").trim();
+  if (!/^https?:\/\//i.test(clean)) return fallback;
+  return clean;
+}
+
 function normalizeRemoteImg(url) {
-  const clean = String(url || "").replace(/\\\//g, "/").trim();
+  const clean = safeHttpUrl(url, "");
   if (!clean) return "";
   if (/^http:\/\/(?:www\.)?promoter\.in\.ua/i.test(clean)) {
     return "https://" + clean.slice(7);
@@ -131,7 +137,7 @@ async function fetchPromoterWpJson() {
     const category = detectCategory(signal);
     const badge = detectBadge(signal, idx);
     const promoCode = extractPromoCode(`${titleRaw}\n${contentRaw}`);
-    const link = String(item?.link || "https://promoter.in.ua").trim();
+    const link = safeHttpUrl(item?.link, "https://promoter.in.ua");
     const syncKey = "sponsored_ua_live_" + crypto.createHash("sha256").update(link || titleRaw).digest("hex").slice(0, 12);
 
     return {
@@ -165,12 +171,12 @@ async function fetchPromoterRss() {
       return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, "") : "";
     };
     const titleRaw = scrubThirdPartyBrand(decodeHtml(getTag("title")));
-    const link = decodeHtml(getTag("link")) || "https://promoter.in.ua";
+    const link = safeHttpUrl(decodeHtml(getTag("link")), "https://promoter.in.ua");
     const descHtml = getTag("content:encoded") || getTag("description");
     const summaryRaw = scrubThirdPartyBrand(decodeHtml(getTag("description")));
     const bodyRaw = scrubThirdPartyBrand(decodeHtml(descHtml));
     const encMatch = block.match(/<(?:enclosure|media:content|media:thumbnail)[^>]+url=["']([^"']+)["']/i);
-    const imageUrl = (encMatch && encMatch[1]) || firstImageFromHtml(descHtml);
+    const imageUrl = normalizeRemoteImg(encMatch && encMatch[1]) || firstImageFromHtml(descHtml);
     if (!titleRaw) continue;
     const signal = `${titleRaw} ${summaryRaw} ${bodyRaw}`;
     const syncKey = "sponsored_ua_live_" + crypto.createHash("sha256").update(link || titleRaw).digest("hex").slice(0, 12);
@@ -289,7 +295,14 @@ exports.handler = async function () {
       feedVersion: ghFeed?.feedVersion || 2,
       updatedAt: new Date().toISOString(),
       announcement: ghFeed?.announcement || null,
-      deals: combined
+      deals: combined,
+      ads: Array.isArray(ghFeed?.ads) ? ghFeed.ads : [],
+      giveaways: Array.isArray(ghFeed?.giveaways) ? ghFeed.giveaways : [],
+      menuItems: Array.isArray(ghFeed?.menuItems) ? ghFeed.menuItems : [],
+      socialChannels: Array.isArray(ghFeed?.socialChannels) ? ghFeed.socialChannels : [],
+      categoryButtons: Array.isArray(ghFeed?.categoryButtons) ? ghFeed.categoryButtons : [],
+      pricingPlans: Array.isArray(ghFeed?.pricingPlans) ? ghFeed.pricingPlans : [],
+      holidays: Array.isArray(ghFeed?.holidays) ? ghFeed.holidays : []
     })
   };
 };

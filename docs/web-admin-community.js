@@ -1,0 +1,927 @@
+(() => {
+  const S = () => window.YaHalyavaStore;
+
+  function fmtDate(ts) {
+    if (!ts) return "";
+    try {
+      return new Date(Number(ts)).toLocaleString("uk-UA", {
+        day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit"
+      });
+    } catch (_) {
+      return "";
+    }
+  }
+
+  /* =========================================================
+     TAB 4: PEOPLE & BUSINESS (Users / Advertisers / Submissions / Giveaways)
+     ========================================================= */
+  let userSearch = "";
+
+  function renderAccountsTab(panel, ctx, ui) {
+    const st = S();
+    const sub = ui.getCommunitySub();
+    const users = ctx.state.usersList || [];
+    const advertisers = st.local.advertisers || [];
+    const submissions = st.local.submissions || [];
+    const pendingSubs = submissions.filter((s) => (s.status || "PENDING") === "PENDING").length;
+    const giveaways = st.getGiveaways();
+
+    panel.innerHTML = `
+      <div class="admin-subtabs" role="tablist">
+        <button class="cat-chip focusable ${sub === "users" ? "is-active" : ""}" data-csub="users" type="button">👤 Користувачі (${users.length})</button>
+        <button class="cat-chip focusable ${sub === "advertisers" ? "is-active" : ""}" data-csub="advertisers" type="button">🏢 Рекламодавці (${advertisers.length})</button>
+        <button class="cat-chip focusable ${sub === "submissions" ? "is-active" : ""}" data-csub="submissions" type="button">📥 Заявки (${pendingSubs}/${submissions.length})</button>
+        <button class="cat-chip focusable ${sub === "giveaways" ? "is-active" : ""}" data-csub="giveaways" type="button">🏆 Розіграші (${giveaways.length})</button>
+      </div>
+      <div id="communitySubBody" class="stack-sm"></div>
+    `;
+
+    panel.querySelectorAll("[data-csub]").forEach((b) => {
+      b.onclick = () => ui.setCommunitySub(b.dataset.csub);
+    });
+
+    const body = panel.querySelector("#communitySubBody");
+    if (sub === "users") renderUsersSub(body, ctx, ui);
+    else if (sub === "advertisers") renderAdvertisersSub(body, ctx, ui);
+    else if (sub === "submissions") renderSubmissionsSub(body, ctx, ui);
+    else renderGiveawaysSub(body, ctx, ui);
+  }
+
+  function renderUsersSub(body, ctx, ui) {
+    const st = S();
+    const q = userSearch.trim().toLowerCase();
+    const list = (ctx.state.usersList || []).filter((u) => {
+      if (!q) return true;
+      return `${u.fullName || ""} ${u.email || ""} ${u.phone || ""}`.toLowerCase().includes(q);
+    });
+
+    body.innerHTML = `
+      <div class="admin-toolbar">
+        <input type="search" id="admUserSearch" class="admin-inline-input" placeholder="Пошук користувача (ім'я, email, телефон)..." />
+        <span class="device-pill">Всього: ${list.length}</span>
+      </div>
+      ${list.map((u) => {
+        const active = u.isActive !== false;
+        return `
+          <div class="admin-row-card" data-u-row="${st.escapeHtml(u.id)}">
+            <div class="admin-row-main" data-u-view="${st.escapeHtml(u.id)}">
+              <div class="admin-row-title-line">
+                <strong>${st.escapeHtml(u.fullName || "Без імені")}</strong>
+                <span class="status-pill ${active ? "st-resolved" : "st-rejected"}">${active ? "Активний" : "Заблокований"}</span>
+              </div>
+              <div class="admin-row-meta">${st.escapeHtml(u.email || "")}${u.phone ? " • " + st.escapeHtml(u.phone) : ""} • ${Number(u.bonusPoints) || 0} балів • ${st.escapeHtml(u.region || "UA")}</div>
+            </div>
+            <div class="admin-row-actions">
+              <button class="secondary-btn" data-u-view="${st.escapeHtml(u.id)}" type="button">Переглянути</button>
+              <button class="admin-toggle-btn ${active ? "is-on" : ""}" data-u-tog="${st.escapeHtml(u.id)}" type="button">${active ? "Блокувати" : "Дозволити"}</button>
+              <button class="secondary-btn" data-u-edit="${st.escapeHtml(u.id)}" type="button">✏️ Ред.</button>
+              <button class="danger-btn" data-u-del="${st.escapeHtml(u.id)}" type="button">Видалити</button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="empty-inline-hint">Користувачів ще немає або нічого не знайдено.</div>`}
+    `;
+
+    const searchEl = body.querySelector("#admUserSearch");
+    searchEl.value = userSearch;
+    searchEl.oninput = (e) => {
+      userSearch = e.target.value;
+      const pos = searchEl.selectionStart || userSearch.length;
+      renderUsersSub(body, ctx, ui);
+      const next = body.querySelector("#admUserSearch");
+      if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_) {} }
+    };
+
+    const findUser = (id) => (ctx.state.usersList || []).find((u) => String(u.id) === String(id));
+    body.querySelectorAll("[data-u-view]").forEach((el) => {
+      el.onclick = () => {
+        const u = findUser(el.dataset.uView);
+        if (!u) return;
+        ui.openPreviewModal(u.fullName || "Користувач", [
+          ["Email", u.email || "—"],
+          ["Телефон", u.phone || "—"],
+          ["Регіон", u.region || "UA"],
+          ["Бонусні бали", String(Number(u.bonusPoints) || 0)],
+          ["Титул", u.hunterBadge || "—"],
+          ["Статус", u.isActive !== false ? "Активний" : "Заблокований"]
+        ]);
+      };
+    });
+    body.querySelectorAll("[data-u-tog]").forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.uTog;
+        ctx.state.usersList = (ctx.state.usersList || []).map((u) =>
+          String(u.id) === String(id) ? Object.assign({}, u, { isActive: u.isActive === false }) : u
+        );
+        ctx.saveUsersList();
+        ctx.showToast("Статус користувача оновлено");
+        ui.rerender();
+      };
+    });
+    body.querySelectorAll("[data-u-edit]").forEach((b) => {
+      b.onclick = () => openUserEditModal(findUser(b.dataset.uEdit), ctx, ui);
+    });
+    body.querySelectorAll("[data-u-del]").forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.uDel;
+        ctx.state.usersList = (ctx.state.usersList || []).filter((u) => String(u.id) !== String(id));
+        if (ctx.state.currentUser && String(ctx.state.currentUser.id) === String(id)) {
+          ctx.state.currentUser = null;
+          localStorage.removeItem("yahalyava_current_user");
+        }
+        ctx.saveUsersList();
+        ctx.showToast("Користувача видалено");
+        ui.rerender();
+      };
+    });
+  }
+
+  function openUserEditModal(u, ctx, ui) {
+    if (!u) return;
+    const st = S();
+    ui.openModal("Редагувати користувача", (mBody, close) => {
+      mBody.innerHTML = `
+        <div class="form-grid">
+          <div class="form-field"><label for="euName">Ім'я</label><input id="euName" type="text" value="${st.escapeHtml(u.fullName || "")}" /></div>
+          <div class="form-field"><label for="euPhone">Телефон</label><input id="euPhone" type="tel" value="${st.escapeHtml(u.phone || "")}" /></div>
+          <div class="form-field"><label for="euPts">Бонусні бали</label><input id="euPts" type="number" min="0" value="${Number(u.bonusPoints) || 0}" /></div>
+          <div class="form-field"><label for="euBadge">Титул</label><input id="euBadge" type="text" value="${st.escapeHtml(u.hunterBadge || "")}" /></div>
+        </div>
+        <div class="modal-actions">
+          <button class="primary-btn" id="euSave" type="button">Зберегти</button>
+          <button class="secondary-btn" data-cm="1" type="button">Скасувати</button>
+        </div>
+      `;
+      mBody.querySelector("[data-cm]").onclick = close;
+      mBody.querySelector("#euSave").onclick = () => {
+        const fullName = mBody.querySelector("#euName").value.trim() || u.fullName;
+        const phone = mBody.querySelector("#euPhone").value.trim();
+        const bonusPoints = Math.max(0, Number(mBody.querySelector("#euPts").value) || 0);
+        const hunterBadge = mBody.querySelector("#euBadge").value.trim();
+        ctx.state.usersList = (ctx.state.usersList || []).map((x) =>
+          String(x.id) === String(u.id) ? Object.assign({}, x, { fullName, phone, bonusPoints, hunterBadge }) : x
+        );
+        if (ctx.state.currentUser && String(ctx.state.currentUser.id) === String(u.id)) {
+          ctx.state.currentUser = Object.assign({}, ctx.state.currentUser, { fullName, phone, bonusPoints, hunterBadge });
+          ctx.writeJsonStorage("yahalyava_current_user", ctx.state.currentUser);
+        }
+        ctx.saveUsersList();
+        ctx.showToast("Профіль користувача оновлено");
+        close();
+        ui.rerender();
+      };
+    });
+  }
+
+  function renderAdvertisersSub(body, ctx, ui) {
+    const st = S();
+    const list = st.local.advertisers || [];
+    body.innerHTML = `
+      <div class="admin-toolbar">
+        <button class="primary-btn" id="addAdvBtn" type="button">+ Додати рекламодавця</button>
+      </div>
+      ${list.map((a) => {
+        const active = a.isActive !== false;
+        return `
+          <div class="admin-row-card">
+            <div class="admin-row-main" data-a-view="${st.escapeHtml(a.id)}">
+              <div class="admin-row-title-line">
+                <strong>${st.escapeHtml(a.companyName)}</strong>
+                <span class="status-pill ${active ? "st-resolved" : "st-rejected"}">${active ? "Активний" : "Вимкнено"}</span>
+              </div>
+              <div class="admin-row-meta">${st.escapeHtml(a.email || "—")}${a.phone ? " • " + st.escapeHtml(a.phone) : ""}${a.messengerHandle ? " • " + st.escapeHtml(a.messengerHandle) : ""}</div>
+            </div>
+            <div class="admin-row-actions">
+              <button class="secondary-btn" data-a-view="${st.escapeHtml(a.id)}" type="button">Переглянути</button>
+              <button class="admin-toggle-btn ${active ? "is-on" : ""}" data-a-tog="${st.escapeHtml(a.id)}" type="button">${active ? "Блокувати" : "Дозволити"}</button>
+              <button class="secondary-btn" data-a-edit="${st.escapeHtml(a.id)}" type="button">✏️ Ред.</button>
+              <button class="danger-btn" data-a-del="${st.escapeHtml(a.id)}" type="button">Видалити</button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="empty-inline-hint">Список рекламодавців порожній.</div>`}
+    `;
+
+    body.querySelector("#addAdvBtn").onclick = () => openAdvertiserModal(null, ctx, ui);
+    const find = (id) => list.find((x) => x.id === id);
+    body.querySelectorAll("[data-a-view]").forEach((el) => {
+      el.onclick = () => {
+        const a = find(el.dataset.aView);
+        if (!a) return;
+        ui.openPreviewModal(a.companyName, [
+          ["Email", a.email || "—"],
+          ["Телефон", a.phone || "—"],
+          ["Месенджер", a.messengerHandle || "—"],
+          ["Нотатка", a.notes || "—"],
+          ["Статус", a.isActive !== false ? "Активний" : "Вимкнено"]
+        ]);
+      };
+    });
+    body.querySelectorAll("[data-a-tog]").forEach((b) => {
+      b.onclick = () => {
+        const a = find(b.dataset.aTog);
+        if (!a) return;
+        st.upsertInLocal("advertisers", "id", Object.assign({}, a, { isActive: a.isActive === false }));
+        ui.rerender();
+      };
+    });
+    body.querySelectorAll("[data-a-edit]").forEach((b) => {
+      b.onclick = () => openAdvertiserModal(find(b.dataset.aEdit), ctx, ui);
+    });
+    body.querySelectorAll("[data-a-del]").forEach((b) => {
+      b.onclick = () => {
+        st.removeFromLocal("advertisers", "id", b.dataset.aDel);
+        ctx.showToast("Рекламодавця видалено");
+        ui.rerender();
+      };
+    });
+  }
+
+  function openAdvertiserModal(item, ctx, ui) {
+    const st = S();
+    ui.openModal(item ? "Редагувати рекламодавця" : "Новий рекламодавець", (mBody, close) => {
+      mBody.innerHTML = `
+        <div class="form-grid">
+          <div class="form-field"><label for="avComp">Компанія / Бренд *</label><input id="avComp" type="text" value="${st.escapeHtml(item ? item.companyName : "")}" /></div>
+          <div class="form-field"><label for="avEmail">Email</label><input id="avEmail" type="email" value="${st.escapeHtml(item ? (item.email || "") : "")}" /></div>
+          <div class="form-field"><label for="avPhone">Телефон</label><input id="avPhone" type="tel" value="${st.escapeHtml(item ? (item.phone || "") : "")}" /></div>
+          <div class="form-field"><label for="avMsg">Telegram / Месенджер</label><input id="avMsg" type="text" value="${st.escapeHtml(item ? (item.messengerHandle || "") : "")}" placeholder="@username" /></div>
+        </div>
+        <div class="form-field"><label for="avNotes">Нотатка</label><textarea id="avNotes" rows="2">${st.escapeHtml(item ? (item.notes || "") : "")}</textarea></div>
+        <div class="modal-actions">
+          <button class="primary-btn" id="avSave" type="button">Зберегти</button>
+          <button class="secondary-btn" data-cm="1" type="button">Скасувати</button>
+        </div>
+      `;
+      mBody.querySelector("[data-cm]").onclick = close;
+      mBody.querySelector("#avSave").onclick = () => {
+        const companyName = mBody.querySelector("#avComp").value.trim();
+        if (!companyName) { ctx.showToast("Вкажіть назву компанії"); return; }
+        st.upsertInLocal("advertisers", "id", {
+          id: item ? item.id : st.makeId("adv"),
+          companyName,
+          email: mBody.querySelector("#avEmail").value.trim(),
+          phone: mBody.querySelector("#avPhone").value.trim(),
+          messengerHandle: mBody.querySelector("#avMsg").value.trim(),
+          notes: mBody.querySelector("#avNotes").value.trim(),
+          isActive: item ? item.isActive !== false : true,
+          createdAt: item ? (item.createdAt || Date.now()) : Date.now()
+        });
+        ctx.showToast("Рекламодавця збережено");
+        close();
+        ui.rerender();
+      };
+    });
+  }
+
+  function renderSubmissionsSub(body, ctx, ui) {
+    const st = S();
+    const list = st.local.submissions || [];
+    const statusLabels = { PENDING: "На перевірці", APPROVED: "Опубліковано", REJECTED: "Відхилено" };
+    body.innerHTML = list.map((s) => {
+      const status = s.status || "PENDING";
+      return `
+        <div class="admin-row-card">
+          <div class="admin-row-main" data-s-view="${st.escapeHtml(s.id)}">
+            <div class="admin-row-title-line">
+              <strong>${st.escapeHtml(s.title)}</strong>
+              <span class="status-pill st-${st.escapeHtml(status.toLowerCase())}">${st.escapeHtml(statusLabels[status] || status)}</span>
+            </div>
+            <div class="admin-row-meta">Від: ${st.escapeHtml(s.authorName || "Користувач")}${s.promoCode ? " • " + st.escapeHtml(s.promoCode) : ""} • ${fmtDate(s.createdAt)}</div>
+          </div>
+          <div class="admin-row-actions">
+            <button class="secondary-btn" data-s-view="${st.escapeHtml(s.id)}" type="button">Переглянути</button>
+            ${status !== "APPROVED" ? `<button class="primary-btn" data-s-app="${st.escapeHtml(s.id)}" type="button">✓ Схвалити</button>` : ""}
+            ${status === "PENDING" ? `<button class="secondary-btn" data-s-rej="${st.escapeHtml(s.id)}" type="button">Відхилити</button>` : ""}
+            <button class="danger-btn" data-s-del="${st.escapeHtml(s.id)}" type="button">Видалити</button>
+          </div>
+        </div>
+      `;
+    }).join("") || `<div class="empty-inline-hint">Заявок від користувачів поки немає. Вони потрапляють сюди з «Кабінету користувача → Запропонувати акцію».</div>`;
+
+    const find = (id) => list.find((x) => x.id === id);
+    body.querySelectorAll("[data-s-view]").forEach((el) => {
+      el.onclick = () => {
+        const s = find(el.dataset.sView);
+        if (!s) return;
+        ctx.openDealModal({
+          title: s.title,
+          summary: s.summary || s.description || "",
+          description: s.description || s.summary || s.title,
+          brandName: `${s.authorName || "Користувач"} • Заявка`,
+          promoCode: s.promoCode || "",
+          targetUrl: st.safeUrl(s.targetUrl) || "",
+          imageUri: "assets/img_hero_promo_1796315687994.jpg",
+          expiresAtLabel: "На модерації"
+        });
+      };
+    });
+    body.querySelectorAll("[data-s-app]").forEach((b) => {
+      b.onclick = () => {
+        const s = find(b.dataset.sApp);
+        if (!s) return;
+        st.upsertInLocal("submissions", "id", Object.assign({}, s, { status: "APPROVED" }));
+        ctx.publishDealFromSubmission({
+          syncKey: `user_deal_${Date.now()}`,
+          title: s.title,
+          summary: s.summary || s.description || `Пропозиція від ${s.authorName || "спільноти"}`,
+          description: s.description || s.summary || s.title,
+          category: s.category || "GUTSCHEINE",
+          badge: "NEU",
+          brandName: `${s.authorName || "Користувач"} • Спільнота`,
+          promoCode: String(s.promoCode || "").toUpperCase(),
+          targetUrl: st.safeUrl(s.targetUrl) || "https://yahalyva.pp.ua",
+          imageUri: "assets/img_hero_promo_1796315687994.jpg",
+          expiresAtLabel: "Від користувача",
+          isFeatured: false,
+          isPublished: true
+        });
+        ctx.showToast("Заявку схвалено та опубліковано в стрічці!");
+        ui.rerender();
+      };
+    });
+    body.querySelectorAll("[data-s-rej]").forEach((b) => {
+      b.onclick = () => {
+        const s = find(b.dataset.sRej);
+        if (!s) return;
+        st.upsertInLocal("submissions", "id", Object.assign({}, s, { status: "REJECTED" }));
+        ctx.showToast("Заявку відхилено");
+        ui.rerender();
+      };
+    });
+    body.querySelectorAll("[data-s-del]").forEach((b) => {
+      b.onclick = () => {
+        st.removeFromLocal("submissions", "id", b.dataset.sDel);
+        ui.rerender();
+      };
+    });
+  }
+
+  function renderGiveawaysSub(body, ctx, ui) {
+    const st = S();
+    const list = st.getGiveaways();
+    const allEntries = st.local.giveawayEntries || [];
+    body.innerHTML = `
+      <div class="admin-toolbar">
+        <button class="primary-btn" id="addGwBtn" type="button">+ Створити розіграш</button>
+      </div>
+      ${list.map((g) => {
+        const key = g.syncKey || g.id;
+        const active = g.isActive !== false;
+        const count = allEntries.filter((e) => e.giveawayKey === key).length;
+        return `
+          <div class="admin-row-card">
+            <div class="admin-row-main" data-g-view="${st.escapeHtml(key)}">
+              <div class="admin-row-title-line">
+                <strong>${st.escapeHtml(g.emoji || "🎁")} ${st.escapeHtml(g.title)}</strong>
+                <span class="status-pill ${active ? "st-resolved" : "st-rejected"}">${active ? "Активний" : "Вимкнено"}</span>
+                <span class="device-pill">${count} учасн.</span>
+              </div>
+              <div class="admin-row-meta">${st.escapeHtml(g.drawDateLabel || "Без дати")}${g.winnerName ? " • 🏆 " + st.escapeHtml(g.winnerName) : ""}</div>
+            </div>
+            <div class="admin-row-actions">
+              <button class="secondary-btn" data-g-view="${st.escapeHtml(key)}" type="button">Переглянути</button>
+              <button class="primary-btn" data-g-draw="${st.escapeHtml(key)}" type="button">🎲 Обрати переможця</button>
+              <button class="admin-toggle-btn ${active ? "is-on" : ""}" data-g-tog="${st.escapeHtml(key)}" type="button">${active ? "Увімк." : "Вимк."}</button>
+              <button class="secondary-btn" data-g-edit="${st.escapeHtml(key)}" type="button">✏️ Ред.</button>
+              <button class="danger-btn" data-g-del="${st.escapeHtml(key)}" type="button">Видалити</button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="empty-inline-hint">Розіграшів ще немає.</div>`}
+    `;
+
+    body.querySelector("#addGwBtn").onclick = () => openGiveawayModal(null, ctx, ui);
+    const find = (k) => list.find((g) => (g.syncKey || g.id) === k);
+    body.querySelectorAll("[data-g-view]").forEach((el) => {
+      el.onclick = () => {
+        const g = find(el.dataset.gView);
+        if (!g) return;
+        const key = g.syncKey || g.id;
+        const entries = allEntries.filter((e) => e.giveawayKey === key);
+        const extra = document.createElement("div");
+        extra.className = "stack-sm";
+        extra.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong>Учасники (${entries.length})</strong>
+            ${entries.length ? `<button class="secondary-btn" id="copyGwContacts" type="button">Копіювати контакти</button>` : ""}
+          </div>
+          ${entries.map((e) => `<div class="tool-result-item"><strong>${st.escapeHtml(e.userName)}</strong><span style="font-size:0.84em;color:var(--text-muted);">${st.escapeHtml(e.contactInfo || e.userEmail || "")}</span></div>`).join("") || `<span style="color:var(--text-muted);font-size:0.86em;">Поки немає заявок.</span>`}
+        `;
+        const cpBtn = extra.querySelector("#copyGwContacts");
+        if (cpBtn) {
+          cpBtn.onclick = () => ui.copyText(entries.map((e) => `${e.userName} <${e.contactInfo || e.userEmail}>`).join("\n"), "Контакти учасників скопійовано");
+        }
+        ui.openPreviewModal(`${g.emoji || "🎁"} ${g.title}`, [
+          ["Приз", g.prizeDescription || "—"],
+          ["Дата розіграшу", g.drawDateLabel || "—"],
+          ["Мін. балів", String(Number(g.minPointsRequired) || 0)],
+          ["Переможець", g.winnerName || "Ще не обрано"]
+        ], extra);
+      };
+    });
+    body.querySelectorAll("[data-g-draw]").forEach((b) => {
+      b.onclick = () => {
+        const g = find(b.dataset.gDraw);
+        if (!g) return;
+        const key = g.syncKey || g.id;
+        const entries = allEntries.filter((e) => e.giveawayKey === key);
+        if (!entries.length) { ctx.showToast("Ще немає учасників для розіграшу"); return; }
+        const winner = entries[Math.floor(Math.random() * entries.length)];
+        const winnerLabel = `${winner.userName} (${winner.contactInfo || winner.userEmail || ""})`;
+        st.upsertInLocal("giveaways", "syncKey", Object.assign({}, g, { syncKey: key, winnerName: winnerLabel }), "hiddenGiveaways");
+        ctx.showToast(`🏆 Переможець: ${winner.userName}!`);
+        ui.rerender();
+      };
+    });
+    body.querySelectorAll("[data-g-tog]").forEach((b) => {
+      b.onclick = () => {
+        const g = find(b.dataset.gTog);
+        if (!g) return;
+        const key = g.syncKey || g.id;
+        st.upsertInLocal("giveaways", "syncKey", Object.assign({}, g, { syncKey: key, isActive: g.isActive === false }), "hiddenGiveaways");
+        ui.rerender();
+      };
+    });
+    body.querySelectorAll("[data-g-edit]").forEach((b) => {
+      b.onclick = () => openGiveawayModal(find(b.dataset.gEdit), ctx, ui);
+    });
+    body.querySelectorAll("[data-g-del]").forEach((b) => {
+      b.onclick = () => {
+        st.removeFromLocal("giveaways", "syncKey", b.dataset.gDel, "hiddenGiveaways");
+        ctx.showToast("Розіграш видалено");
+        ui.rerender();
+      };
+    });
+  }
+
+  function openGiveawayModal(item, ctx, ui) {
+    const st = S();
+    ui.openModal(item ? "Редагувати розіграш" : "Новий розіграш", (mBody, close) => {
+      mBody.innerHTML = `
+        <div class="form-grid">
+          <div class="form-field"><label for="gwTitle">Назва *</label><input id="gwTitle" type="text" value="${st.escapeHtml(item ? item.title : "")}" /></div>
+          <div class="form-field"><label for="gwEmoji">Емодзі</label><input id="gwEmoji" type="text" value="${st.escapeHtml(item ? (item.emoji || "🎁") : "🎁")}" /></div>
+          <div class="form-field"><label for="gwDate">Дата / термін</label><input id="gwDate" type="text" value="${st.escapeHtml(item ? (item.drawDateLabel || "") : "")}" placeholder="До 31.12.2026" /></div>
+          <div class="form-field"><label for="gwPts">Мін. балів для участі</label><input id="gwPts" type="number" min="0" value="${Number(item ? item.minPointsRequired : 0) || 0}" /></div>
+        </div>
+        <div class="form-field"><label for="gwPrize">Опис призу</label><textarea id="gwPrize" rows="2">${st.escapeHtml(item ? (item.prizeDescription || "") : "")}</textarea></div>
+        <label class="admin-check-line"><input type="checkbox" id="gwActive" ${!item || item.isActive !== false ? "checked" : ""} /> Активний</label>
+        <div class="modal-actions">
+          <button class="primary-btn" id="gwSave" type="button">Зберегти</button>
+          <button class="secondary-btn" data-cm="1" type="button">Скасувати</button>
+        </div>
+      `;
+      mBody.querySelector("[data-cm]").onclick = close;
+      mBody.querySelector("#gwSave").onclick = () => {
+        const title = mBody.querySelector("#gwTitle").value.trim();
+        if (!title) { ctx.showToast("Вкажіть назву розіграшу"); return; }
+        const syncKey = item ? (item.syncKey || item.id) : st.makeId("web_gw");
+        st.upsertInLocal("giveaways", "syncKey", {
+          syncKey,
+          title,
+          emoji: mBody.querySelector("#gwEmoji").value.trim() || "🎁",
+          drawDateLabel: mBody.querySelector("#gwDate").value.trim(),
+          minPointsRequired: Math.max(0, Number(mBody.querySelector("#gwPts").value) || 0),
+          prizeDescription: mBody.querySelector("#gwPrize").value.trim(),
+          winnerName: item ? (item.winnerName || "") : "",
+          isActive: mBody.querySelector("#gwActive").checked,
+          createdAt: item ? (item.createdAt || Date.now()) : Date.now()
+        }, "hiddenGiveaways");
+        ctx.showToast("Розіграш збережено");
+        close();
+        ui.rerender();
+      };
+    });
+  }
+
+  /* =========================================================
+     TAB 5: SETTINGS (Holidays, Announcement, GitHub Sync, Password)
+     ========================================================= */
+  function renderSettingsTab(panel, ctx, ui) {
+    const st = S();
+    const customHolidays = st.getCustomHolidays();
+    const ann = ctx.state.announcement || { title: "", message: "", targetUrl: "https://yahalyva.pp.ua", isActive: false };
+    const cfgEmail = (ctx.state.webAdminConfig && ctx.state.webAdminConfig.email) || "yarovoycoffe@gmail.com";
+    const hasToken = Boolean(ui.getGitHubToken());
+    const pubStatus = ui.getPublishStatus();
+    const hiddenCount = (ctx.state.hiddenDealKeys || []).length + (st.local.hiddenAds || []).length + (st.local.hiddenMenu || []).length + (st.local.hiddenGiveaways || []).length;
+
+    panel.innerHTML = `
+      <div class="device-guide-box stack-sm" id="adminSyncSection">
+        <h3 style="margin:0;">☁️ Синхронізація (ПК ↔ Смартфон)</h3>
+        <p style="margin:0;color:var(--text-muted);font-size:0.86em;">
+          Зміни зберігаються спочатку у цьому браузері. Щоб оновити сайт для всіх і надіслати <strong>акції, рекламу, меню, розіграші та оголошення</strong> на смартфони — опублікуйте <code>portal-feed.json</code> у GitHub або завантажте файл вручну.
+        </p>
+        <div class="admin-toolbar">
+          <button class="secondary-btn" id="stDlFeedBtn" type="button">⬇ Завантажити portal-feed.json</button>
+          <button class="secondary-btn" id="stCopyFeedBtn" type="button">📋 Скопіювати JSON</button>
+          <label class="secondary-btn" style="cursor:pointer;">
+            ⬆ Імпорт JSON
+            <input id="stImportFeedInput" type="file" accept=".json,application/json" style="display:none;" />
+          </label>
+          <a class="secondary-btn" href="https://github.com/${st.GITHUB_OWNER}/${st.GITHUB_REPO}/edit/${st.GITHUB_BRANCH}/portal-feed.json" target="_blank" rel="noopener noreferrer">Відкрити на GitHub ↗</a>
+        </div>
+        <div class="menu-sub-divider"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong>Опублікувати в GitHub в 1 клік</strong>
+          ${hasToken ? `<span class="status-pill st-resolved">Токен у пам'яті вкладки</span>` : ""}
+        </div>
+        <div class="chat-input-row" style="flex-wrap:wrap;">
+          <input id="ghTokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="GitHub Token (Contents: Read and write)" style="min-width:220px;" />
+          <button class="primary-btn" id="ghPublishBtn" type="button">🚀 Опублікувати в GitHub</button>
+          ${hasToken ? `<button class="secondary-btn" id="ghClearTokBtn" type="button">Очистити токен</button>` : ""}
+        </div>
+        <small style="color:var(--text-muted);">Токен зберігається лише в пам'яті вкладки та автоматично очищається після виходу або оновлення сторінки.</small>
+        <div id="ghPublishStatus" style="font-size:0.86em;"></div>
+      </div>
+
+      <div class="install-grid">
+        <div class="device-guide-box stack-sm">
+          <h3 style="margin:0;">🎉 Святковий банер</h3>
+          <div class="form-field">
+            <label for="stHolidaySel">Активний режим</label>
+            <select id="stHolidaySel">
+              <option value="AUTO" ${ctx.state.holidayOverride === "AUTO" ? "selected" : ""}>Авто за датою</option>
+              ${(ctx.HOLIDAY_PRESETS || []).map((h) => `<option value="${st.escapeHtml(h.code)}" ${ctx.state.holidayOverride === h.code ? "selected" : ""}>${st.escapeHtml(h.emoji)} ${st.escapeHtml(h.title[ctx.lang] || h.title.uk)}</option>`).join("")}
+              ${customHolidays.map((h) => `<option value="CUSTOM:${st.escapeHtml(h.id)}" ${ctx.state.holidayOverride === "CUSTOM:" + h.id ? "selected" : ""}>${st.escapeHtml(h.emoji || "🎉")} ${st.escapeHtml(h.customTitle || "Свято")} (своє)</option>`).join("")}
+              <option value="NONE" ${ctx.state.holidayOverride === "NONE" ? "selected" : ""}>Вимкнути банер</option>
+            </select>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:0.9em;">Власні свята (${customHolidays.length})</strong>
+            <button class="secondary-btn" id="stAddHolidayBtn" type="button">+ Додати свято</button>
+          </div>
+          ${customHolidays.map((h) => {
+            const on = h.isEnabled !== false;
+            return `
+              <div class="admin-row-card is-compact">
+                <div class="admin-row-main" data-h-view="${st.escapeHtml(h.id)}">
+                  <strong>${st.escapeHtml(h.emoji || "🎉")} ${st.escapeHtml(h.customTitle)}</strong>
+                  <div class="admin-row-meta">${Number(h.startDay) || 1}.${Number(h.startMonth) || 1} – ${Number(h.endDay) || 1}.${Number(h.endMonth) || 1}</div>
+                </div>
+                <div class="admin-row-actions">
+                  <button class="secondary-btn" data-h-view="${st.escapeHtml(h.id)}" type="button">Перегляд</button>
+                  <button class="admin-toggle-btn ${on ? "is-on" : ""}" data-h-tog="${st.escapeHtml(h.id)}" type="button">${on ? "Увімк." : "Вимк."}</button>
+                  <button class="secondary-btn" data-h-edit="${st.escapeHtml(h.id)}" type="button">✏️</button>
+                  <button class="danger-btn" data-h-del="${st.escapeHtml(h.id)}" type="button">✕</button>
+                </div>
+              </div>
+            `;
+          }).join("") || `<small style="color:var(--text-muted);">Власні свята ще не додані.</small>`}
+        </div>
+
+        <div class="device-guide-box stack-sm">
+          <h3 style="margin:0;">📢 Оголошення на головній (OTA)</h3>
+          <div class="form-field"><label for="stAnnTitle">Заголовок</label><input id="stAnnTitle" type="text" value="${st.escapeHtml(ann.title || "")}" placeholder="🚀 Нова акція дня!" /></div>
+          <div class="form-field"><label for="stAnnMsg">Текст</label><textarea id="stAnnMsg" rows="2" placeholder="Коротке повідомлення...">${st.escapeHtml(ann.message || "")}</textarea></div>
+          <div class="form-field"><label for="stAnnUrl">Посилання (https://...)</label><input id="stAnnUrl" type="url" value="${st.escapeHtml(ann.targetUrl || "")}" placeholder="https://yahalyva.pp.ua" /></div>
+          <div class="admin-toolbar">
+            <label class="admin-check-line"><input type="checkbox" id="stAnnActive" ${ann.isActive ? "checked" : ""} /> Показувати банер</label>
+            <button class="primary-btn" id="stAnnSaveBtn" type="button">Зберегти оголошення</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="install-grid">
+        <div class="device-guide-box stack-sm">
+          <h3 style="margin:0;">🔑 Змінити веб-пароль адміна</h3>
+          <div class="form-field"><label for="stAdmEmail">Email адміністратора</label><input id="stAdmEmail" type="email" value="${st.escapeHtml(cfgEmail)}" /></div>
+          <div class="form-field"><label for="stAdmPass">Новий пароль (мін. 6 символів)</label><input id="stAdmPass" type="password" autocomplete="new-password" placeholder="Новий пароль" /></div>
+          <div><button class="secondary-btn" id="stAdmPassBtn" type="button">Оновити пароль</button></div>
+        </div>
+
+        <div class="device-guide-box stack-sm">
+          <h3 style="margin:0;">♻️ Відновлення прихованих записів</h3>
+          <p style="margin:0;color:var(--text-muted);font-size:0.86em;">Якщо ви приховали акції, банери, пункти меню або розіграші зі стрічки, їх можна повернути.</p>
+          <div>
+            <button class="secondary-btn" id="stRestoreAllBtn" type="button" ${hiddenCount ? "" : "disabled"}>Відновити приховані (${hiddenCount})</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const tokInput = panel.querySelector("#ghTokenInput");
+    tokInput.value = ui.getGitHubToken() || "";
+    tokInput.oninput = () => ui.setGitHubToken(tokInput.value);
+
+    const statusEl = panel.querySelector("#ghPublishStatus");
+    if (pubStatus) statusEl.textContent = pubStatus;
+
+    const buildPayload = () => st.buildFullFeedPayload({
+      allDealsForExport: ctx.state.allAdminDeals || ctx.state.deals,
+      deals: ctx.state.deals,
+      feedVersion: ctx.state.feedVersion,
+      announcement: ctx.state.announcement
+    });
+
+    panel.querySelector("#stDlFeedBtn").onclick = () => {
+      const json = JSON.stringify(buildPayload(), null, 2) + "\n";
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "portal-feed.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      ctx.showToast("portal-feed.json завантажено");
+    };
+    panel.querySelector("#stCopyFeedBtn").onclick = () => {
+      ui.copyText(JSON.stringify(buildPayload(), null, 2), "JSON скопійовано у буфер обміну");
+    };
+    panel.querySelector("#stImportFeedInput").onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ""));
+          st.importFeedPayload(parsed);
+          ctx.importCoreFeedDeals(parsed);
+          ctx.showToast("Файл portal-feed.json успішно імпортовано!");
+          ui.rerender();
+        } catch (_) {
+          ctx.showToast("Помилка: невірний формат JSON файлу");
+        }
+      };
+      reader.readAsText(file);
+    };
+    const clearTokBtn = panel.querySelector("#ghClearTokBtn");
+    if (clearTokBtn) {
+      clearTokBtn.onclick = () => {
+        ui.setGitHubToken("");
+        ui.setPublishStatus("");
+        tokInput.value = "";
+        ctx.showToast("Токен очищено");
+        ui.rerender();
+      };
+    }
+    panel.querySelector("#ghPublishBtn").onclick = async () => {
+      const btn = panel.querySelector("#ghPublishBtn");
+      const token = tokInput.value.trim();
+      ui.setGitHubToken(token);
+      if (!token) { ctx.showToast("Введіть GitHub Token"); return; }
+      btn.disabled = true;
+      statusEl.textContent = "Публікація у GitHub...";
+      const payload = buildPayload();
+      const res = await st.publishFeedToGitHub(token, payload);
+      btn.disabled = false;
+      if (res.ok) {
+        ctx.state.feedVersion = payload.feedVersion;
+        ui.setPublishStatus(`Опубліковано версію v${payload.feedVersion}!`);
+        statusEl.textContent = "";
+        const span = document.createElement("span");
+        span.textContent = `✓ Опубліковано v${payload.feedVersion}! `;
+        statusEl.appendChild(span);
+        if (res.commitUrl) {
+          const link = document.createElement("a");
+          link.href = res.commitUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.style.textDecoration = "underline";
+          link.textContent = "Переглянути коміт ↗";
+          statusEl.appendChild(link);
+        }
+        ctx.showToast("portal-feed.json опубліковано в GitHub!");
+      } else {
+        ui.setPublishStatus(res.error || "Помилка публікації");
+        statusEl.textContent = "⚠ " + (res.error || "Помилка публікації");
+        ctx.showToast(res.error || "Помилка публікації");
+      }
+    };
+
+    panel.querySelector("#stHolidaySel").onchange = (e) => {
+      ctx.state.holidayOverride = e.target.value;
+      localStorage.setItem("yahalyava_holiday_override", e.target.value);
+      ctx.state.dismissedHoliday = "";
+      sessionStorage.removeItem("yahalyava_dismissed_holiday");
+      ctx.renderHolidayBanner();
+      ctx.showToast("Налаштування свята оновлено");
+    };
+    panel.querySelector("#stAddHolidayBtn").onclick = () => openHolidayModal(null, ctx, ui);
+    const findH = (id) => customHolidays.find((h) => String(h.id) === String(id));
+    panel.querySelectorAll("[data-h-view]").forEach((el) => {
+      el.onclick = () => {
+        const h = findH(el.dataset.hView);
+        if (!h) return;
+        ui.openPreviewModal(`${h.emoji || "🎉"} ${h.customTitle}`, [
+          ["Привітання", h.customGreeting || "—"],
+          ["Період", `${Number(h.startDay) || 1}.${Number(h.startMonth) || 1} – ${Number(h.endDay) || 1}.${Number(h.endMonth) || 1}`],
+          ["Стиль", h.stylePreset || "ST_NICHOLAS"],
+          ["Статус", h.isEnabled !== false ? "Увімкнено" : "Вимкнено"]
+        ]);
+      };
+    });
+    panel.querySelectorAll("[data-h-tog]").forEach((b) => {
+      b.onclick = () => {
+        st.ensureLocalSeeded("customHolidays", st.getCustomHolidays);
+        const h = findH(b.dataset.hTog);
+        if (!h) return;
+        st.upsertInLocal("customHolidays", "id", Object.assign({}, h, { isEnabled: h.isEnabled === false }));
+        ctx.renderHolidayBanner();
+        ui.rerender();
+      };
+    });
+    panel.querySelectorAll("[data-h-edit]").forEach((b) => {
+      b.onclick = () => openHolidayModal(findH(b.dataset.hEdit), ctx, ui);
+    });
+    panel.querySelectorAll("[data-h-del]").forEach((b) => {
+      b.onclick = () => {
+        st.ensureLocalSeeded("customHolidays", st.getCustomHolidays);
+        st.removeFromLocal("customHolidays", "id", b.dataset.hDel);
+        if (ctx.state.holidayOverride === "CUSTOM:" + b.dataset.hDel) {
+          ctx.state.holidayOverride = "AUTO";
+          localStorage.setItem("yahalyava_holiday_override", "AUTO");
+        }
+        ctx.renderHolidayBanner();
+        ui.rerender();
+      };
+    });
+
+    panel.querySelector("#stAnnSaveBtn").onclick = () => {
+      ctx.state.announcement = {
+        id: `ota_${Date.now()}`,
+        title: panel.querySelector("#stAnnTitle").value.trim() || "Оголошення YaHalyava",
+        message: panel.querySelector("#stAnnMsg").value.trim(),
+        targetUrl: st.safeUrl(panel.querySelector("#stAnnUrl").value) || "",
+        isActive: panel.querySelector("#stAnnActive").checked
+      };
+      ctx.state.dismissedOtaId = "";
+      sessionStorage.removeItem("yahalyava_dismissed_ota");
+      ctx.writeJsonStorage("yahalyava_admin_announcement", ctx.state.announcement);
+      ctx.renderOtaBanner();
+      ctx.showToast("Оголошення збережено!");
+    };
+
+    panel.querySelector("#stAdmPassBtn").onclick = async () => {
+      const email = panel.querySelector("#stAdmEmail").value.trim().toLowerCase();
+      const pass = panel.querySelector("#stAdmPass").value;
+      if (!email || !email.includes("@")) { ctx.showToast("Вкажіть коректний Email"); return; }
+      if (pass.length < 6) { ctx.showToast("Пароль має бути від 6 символів"); return; }
+      const hashed = await ctx.hashPbkdf2(pass);
+      ctx.state.webAdminConfig = Object.assign({ email }, hashed);
+      ctx.writeJsonStorage("yahalyava_web_admin_cfg", ctx.state.webAdminConfig);
+      panel.querySelector("#stAdmPass").value = "";
+      ctx.showToast("Веб-пароль адміна оновлено!");
+    };
+
+    panel.querySelector("#stRestoreAllBtn").onclick = () => {
+      ctx.state.hiddenDealKeys = [];
+      ctx.writeJsonStorage("yahalyava_hidden_deals", []);
+      st.local.hiddenAds = []; st.save("hiddenAds");
+      st.local.hiddenMenu = []; st.save("hiddenMenu");
+      st.local.hiddenGiveaways = []; st.save("hiddenGiveaways");
+      ctx.recomputeDeals();
+      ctx.showToast("Усі приховані записи відновлено");
+      ui.rerender();
+    };
+  }
+
+  function openHolidayModal(item, ctx, ui) {
+    const st = S();
+    ui.openModal(item ? "Редагувати свято" : "Нове власне свято", (mBody, close) => {
+      mBody.innerHTML = `
+        <div class="form-grid">
+          <div class="form-field"><label for="hlTitle">Назва *</label><input id="hlTitle" type="text" value="${st.escapeHtml(item ? item.customTitle : "")}" /></div>
+          <div class="form-field"><label for="hlEmoji">Емодзі</label><input id="hlEmoji" type="text" value="${st.escapeHtml(item ? (item.emoji || "🎉") : "🎉")}" /></div>
+          <div class="form-field"><label for="hlSd">День початку</label><input id="hlSd" type="number" min="1" max="31" value="${item ? (Number(item.startDay) || 1) : 1}" /></div>
+          <div class="form-field"><label for="hlSm">Місяць початку</label><input id="hlSm" type="number" min="1" max="12" value="${item ? (Number(item.startMonth) || 1) : 1}" /></div>
+          <div class="form-field"><label for="hlEd">День кінця</label><input id="hlEd" type="number" min="1" max="31" value="${item ? (Number(item.endDay) || 7) : 7}" /></div>
+          <div class="form-field"><label for="hlEm">Місяць кінця</label><input id="hlEm" type="number" min="1" max="12" value="${item ? (Number(item.endMonth) || 1) : 1}" /></div>
+          <div class="form-field">
+            <label for="hlStyle">Стиль банера</label>
+            <select id="hlStyle">
+              ${st.HOLIDAY_STYLES.map((hs) => `<option value="${st.escapeHtml(hs.value)}" ${item && item.stylePreset === hs.value ? "selected" : ""}>${st.escapeHtml(hs.label)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="form-field"><label for="hlGreet">Текст привітання</label><textarea id="hlGreet" rows="2">${st.escapeHtml(item ? (item.customGreeting || "") : "")}</textarea></div>
+        <label class="admin-check-line"><input type="checkbox" id="hlOn" ${!item || item.isEnabled !== false ? "checked" : ""} /> Увімкнено</label>
+        <div class="modal-actions">
+          <button class="primary-btn" id="hlSave" type="button">Зберегти</button>
+          <button class="secondary-btn" data-cm="1" type="button">Скасувати</button>
+        </div>
+      `;
+      mBody.querySelector("[data-cm]").onclick = close;
+      mBody.querySelector("#hlSave").onclick = () => {
+        const customTitle = mBody.querySelector("#hlTitle").value.trim();
+        if (!customTitle) { ctx.showToast("Вкажіть назву свята"); return; }
+        st.ensureLocalSeeded("customHolidays", st.getCustomHolidays);
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || lo));
+        st.upsertInLocal("customHolidays", "id", {
+          id: item ? item.id : st.makeId("hol"),
+          customTitle,
+          emoji: mBody.querySelector("#hlEmoji").value.trim() || "🎉",
+          customGreeting: mBody.querySelector("#hlGreet").value.trim(),
+          startDay: clamp(mBody.querySelector("#hlSd").value, 1, 31),
+          startMonth: clamp(mBody.querySelector("#hlSm").value, 1, 12),
+          endDay: clamp(mBody.querySelector("#hlEd").value, 1, 31),
+          endMonth: clamp(mBody.querySelector("#hlEm").value, 1, 12),
+          stylePreset: mBody.querySelector("#hlStyle").value,
+          isEnabled: mBody.querySelector("#hlOn").checked
+        });
+        ctx.renderHolidayBanner();
+        ctx.showToast("Свято збережено");
+        close();
+        ui.rerender();
+      };
+    });
+  }
+
+  /* =========================================================
+     TAB 6: FEEDBACK (Відгуки)
+     ========================================================= */
+  function renderFeedbackTab(panel, ctx, ui) {
+    const st = S();
+    const filter = ui.getFeedbackFilter();
+    const all = st.local.feedbackItems || [];
+    const list = filter === "ALL" ? all : all.filter((f) => (f.status || "NEW") === filter);
+    const labels = { NEW: "Нове", IN_PROGRESS: "В роботі", RESOLVED: "Вирішено" };
+
+    panel.innerHTML = `
+      <div class="admin-subtabs">
+        ${[["ALL", "Усі"], ["NEW", "Нові"], ["IN_PROGRESS", "В роботі"], ["RESOLVED", "Вирішені"]].map(([k, lbl]) => {
+          const cnt = k === "ALL" ? all.length : all.filter((f) => (f.status || "NEW") === k).length;
+          return `<button class="cat-chip focusable ${filter === k ? "is-active" : ""}" data-ff="${k}" type="button">${lbl} (${cnt})</button>`;
+        }).join("")}
+      </div>
+      <div class="stack-sm">
+        ${list.map((f) => {
+          const ico = f.type === "BUG" ? "🐞" : (f.type === "PARTNER" ? "🤝" : "💡");
+          const status = f.status || "NEW";
+          return `
+            <div class="admin-row-card is-column">
+              <div class="admin-row-top">
+                <div class="admin-row-main" data-fb-view="${st.escapeHtml(f.id)}">
+                  <div class="admin-row-title-line">
+                    <strong>${ico} ${st.escapeHtml(f.author || "Гість")}</strong>
+                    <span class="status-pill st-${st.escapeHtml(status.toLowerCase())}">${st.escapeHtml(labels[status] || status)}</span>
+                    <span class="admin-row-meta">${fmtDate(f.createdAt)}</span>
+                  </div>
+                  <p style="margin:6px 0 0;font-size:0.9em;">${st.escapeHtml(f.message)}</p>
+                </div>
+                <div class="admin-row-actions">
+                  <button class="secondary-btn" data-fb-view="${st.escapeHtml(f.id)}" type="button">Переглянути</button>
+                  <button class="danger-btn" data-fb-del="${st.escapeHtml(f.id)}" type="button">Видалити</button>
+                </div>
+              </div>
+              <div class="chat-input-row" style="flex-wrap:wrap;margin-top:6px;">
+                <select class="admin-inline-select" data-fb-st="${st.escapeHtml(f.id)}">
+                  <option value="NEW" ${status === "NEW" ? "selected" : ""}>Нове</option>
+                  <option value="IN_PROGRESS" ${status === "IN_PROGRESS" ? "selected" : ""}>В роботі</option>
+                  <option value="RESOLVED" ${status === "RESOLVED" ? "selected" : ""}>Вирішено</option>
+                </select>
+                <input type="text" class="admin-inline-input" data-fb-rep="${st.escapeHtml(f.id)}" value="${st.escapeHtml(f.adminReply || "")}" placeholder="Відповідь адміна..." />
+                <button class="primary-btn" data-fb-save="${st.escapeHtml(f.id)}" type="button">Зберегти</button>
+              </div>
+            </div>
+          `;
+        }).join("") || `<div class="empty-inline-hint">Звернень у цій категорії поки немає.</div>`}
+      </div>
+    `;
+
+    panel.querySelectorAll("[data-ff]").forEach((b) => {
+      b.onclick = () => ui.setFeedbackFilter(b.dataset.ff);
+    });
+    const find = (id) => all.find((x) => x.id === id);
+    panel.querySelectorAll("[data-fb-view]").forEach((el) => {
+      el.onclick = () => {
+        const f = find(el.dataset.fbView);
+        if (!f) return;
+        ui.openPreviewModal(`Звернення: ${f.author || "Гість"}`, [
+          ["Тип", f.type || "IDEA"],
+          ["Статус", labels[f.status || "NEW"] || f.status],
+          ["Дата", fmtDate(f.createdAt) || "—"],
+          ["Повідомлення", f.message || ""],
+          ["Відповідь адміна", f.adminReply || "—"]
+        ]);
+      };
+    });
+    panel.querySelectorAll("[data-fb-save]").forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.fbSave;
+        const f = find(id);
+        if (!f) return;
+        const status = panel.querySelector(`[data-fb-st="${id}"]`).value;
+        const adminReply = panel.querySelector(`[data-fb-rep="${id}"]`).value.trim();
+        st.upsertInLocal("feedbackItems", "id", Object.assign({}, f, { status, adminReply }));
+        ctx.showToast("Відповідь і статус збережено");
+        ui.rerender();
+      };
+    });
+    panel.querySelectorAll("[data-fb-del]").forEach((b) => {
+      b.onclick = () => {
+        st.removeFromLocal("feedbackItems", "id", b.dataset.fbDel);
+        ui.rerender();
+      };
+    });
+  }
+
+  window.YaHalyavaAdminCommunity = {
+    renderAccountsTab,
+    renderSettingsTab,
+    renderFeedbackTab
+  };
+})();

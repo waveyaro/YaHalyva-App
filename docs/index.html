@@ -92,6 +92,7 @@
 
         <!-- Live Admin Announcement Banner -->
         <section class="ota-banner" id="otaBanner" hidden></section>
+        <div id="headerAdSlot" class="ad-slot-stack"></div>
 
         <!-- 3. Portal Header (Exact Smartphone 4-Button Strip: 👤 | 🌙 | UA ▾ | 🛡️) -->
         <header class="portal-header">
@@ -195,51 +196,7 @@
 
         <!-- VIEW 3: MENU (МЕНЮ — APK, Екран, Партнери, Кабінет користувача, Квіз) -->
         <section id="viewMenu" class="view-section" hidden>
-          <div class="install-card">
-            <div class="install-hero">
-              <img src="icon.svg" alt="YaHalyava" class="brand-logo-lg" />
-              <div>
-                <h2>YaHalyava Меню</h2>
-                <p data-i18n="install_subtitle">Один портал для смартфонів Android, ПК, планшетів та Smart TV.</p>
-              </div>
-            </div>
-
-            <div class="install-grid">
-              <div class="device-guide-box">
-                <h3>Кабінет користувача</h3>
-                <p id="menuUserSummary">Реєструйтесь, збирайте бонусні бали та проходьте квіз мисливця за знижками.</p>
-                <button class="primary-btn focusable" id="menuOpenUserBtn" type="button">Відкрити кабінет користувача</button>
-              </div>
-
-              <div class="device-guide-box">
-                <h3>Android Додаток (APK)</h3>
-                <p data-i18n="guide_android">Завантажте актуальний APK напряму без Google Play.</p>
-                <a class="primary-btn focusable" href="https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">
-                  Завантажити YaHalyava.apk
-                </a>
-              </div>
-
-              <div class="device-guide-box">
-                <h3>Вигляд екрана</h3>
-                <p data-i18n="guide_pc">Перемикайте вигляд між смартфоном, ПК або Smart TV у будь-який момент.</p>
-                <div class="menu-mode-buttons">
-                  <button class="mode-chip focusable" data-mode="auto" type="button">Auto</button>
-                  <button class="mode-chip focusable" data-mode="mobile" type="button">Смартфон</button>
-                  <button class="mode-chip focusable" data-mode="pc" type="button">ПК</button>
-                  <button class="mode-chip focusable" data-mode="tv" type="button">TV</button>
-                </div>
-              </div>
-
-              <div class="device-guide-box">
-                <h3>Поділитися та оновити</h3>
-                <p>Синхронізуйте акції прямо з Promoter.in.ua, YarPrint та GitHub або скопіюйте посилання.</p>
-                <div class="menu-mode-buttons">
-                  <button class="secondary-btn focusable" id="menuSyncNowBtn" type="button">Оновити акції</button>
-                  <button class="secondary-btn focusable" id="copySiteLinkBtn" type="button">Копіювати yahalyva.pp.ua</button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <div id="webMenuContainer"></div>
 
           <div class="section-heading-row">
             <h2 data-i18n="partners_title">Партнерські мережі UA / DE</h2>
@@ -313,6 +270,7 @@
           <button class="promo-copy-btn focusable" id="modalPromoBtn" hidden></button>
           <a class="primary-btn focusable" id="modalOpenUrlBtn" href="#" target="_blank" rel="noopener noreferrer">Перейти до акції ↗</a>
         </div>
+        <div id="modalAdSlot" class="ad-slot-stack"></div>
       </div>
     </div>
   </div>
@@ -328,8 +286,23 @@
     </div>
   </div>
 
+  <!-- Admin / Menu Interactive Modal -->
+  <div class="modal-backdrop" id="adminModal" hidden role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+    <div class="modal-card">
+      <div class="modal-top">
+        <strong id="adminModalTitle">YaHalyava</strong>
+        <button class="modal-close focusable" id="adminModalCloseBtn" aria-label="Закрити">✕</button>
+      </div>
+      <div class="modal-body" id="adminModalBody"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toastBanner" role="status" aria-live="polite" hidden></div>
 
+  <script src="portal-store.js"></script>
+  <script src="web-menu.js"></script>
+  <script src="web-admin-community.js"></script>
+  <script src="web-admin.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

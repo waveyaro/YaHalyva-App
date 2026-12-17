@@ -840,6 +840,8 @@
     const list = filter === "ALL" ? all : all.filter((f) => (f.status || "NEW") === filter);
     const labels = { NEW: "Нове", IN_PROGRESS: "В роботі", RESOLVED: "Вирішено" };
 
+    const channelLabels = { EMAIL: "Email", PHONE: "Телефон", EMAIL_PHONE: "Email / Тел" };
+
     panel.innerHTML = `
       <div class="admin-subtabs">
         ${[["ALL", "Усі"], ["NEW", "Нові"], ["IN_PROGRESS", "В роботі"], ["RESOLVED", "Вирішені"]].map(([k, lbl]) => {
@@ -850,17 +852,21 @@
       <div class="stack-sm">
         ${list.map((f) => {
           const ico = f.type === "BUG" ? "🐞" : (f.type === "PARTNER" ? "🤝" : "💡");
-          const status = f.status || "NEW";
+          const status = labels[f.status] ? f.status : "NEW";
+          const chLabel = channelLabels[f.authChannel] || "";
           return `
             <div class="admin-row-card is-column">
               <div class="admin-row-top">
                 <div class="admin-row-main" data-fb-view="${st.escapeHtml(f.id)}">
                   <div class="admin-row-title-line">
                     <strong>${ico} ${st.escapeHtml(f.author || "Гість")}</strong>
+                    ${chLabel ? `<span class="device-pill">${st.escapeHtml(chLabel)}</span>` : ""}
                     <span class="status-pill st-${st.escapeHtml(status.toLowerCase())}">${st.escapeHtml(labels[status] || status)}</span>
-                    <span class="admin-row-meta">${fmtDate(f.createdAt)}</span>
+                    <span class="admin-row-meta">${st.escapeHtml(fmtDate(f.createdAt))}</span>
                   </div>
-                  <p style="margin:6px 0 0;font-size:0.9em;">${st.escapeHtml(f.message)}</p>
+                  ${f.authorContact ? `<div class="admin-row-meta" style="margin-top:2px;">${st.escapeHtml(f.authorContact)}</div>` : ""}
+                  ${f.title ? `<div style="margin-top:6px;font-weight:700;font-size:0.94em;">${st.escapeHtml(f.title)}</div>` : ""}
+                  <p style="margin:4px 0 0;font-size:0.9em;">${st.escapeHtml(f.message)}</p>
                 </div>
                 <div class="admin-row-actions">
                   <button class="secondary-btn" data-fb-view="${st.escapeHtml(f.id)}" type="button">Переглянути</button>
@@ -890,22 +896,31 @@
       el.onclick = () => {
         const f = find(el.dataset.fbView);
         if (!f) return;
-        ui.openPreviewModal(`Звернення: ${f.author || "Гість"}`, [
+        const rows = [
+          ["Автор", f.author || "Гість"],
+          ["Контакт", f.authorContact || "—"],
+          ["Спосіб входу", channelLabels[f.authChannel] || "—"],
           ["Тип", f.type || "IDEA"],
           ["Статус", labels[f.status || "NEW"] || f.status],
-          ["Дата", fmtDate(f.createdAt) || "—"],
-          ["Повідомлення", f.message || ""],
-          ["Відповідь адміна", f.adminReply || "—"]
-        ]);
+          ["Дата", fmtDate(f.createdAt) || "—"]
+        ];
+        if (f.title) rows.push(["Заголовок", f.title]);
+        rows.push(["Повідомлення", f.message || ""]);
+        rows.push(["Відповідь адміна", f.adminReply || "—"]);
+        ui.openPreviewModal(`Звернення: ${f.author || "Гість"}`, rows);
       };
     });
     panel.querySelectorAll("[data-fb-save]").forEach((b) => {
       b.onclick = () => {
         const id = b.dataset.fbSave;
         const f = find(id);
-        if (!f) return;
-        const status = panel.querySelector(`[data-fb-st="${id}"]`).value;
-        const adminReply = panel.querySelector(`[data-fb-rep="${id}"]`).value.trim();
+        const card = b.closest(".admin-row-card");
+        if (!f || !card) return;
+        const statusSel = card.querySelector("[data-fb-st]");
+        const replyInp = card.querySelector("[data-fb-rep]");
+        const rawStatus = statusSel ? statusSel.value : "NEW";
+        const status = labels[rawStatus] ? rawStatus : "NEW";
+        const adminReply = replyInp ? replyInp.value.trim() : "";
         st.upsertInLocal("feedbackItems", "id", Object.assign({}, f, { status, adminReply }));
         ctx.showToast("Відповідь і статус збережено");
         ui.rerender();

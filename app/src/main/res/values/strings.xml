@@ -22,4 +22,5 @@
     <string name="cd_hunter_quiz">Halyava Hunter Personality Quiz</string>
     <string name="cd_ai_assistant">AI Halyava Assistant</string>
     <string name="cd_open_partner_cabinet">Open partner network website</string>
+    <string name="cd_refresh_captcha">Refresh verification question</string>
 </resources>

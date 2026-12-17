@@ -55,6 +55,10 @@ fun safeFirebaseAuth(context: Context): FirebaseAuth? {
     }
 }
 
+fun isFirebaseAuthConfigured(context: Context): Boolean {
+    return safeFirebaseAuth(context) != null && resolveWebClientId(context).isNotEmpty()
+}
+
 fun safeCreateCredentialManager(context: Context): CredentialManager? {
     return try {
         CredentialManager.create(context)
@@ -135,16 +139,16 @@ fun onGoogleSignInClicked(
 ) {
     val auth = safeFirebaseAuth(context)
     if (auth == null) {
-        onAuthError("Firebase is not initialized in this build.")
+        onAuthError(localizedGoogleUnavailableMessage(context))
         return
     }
     if (credentialManager == null) {
-        onAuthError("Google Sign-In is unavailable on this device.")
+        onAuthError(localizedGoogleUnavailableMessage(context))
         return
     }
     val clientId = resolveWebClientId(context)
     if (clientId.isEmpty()) {
-        onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
+        onAuthError(localizedGoogleUnavailableMessage(context))
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -206,5 +210,19 @@ private fun resolveWebClientId(context: Context): String {
         if (resId != 0) context.getString(resId) else ""
     } catch (_: Exception) {
         ""
+    }
+}
+
+fun localizedGoogleUnavailableMessage(context: Context): String {
+    val lang = runCatching {
+        context.resources.configuration.locales[0]?.language?.lowercase().orEmpty()
+    }.getOrDefault("")
+    return when (lang) {
+        "ru" -> "Вход через Google недоступен в этой сборке без настройки Firebase. Войдите или зарегистрируйтесь по Email или телефону."
+        "de" -> "Google-Anmeldung ist in diesem Build nicht konfiguriert. Bitte per E-Mail oder Telefon anmelden."
+        "en" -> "Google Sign-In is not configured in this build. Please sign in or register using Email or Phone."
+        "he" -> "התחברות עם Google אינה זמינה בגרסה זו. הירשמו באמצעות אימייל או טלפון."
+        "fr" -> "La connexion Google n'est pas configurée dans cette version. Connectez-vous par e-mail ou téléphone."
+        else -> "Вхід через Google недоступний у цій збірці без налаштування Firebase. Увійдіть або зареєструйтеся за Email чи телефоном."
     }
 }

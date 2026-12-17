@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Update
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.GiveawayEntryEntity
+import com.example.data.model.LocalFeedbackEntity
 import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
 import kotlinx.coroutines.flow.Flow
@@ -116,4 +117,26 @@ interface UserCommunityDao {
 
     @Query("DELETE FROM giveaway_entries WHERE userId = :userId")
     suspend fun deleteEntriesForUser(userId: Long)
+
+    // Local Feedback (Email / Phone registered accounts)
+    @Query("SELECT * FROM local_feedback ORDER BY createdAt DESC")
+    fun getAllLocalFeedback(): Flow<List<LocalFeedbackEntity>>
+
+    @Query("SELECT * FROM local_feedback WHERE userId = :userId ORDER BY createdAt DESC")
+    fun getLocalFeedbackForUser(userId: Long): Flow<List<LocalFeedbackEntity>>
+
+    @Query("SELECT * FROM local_feedback WHERE id = :id LIMIT 1")
+    suspend fun getLocalFeedbackById(id: Long): LocalFeedbackEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLocalFeedback(entry: LocalFeedbackEntity): Long
+
+    @Update
+    suspend fun updateLocalFeedback(entry: LocalFeedbackEntity)
+
+    @Query("DELETE FROM local_feedback WHERE id = :id")
+    suspend fun deleteLocalFeedbackById(id: Long)
+
+    @Query("DELETE FROM local_feedback WHERE userId = :userId")
+    suspend fun deleteLocalFeedbackForUser(userId: Long)
 }

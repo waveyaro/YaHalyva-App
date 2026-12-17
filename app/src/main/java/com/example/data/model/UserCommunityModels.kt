@@ -198,3 +198,23 @@ data class GiveawayEntryEntity(
     val postalAddress: String,
     val createdAt: Long = System.currentTimeMillis()
 )
+
+const val LOCAL_FEEDBACK_ID_PREFIX = "local_"
+
+@Entity(tableName = "local_feedback")
+data class LocalFeedbackEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val userId: Long,
+    val authorName: String,
+    val authorContact: String,
+    val authChannel: String = "EMAIL_PHONE",
+    val type: String = "ISSUE",
+    val category: String = "OTHER",
+    val title: String,
+    val message: String,
+    val appVersion: String = "",
+    val status: String = "NEW",
+    val adminNote: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)

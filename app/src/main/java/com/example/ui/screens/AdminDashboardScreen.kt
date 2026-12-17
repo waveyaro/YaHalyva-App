@@ -211,6 +211,7 @@ fun AdminDashboardScreen(
     onPublishCloudOta: () -> Unit = {},
     onCopyPortalFeedJson: () -> Unit = {},
     adminFeedbackState: CloudStreamState<List<FeedbackEntry>>? = null,
+    localAdminFeedback: List<FeedbackEntry> = emptyList(),
     onReviewFeedback: (String, FeedbackStatus, String) -> Unit = { _, _, _ -> },
     onDeleteFeedback: (String) -> Unit = {},
     adminAiDraftState: AdminAiDraftState = AdminAiDraftState.Idle,
@@ -1730,6 +1731,7 @@ fun AdminDashboardScreen(
                         isGoogleSignedIn = isGoogleSignedIn,
                         googleEmail = googleEmail,
                         adminFeedbackState = adminFeedbackState,
+                        localAdminFeedback = localAdminFeedback,
                         onReviewFeedback = onReviewFeedback,
                         onDeleteFeedback = onDeleteFeedback,
                         onShowMessage = onShowMessage

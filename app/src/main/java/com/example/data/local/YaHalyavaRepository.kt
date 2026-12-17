@@ -17,6 +17,7 @@ import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.GiveawayEntryEntity
 import com.example.data.model.HolidayEntity
+import com.example.data.model.LocalFeedbackEntity
 import com.example.data.model.MenuActionType
 import com.example.data.model.MenuIconKey
 import com.example.data.model.MenuItemEntity
@@ -27,6 +28,10 @@ import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
 import com.example.firebase.CloudBookmarkEntry
 import com.example.firebase.CloudBookmarksRepository
+import com.example.firebase.FeedbackCategory
+import com.example.firebase.FeedbackRepository
+import com.example.firebase.FeedbackStatus
+import com.example.firebase.FeedbackType
 import com.example.firebase.PortalCloudContentRepository
 import com.example.firebase.PortalContentItem
 import com.example.firebase.PortalContentType
@@ -82,6 +87,7 @@ class YaHalyavaRepository(
 
     val allUsers: Flow<List<UserAccountEntity>> = userCommunityDao.getAllUsers()
     val allUserSubmissions: Flow<List<UserSubmissionEntity>> = userCommunityDao.getAllSubmissions()
+    val allLocalFeedback: Flow<List<LocalFeedbackEntity>> = userCommunityDao.getAllLocalFeedback()
     val allGiveaways: Flow<List<GiveawayEntity>> = userCommunityDao.getAllGiveaways()
     val activeGiveaways: Flow<List<GiveawayEntity>> = userCommunityDao.getActiveGiveaways()
     val allGiveawayEntries: Flow<List<GiveawayEntryEntity>> = userCommunityDao.getAllEntries()
@@ -100,6 +106,9 @@ class YaHalyavaRepository(
 
     fun observeSubmissionsForUser(userId: Long): Flow<List<UserSubmissionEntity>> =
         userCommunityDao.getSubmissionsForUser(userId)
+
+    fun observeLocalFeedbackForUser(userId: Long): Flow<List<LocalFeedbackEntity>> =
+        userCommunityDao.getLocalFeedbackForUser(userId)
 
     suspend fun ensureSeeded() {
         if (dealDao.getCount() == 0) {
@@ -1396,7 +1405,125 @@ class YaHalyavaRepository(
     suspend fun adminDeleteUser(userId: Long) {
         userCommunityDao.deleteSubmissionsForUser(userId)
         userCommunityDao.deleteEntriesForUser(userId)
+        userCommunityDao.deleteLocalFeedbackForUser(userId)
         userCommunityDao.deleteUserById(userId)
+    }
+
+    suspend fun submitLocalFeedback(
+        userId: Long,
+        type: FeedbackType,
+        category: FeedbackCategory,
+        title: String,
+        message: String,
+        appVersion: String
+    ): Result<Long> {
+        val user = userCommunityDao.getUserById(userId)
+            ?: return Result.failure(IllegalStateException("USER_NOT_FOUND"))
+        val accessCheck = enforceUserAccess(user)
+        if (accessCheck.isFailure) return Result.failure(accessCheck.exceptionOrNull()!!)
+        val cleanTitle = title.trim()
+        val cleanMessage = message.trim()
+        if (cleanTitle.length !in FeedbackRepository.MIN_TITLE_LEN..FeedbackRepository.MAX_TITLE_LEN) {
+            return Result.failure(IllegalArgumentException("INVALID_TITLE"))
+        }
+        if (cleanMessage.length !in FeedbackRepository.MIN_MESSAGE_LEN..FeedbackRepository.MAX_MESSAGE_LEN) {
+            return Result.failure(IllegalArgumentException("INVALID_MESSAGE"))
+        }
+        val activeUser = accessCheck.getOrThrow()
+        val contact = listOf(activeUser.email.trim(), activeUser.phone.trim())
+            .filter { it.isNotBlank() }
+            .joinToString(" • ")
+            .take(FeedbackRepository.MAX_EMAIL_LEN)
+        val channel = when {
+            activeUser.email.isNotBlank() && activeUser.phone.isNotBlank() -> "EMAIL_PHONE"
+            activeUser.phone.isNotBlank() -> "PHONE"
+            activeUser.email.isNotBlank() -> "EMAIL"
+            else -> activeUser.authProvider
+        }
+        val now = System.currentTimeMillis()
+        val insertedId = userCommunityDao.insertLocalFeedback(
+            LocalFeedbackEntity(
+                userId = activeUser.id,
+                authorName = activeUser.fullName.trim().ifBlank { "YaHalyava Member" }.take(FeedbackRepository.MAX_NAME_LEN),
+                authorContact = contact,
+                authChannel = channel,
+                type = type.wireValue,
+                category = category.wireValue,
+                title = cleanTitle,
+                message = cleanMessage,
+                appVersion = appVersion.trim().take(FeedbackRepository.MAX_VERSION_LEN),
+                status = FeedbackStatus.NEW.wireValue,
+                adminNote = "",
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        return Result.success(insertedId)
+    }
+
+    suspend fun updateOwnPendingLocalFeedback(
+        userId: Long,
+        feedbackId: Long,
+        type: FeedbackType,
+        category: FeedbackCategory,
+        title: String,
+        message: String,
+        appVersion: String
+    ): Result<Unit> {
+        val existing = userCommunityDao.getLocalFeedbackById(feedbackId)
+            ?: return Result.failure(IllegalStateException("NOT_FOUND"))
+        if (existing.userId != userId || existing.status != FeedbackStatus.NEW.wireValue) {
+            return Result.failure(IllegalStateException("FORBIDDEN"))
+        }
+        val cleanTitle = title.trim()
+        val cleanMessage = message.trim()
+        if (cleanTitle.length !in FeedbackRepository.MIN_TITLE_LEN..FeedbackRepository.MAX_TITLE_LEN) {
+            return Result.failure(IllegalArgumentException("INVALID_TITLE"))
+        }
+        if (cleanMessage.length !in FeedbackRepository.MIN_MESSAGE_LEN..FeedbackRepository.MAX_MESSAGE_LEN) {
+            return Result.failure(IllegalArgumentException("INVALID_MESSAGE"))
+        }
+        userCommunityDao.updateLocalFeedback(
+            existing.copy(
+                type = type.wireValue,
+                category = category.wireValue,
+                title = cleanTitle,
+                message = cleanMessage,
+                appVersion = appVersion.trim().take(FeedbackRepository.MAX_VERSION_LEN),
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        return Result.success(Unit)
+    }
+
+    suspend fun deleteOwnLocalFeedback(userId: Long, feedbackId: Long): Result<Unit> {
+        val existing = userCommunityDao.getLocalFeedbackById(feedbackId)
+            ?: return Result.failure(IllegalStateException("NOT_FOUND"))
+        if (existing.userId != userId) {
+            return Result.failure(IllegalStateException("FORBIDDEN"))
+        }
+        userCommunityDao.deleteLocalFeedbackById(feedbackId)
+        return Result.success(Unit)
+    }
+
+    suspend fun adminReviewLocalFeedback(
+        feedbackId: Long,
+        status: FeedbackStatus,
+        adminNote: String
+    ): Boolean {
+        val existing = userCommunityDao.getLocalFeedbackById(feedbackId) ?: return false
+        userCommunityDao.updateLocalFeedback(
+            existing.copy(
+                status = status.wireValue,
+                adminNote = adminNote.trim().take(FeedbackRepository.MAX_ADMIN_NOTE_LEN),
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        return true
+    }
+
+    suspend fun adminDeleteLocalFeedback(feedbackId: Long) {
+        userCommunityDao.deleteLocalFeedbackById(feedbackId)
     }
 
     // User Submissions & Admin Moderation

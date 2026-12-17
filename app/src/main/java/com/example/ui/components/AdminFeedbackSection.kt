@@ -52,12 +52,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.LOCAL_FEEDBACK_ID_PREFIX
 import com.example.data.model.PortalLanguage
 import com.example.firebase.FeedbackCategory
 import com.example.firebase.FeedbackEntry
 import com.example.firebase.FeedbackRepository
 import com.example.firebase.FeedbackStatus
 import com.example.firebase.FeedbackType
+import com.example.firebase.isFirebaseAuthConfigured
 import com.example.firebase.onGoogleSignInClicked
 import com.example.firebase.safeCreateCredentialManager
 import com.example.ui.CloudStreamState
@@ -78,11 +80,13 @@ fun AdminFeedbackReviewTab(
     onReviewFeedback: (feedbackId: String, status: FeedbackStatus, adminNote: String) -> Unit,
     onDeleteFeedback: (feedbackId: String) -> Unit,
     onShowMessage: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    localAdminFeedback: List<FeedbackEntry> = emptyList()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { safeCreateCredentialManager(context) }
+    val isFirebaseReady = remember(context) { isFirebaseAuthConfigured(context) }
 
     var typeFilter by remember { mutableStateOf<FeedbackType?>(null) }
     var statusFilter by remember { mutableStateOf<FeedbackStatus?>(null) }
@@ -126,59 +130,74 @@ fun AdminFeedbackReviewTab(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Text(
-                            text = PortalText.tr(
-                                language,
-                                uk = "Щоб переглядати всі звернення з колекції 'feedback' і змінювати їхні статуси, увійдіть через Google (waveyaro@gmail.com).",
-                                de = "Melden Sie sich mit dem Admin-Google-Konto an, um alle Feedback-Einträge zu prüfen.",
-                                en = "Sign in with your verified admin Google account to review all Firestore 'feedback' entries and respond to users.",
-                                he = "התחברו עם חשבון Google מאומת של המנהל כדי לבדוק את כל פניות המשוב מ-Firestore.",
-                                fr = "Connectez-vous avec votre compte Google administrateur pour modérer la collection 'feedback'.",
-                                ru = "Войдите через Google-аккаунт администратора, чтобы просматривать все отзывы из Firestore и отвечать пользователям."
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = {
-                                isSigningIn = true
-                                onGoogleSignInClicked(
-                                    context = context,
-                                    credentialManager = credentialManager,
-                                    onAuthSuccess = { isSigningIn = false },
-                                    onAuthError = { err ->
-                                        isSigningIn = false
-                                        onShowMessage(err)
+                            Text(
+                                text = if (isFirebaseReady) {
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Звернення від користувачів Email/телефон уже показані нижче. Щоб бачити також хмарні відгуки з Firestore, увійдіть через Google (waveyaro@gmail.com).",
+                                        de = "Lokales E-Mail/Telefon-Feedback sehen Sie unten. Melden Sie sich mit Google an, um auch Cloud-Feedback zu prüfen.",
+                                        en = "Email/Phone feedback from this device is shown below. Sign in with Google to also view cloud Firestore entries.",
+                                        he = "משוב מאימייל/טלפון מוצג למטה. התחברו עם Google כדי לצפות גם בפניות מהענן.",
+                                        fr = "Les retours e-mail/téléphone s'affichent ci-dessous. Connectez-vous avec Google pour voir aussi le cloud.",
+                                        ru = "Отзывы пользователей по Email/телефону уже показаны ниже. Чтобы видеть также облачные отзывы из Firestore, войдите через Google."
+                                    )
+                                } else {
+                                    PortalText.tr(
+                                        language,
+                                        uk = "У цій збірці APK хмарна синхронізація Firebase вимкнена (відсутній файл налаштування). Локальні відгуки від користувачів Email/телефон відображаються нижче.",
+                                        de = "Firebase Cloud ist in diesem Build nicht aktiv. Lokales E-Mail/Telefon-Feedback wird unten angezeigt.",
+                                        en = "Firebase cloud sync is not configured in this APK build. Email/Phone feedback on this device appears below.",
+                                        he = "סנכרון הענן של Firebase אינו זמין בגרסה זו. משוב מקומי מאימייל/טלפון מוצג למטה.",
+                                        fr = "Firebase Cloud n'est pas configuré dans cet APK. Les retours locaux s'affichent ci-dessous.",
+                                        ru = "В этой сборке APK облако Firebase не подключено (нет файла настройки). Отзывы пользователей по Email/телефону показаны ниже."
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (isFirebaseReady) {
+                                Button(
+                                    onClick = {
+                                        isSigningIn = true
+                                        onGoogleSignInClicked(
+                                            context = context,
+                                            credentialManager = credentialManager,
+                                            onAuthSuccess = { isSigningIn = false },
+                                            onAuthError = { err ->
+                                                isSigningIn = false
+                                                onShowMessage(err)
+                                            },
+                                            scope = scope,
+                                            onAuthCancelled = { isSigningIn = false }
+                                        )
                                     },
-                                    scope = scope,
-                                    onAuthCancelled = { isSigningIn = false }
-                                )
-                            },
-                            enabled = !isSigningIn,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("admin_feedback_google_signin")
-                        ) {
-                            if (isSigningIn) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    color = MaterialTheme.colorScheme.onSecondary,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Text(
-                                    PortalText.tr(language, "Увійти через Google", "Mit Google anmelden", "Sign in with Google", "התחבר עם Google", "Se connecter avec Google", "Войти через Google"),
-                                    color = MaterialTheme.colorScheme.onSecondary
-                                )
+                                    enabled = !isSigningIn,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("admin_feedback_google_signin")
+                                ) {
+                                    if (isSigningIn) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            color = MaterialTheme.colorScheme.onSecondary,
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        Text(
+                                            PortalText.tr(language, "Увійти через Google", "Mit Google anmelden", "Sign in with Google", "התחבר עם Google", "Se connecter avec Google", "Войти через Google"),
+                                            color = MaterialTheme.colorScheme.onSecondary
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        } else {
+
             item(key = "admin_feedback_header") {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -196,7 +215,19 @@ fun AdminFeedbackReviewTab(
                         ) {
                             Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = EmeraldSecondary)
                             Text(
-                                text = "Firestore 'feedback' • $googleEmail",
+                                text = if (isGoogleSignedIn) {
+                                    "Cloud + Email/Тел • $googleEmail"
+                                } else {
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Відгуки користувачів (Email / телефон) • ${localAdminFeedback.size}",
+                                        de = "Nutzer-Feedback (E-Mail / Telefon) • ${localAdminFeedback.size}",
+                                        en = "User Feedback (Email / Phone) • ${localAdminFeedback.size}",
+                                        he = "משוב משתמשים (אימייל / טלפון) • ${localAdminFeedback.size}",
+                                        fr = "Retours utilisateurs (E-mail / téléphone) • ${localAdminFeedback.size}",
+                                        ru = "Отзывы пользователей (Email / телефон) • ${localAdminFeedback.size}"
+                                    )
+                                },
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = EmeraldSecondary
@@ -242,49 +273,47 @@ fun AdminFeedbackReviewTab(
                 }
             }
 
-            when (adminFeedbackState) {
-                null, CloudStreamState.Loading -> {
-                    item(key = "admin_feedback_loading") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                            Text(
-                                PortalText.tr(
-                                    language,
-                                    uk = "Завантаження відгуків з Firestore...",
-                                    de = "Lade Feedback aus Firestore...",
-                                    en = "Loading Firestore feedback queue...",
-                                    he = "טוען משוב מ-Firestore...",
-                                    fr = "Chargement des retours Firestore...",
-                                    ru = "Загрузка отзывов из Firestore..."
-                                )
+            if (isGoogleSignedIn && (adminFeedbackState == null || adminFeedbackState is CloudStreamState.Loading)) {
+                item(key = "admin_feedback_loading") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Text(
+                            PortalText.tr(
+                                language,
+                                uk = "Завантаження хмарних відгуків...",
+                                de = "Lade Cloud-Feedback...",
+                                en = "Loading cloud feedback queue...",
+                                he = "טוען משוב מהענן...",
+                                fr = "Chargement des retours cloud...",
+                                ru = "Загрузка облачных отзывов..."
                             )
-                        }
+                        )
                     }
                 }
-
-                is CloudStreamState.Error -> {
-                    item(key = "admin_feedback_error") {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth()
+            } else if (isGoogleSignedIn && adminFeedbackState is CloudStreamState.Error) {
+                item(key = "admin_feedback_error") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = adminFeedbackState.message,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
+                            Text(
+                                text = adminFeedbackState.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            if (isFirebaseReady) {
                                 OutlinedButton(
                                     onClick = {
                                         onGoogleSignInClicked(
@@ -313,49 +342,53 @@ fun AdminFeedbackReviewTab(
                         }
                     }
                 }
+            }
 
-                is CloudStreamState.Success -> {
-                    val filtered = adminFeedbackState.data.filter { item ->
-                        (typeFilter == null || item.type == typeFilter?.wireValue) &&
-                            (statusFilter == null || item.status == statusFilter?.wireValue)
-                    }
-                    if (filtered.isEmpty()) {
-                        item(key = "admin_feedback_empty") {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = PortalText.tr(
-                                        language,
-                                        uk = "Немає звернень за обраними фільтрами.",
-                                        de = "Keine Feedback-Einträge gefunden.",
-                                        en = "No feedback entries match the selected filters.",
-                                        he = "אין פניות התואמות לסינון.",
-                                        fr = "Aucun retour pour ces filtres.",
-                                        ru = "Нет обращений по выбранным фильтрам."
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(16.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        items(filtered, key = { it.id }) { entry ->
-                            AdminFeedbackCard(
-                                entry = entry,
-                                language = language,
-                                onReview = { reviewingEntry = entry },
-                                onDelete = { deletingEntry = entry }
-                            )
-                        }
+            val cloudItems = if (isGoogleSignedIn && adminFeedbackState is CloudStreamState.Success) {
+                adminFeedbackState.data
+            } else {
+                emptyList()
+            }
+            val merged = (cloudItems + localAdminFeedback)
+                .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+            val filtered = merged.filter { item ->
+                (typeFilter == null || item.type == typeFilter?.wireValue) &&
+                    (statusFilter == null || item.status == statusFilter?.wireValue)
+            }
+            if (filtered.isEmpty() && !(isGoogleSignedIn && (adminFeedbackState == null || adminFeedbackState is CloudStreamState.Loading))) {
+                item(key = "admin_feedback_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = PortalText.tr(
+                                language,
+                                uk = "Немає звернень за обраними фільтрами.",
+                                de = "Keine Feedback-Einträge gefunden.",
+                                en = "No feedback entries match the selected filters.",
+                                he = "אין פניות התואמות לסינון.",
+                                fr = "Aucun retour pour ces filtres.",
+                                ru = "Нет обращений по выбранным фильтрам."
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
                     }
                 }
+            } else {
+                items(filtered, key = { it.id }) { entry ->
+                    AdminFeedbackCard(
+                        entry = entry,
+                        language = language,
+                        onReview = { reviewingEntry = entry },
+                        onDelete = { deletingEntry = entry }
+                    )
+                }
             }
-        }
 
         item(key = "admin_feedback_footer") {
             YarovoyStudioFooter(language = language)
@@ -490,6 +523,7 @@ private fun AdminFeedbackCard(
                 text = buildString {
                     append(entry.authorName)
                     if (entry.authorEmail.isNotBlank()) append(" (${entry.authorEmail})")
+                    append(if (entry.id.startsWith(LOCAL_FEEDBACK_ID_PREFIX)) " • Email/Тел" else " • Cloud")
                     if (entry.appVersion.isNotBlank()) append(" • v${entry.appVersion}")
                     entry.createdAt?.toDate()?.let { append(" • ${dateFormat.format(it)}") }
                 },

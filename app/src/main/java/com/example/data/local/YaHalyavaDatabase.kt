@@ -15,6 +15,7 @@ import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.GiveawayEntryEntity
 import com.example.data.model.HolidayEntity
+import com.example.data.model.LocalFeedbackEntity
 import com.example.data.model.MenuItemEntity
 import com.example.data.model.SocialChannelEntity
 import com.example.data.model.UserAccountEntity
@@ -34,9 +35,10 @@ import com.example.data.model.UserSubmissionEntity
         UserSubmissionEntity::class,
         GiveawayEntity::class,
         GiveawayEntryEntity::class,
-        HolidayEntity::class
+        HolidayEntity::class,
+        LocalFeedbackEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class YaHalyavaDatabase : RoomDatabase() {
@@ -333,6 +335,31 @@ abstract class YaHalyavaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `local_feedback` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `userId` INTEGER NOT NULL,
+                        `authorName` TEXT NOT NULL,
+                        `authorContact` TEXT NOT NULL,
+                        `authChannel` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `message` TEXT NOT NULL,
+                        `appVersion` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `adminNote` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): YaHalyavaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -350,7 +377,8 @@ abstract class YaHalyavaDatabase : RoomDatabase() {
                         MIGRATION_7_8,
                         MIGRATION_8_9,
                         MIGRATION_9_10,
-                        MIGRATION_10_11
+                        MIGRATION_10_11,
+                        MIGRATION_11_12
                     )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

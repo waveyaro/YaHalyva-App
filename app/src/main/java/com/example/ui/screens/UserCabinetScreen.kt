@@ -70,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,9 +105,12 @@ import com.example.firebase.SocialAuthProfile
 import com.example.ui.PortalText
 import com.example.ui.RecoveryUiState
 import com.example.ui.components.CabinetSwitcherBar
+import com.example.ui.components.HumanChallenge
+import com.example.ui.components.HumanCheckCard
 import com.example.ui.components.SocialAuthButtonsCard
 import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
+import com.example.ui.components.humanCheckErrorMessage
 import com.example.ui.components.resolveModerationErrorMessage
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
@@ -164,6 +168,9 @@ fun UserCabinetScreen(
     onOpenFeedback: () -> Unit = {},
     equippedHunterBadge: HunterBadgeProfile? = null,
     onOpenHunterQuiz: () -> Unit = {},
+    initialAuthTab: Int = 0,
+    initialAuthTabNonce: Int = 0,
+    returnToFeedbackHint: Boolean = false,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -238,6 +245,9 @@ fun UserCabinetScreen(
                     language = language,
                     authErrorKey = authErrorKey,
                     recoveryState = recoveryState,
+                    initialAuthTab = initialAuthTab,
+                    initialAuthTabNonce = initialAuthTabNonce,
+                    returnToFeedbackHint = returnToFeedbackHint,
                     onLogin = onLogin,
                     onRegister = onRegister,
                     onSocialAuth = onSocialAuth,
@@ -278,6 +288,9 @@ private fun UserAuthSection(
     language: PortalLanguage,
     authErrorKey: String?,
     recoveryState: RecoveryUiState,
+    initialAuthTab: Int = 0,
+    initialAuthTabNonce: Int = 0,
+    returnToFeedbackHint: Boolean = false,
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String, String, String, String, String, Boolean, String) -> Unit,
     onSocialAuth: (SocialAuthProfile) -> Unit,
@@ -288,7 +301,22 @@ private fun UserAuthSection(
     onResetRecovery: () -> Unit
 ) {
     val context = LocalContext.current
-    var modeTab by remember { mutableIntStateOf(0) } // 0 = Login, 1 = Register, 2 = Recover
+    var modeTab by remember { mutableIntStateOf(initialAuthTab.coerceIn(0, 2)) } // 0 = Login, 1 = Register, 2 = Recover
+    var regChallenge by remember { mutableStateOf(HumanChallenge.generate()) }
+    var regChallengeAnswer by remember { mutableStateOf("") }
+
+    LaunchedEffect(initialAuthTab, initialAuthTabNonce) {
+        if (initialAuthTabNonce > 0) {
+            modeTab = initialAuthTab.coerceIn(0, 2)
+        }
+    }
+
+    LaunchedEffect(authErrorKey) {
+        if (authErrorKey != null && modeTab == 1) {
+            regChallenge = HumanChallenge.generate()
+            regChallengeAnswer = ""
+        }
+    }
 
     var loginContact by remember { mutableStateOf("") }
     var loginPassword by remember { mutableStateOf("") }
@@ -336,6 +364,38 @@ private fun UserAuthSection(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (returnToFeedbackHint) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EmeraldSecondary.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("user_auth_feedback_hint")
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.Feedback, contentDescription = null, tint = EmeraldSecondary)
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Увійдіть або зареєструйтеся по Email чи телефону, щоб надіслати відгук — після входу ви повернетеся назад автоматично.",
+                            de = "Melden Sie sich per E-Mail oder Telefon an, um Feedback zu senden. Danach geht es automatisch zurück.",
+                            en = "Sign in or register with Email or Phone to write feedback — you'll return automatically right after.",
+                            he = "התחברו או הירשמו עם אימייל או טלפון לשליחת משוב — תחזרו אוטומטית מיד לאחר מכן.",
+                            fr = "Connectez-vous ou inscrivez-vous par e-mail ou téléphone pour écrire un retour — retour automatique ensuite.",
+                            ru = "Войдите или зарегистрируйтесь по Email или телефону, чтобы написать отзыв — после входа вы вернётесь обратно автоматически."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
@@ -783,6 +843,22 @@ private fun UserAuthSection(
                             )
                         }
 
+                        HumanCheckCard(
+                            language = language,
+                            challenge = regChallenge,
+                            answer = regChallengeAnswer,
+                            onAnswerChange = {
+                                regChallengeAnswer = it
+                                localError = null
+                            },
+                            onRefresh = {
+                                regChallenge = HumanChallenge.generate()
+                                regChallengeAnswer = ""
+                                localError = null
+                            },
+                            testTagPrefix = "user_reg_captcha"
+                        )
+
                         if (resolvedError != null) {
                             Text(
                                 text = resolvedError,
@@ -795,6 +871,12 @@ private fun UserAuthSection(
                             onClick = {
                                 if (regPassword != regConfirmPassword) {
                                     localError = PortalText.tr(language, "Паролі не співпадають.", "Passwörter stimmen nicht überein.", "Passwords do not match.", "הסיסמאות אינן תואמות.", "Mots de passe différents.", "Пароли не совпадают.")
+                                    return@Button
+                                }
+                                if (!regChallenge.matches(regChallengeAnswer)) {
+                                    localError = humanCheckErrorMessage(language)
+                                    regChallenge = HumanChallenge.generate()
+                                    regChallengeAnswer = ""
                                     return@Button
                                 }
                                 onRegister(

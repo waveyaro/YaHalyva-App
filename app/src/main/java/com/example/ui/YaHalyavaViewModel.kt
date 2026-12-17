@@ -35,6 +35,8 @@ import com.example.data.model.GiveawayEntryEntity
 import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.HolidayEntity
 import com.example.data.model.HolidayTheme
+import com.example.data.model.LOCAL_FEEDBACK_ID_PREFIX
+import com.example.data.model.LocalFeedbackEntity
 import com.example.data.model.MenuItemEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SocialChannelEntity
@@ -45,15 +47,21 @@ import com.example.data.model.resolveActiveHolidayState
 import com.example.data.model.resolveEffectiveHoliday
 import com.example.firebase.CloudBookmarkEntry
 import com.example.firebase.CloudBookmarksRepository
+import com.example.firebase.FeedbackCategory
+import com.example.firebase.FeedbackEntry
+import com.example.firebase.FeedbackStatus
+import com.example.firebase.FeedbackType
 import com.example.firebase.PortalCloudContentRepository
 import com.example.firebase.PortalContentItem
 import com.example.firebase.PortalContentType
 import com.example.firebase.SocialAuthProfile
 import com.example.firebase.YaHalyavaAnalytics
 import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
 import com.example.ui.components.resolveModerationErrorMessage
 import java.util.Calendar
+import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -68,6 +76,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -330,6 +339,20 @@ class YaHalyavaViewModel(
 
     val allSubmissionsForAdmin: StateFlow<List<UserSubmissionEntity>> = repository.allUserSubmissions
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val currentUserLocalFeedback: StateFlow<List<FeedbackEntry>> = adminPrefs.userSessionId
+        .flatMapLatest { id ->
+            if (id == null) flowOf(emptyList()) else repository.observeLocalFeedbackForUser(id)
+        }
+        .map { list -> list.map { it.toFeedbackEntry() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allLocalFeedbackForAdmin: StateFlow<List<FeedbackEntry>> = repository.allLocalFeedback
+        .map { list -> list.map { it.toFeedbackEntry() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _lastLocalFeedbackSubmittedId = MutableStateFlow<String?>(null)
+    val lastLocalFeedbackSubmittedId: StateFlow<String?> = _lastLocalFeedbackSubmittedId.asStateFlow()
 
     val allGiveawaysForAdmin: StateFlow<List<GiveawayEntity>> = repository.allGiveaways
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -1794,6 +1817,138 @@ class YaHalyavaViewModel(
     fun clearUserAuthError() {
         _userAuthErrorKey.value = null
     }
+
+    fun clearLastLocalFeedbackSubmittedId() {
+        _lastLocalFeedbackSubmittedId.value = null
+    }
+
+    fun submitLocalFeedback(
+        type: FeedbackType,
+        category: FeedbackCategory,
+        title: String,
+        message: String,
+        appVersion: String
+    ) {
+        val user = currentUser.value ?: return
+        viewModelScope.launch {
+            repository.submitLocalFeedback(
+                userId = user.id,
+                type = type,
+                category = category,
+                title = title,
+                message = message,
+                appVersion = appVersion
+            ).onSuccess { insertedId ->
+                _lastLocalFeedbackSubmittedId.value = "$LOCAL_FEEDBACK_ID_PREFIX$insertedId"
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Дякуємо! Звернення збережено та доступне в Адмін-панелі цього пристрою.",
+                        de = "Danke! Feedback wurde lokal gespeichert und ist im Admin-Bereich sichtbar.",
+                        en = "Thank you! Feedback saved and visible in this device's Admin panel.",
+                        he = "תודה! המשוב נשמר וזמין בפאנל המנהל במכשיר זה.",
+                        fr = "Merci ! Retour enregistré et visible dans le panneau admin de cet appareil.",
+                        ru = "Спасибо! Отзыв сохранён и виден в Админ-панели на этом устройстве."
+                    )
+                )
+            }.onFailure { err ->
+                val modMsg = resolveModerationErrorMessage(err.message, language.value)
+                postStatusMessage(
+                    modMsg ?: PortalText.tr(
+                        language.value,
+                        uk = "Не вдалося зберегти звернення. Перевірте поля.",
+                        de = "Feedback konnte nicht gespeichert werden.",
+                        en = "Could not save feedback. Please check your fields.",
+                        he = "לא ניתן לשמור את המשוב.",
+                        fr = "Impossible d'enregistrer le retour.",
+                        ru = "Не удалось сохранить отзыв. Проверьте поля."
+                    )
+                )
+            }
+        }
+    }
+
+    fun updateOwnPendingLocalFeedback(
+        prefixedId: String,
+        type: FeedbackType,
+        category: FeedbackCategory,
+        title: String,
+        message: String,
+        appVersion: String
+    ) {
+        val user = currentUser.value ?: return
+        val localId = prefixedId.removePrefix(LOCAL_FEEDBACK_ID_PREFIX).toLongOrNull() ?: return
+        viewModelScope.launch {
+            repository.updateOwnPendingLocalFeedback(
+                userId = user.id,
+                feedbackId = localId,
+                type = type,
+                category = category,
+                title = title,
+                message = message,
+                appVersion = appVersion
+            ).onSuccess {
+                postStatusMessage(
+                    PortalText.tr(language.value, "Звернення оновлено.", "Feedback aktualisiert.", "Feedback updated.", "הפנייה עודכנה.", "Retour mis à jour.", "Обращение обновлено.")
+                )
+            }
+        }
+    }
+
+    fun deleteOwnLocalFeedback(prefixedId: String) {
+        val user = currentUser.value ?: return
+        val localId = prefixedId.removePrefix(LOCAL_FEEDBACK_ID_PREFIX).toLongOrNull() ?: return
+        viewModelScope.launch {
+            repository.deleteOwnLocalFeedback(user.id, localId).onSuccess {
+                postStatusMessage(
+                    PortalText.tr(language.value, "Звернення видалено.", "Eintrag gelöscht.", "Feedback deleted.", "הפנייה נמחקה.", "Retour supprimé.", "Обращение удалено.")
+                )
+            }
+        }
+    }
+
+    fun adminReviewLocalFeedback(
+        prefixedId: String,
+        status: FeedbackStatus,
+        adminNote: String
+    ) {
+        if (!isAdminAuthenticated.value) return
+        val localId = prefixedId.removePrefix(LOCAL_FEEDBACK_ID_PREFIX).toLongOrNull() ?: return
+        viewModelScope.launch {
+            if (repository.adminReviewLocalFeedback(localId, status, adminNote)) {
+                postStatusMessage(
+                    PortalText.tr(language.value, "Статус відгуку оновлено.", "Feedback-Status aktualisiert.", "Feedback review saved.", "סטטוס המשוב עודכן.", "Modération enregistrée.", "Статус отзыва обновлён.")
+                )
+            }
+        }
+    }
+
+    fun adminDeleteLocalFeedback(prefixedId: String) {
+        if (!isAdminAuthenticated.value) return
+        val localId = prefixedId.removePrefix(LOCAL_FEEDBACK_ID_PREFIX).toLongOrNull() ?: return
+        viewModelScope.launch {
+            repository.adminDeleteLocalFeedback(localId)
+            postStatusMessage(
+                PortalText.tr(language.value, "Відгук видалено.", "Feedback gelöscht.", "Feedback deleted.", "המשוב נמחק.", "Retour supprimé.", "Отзыв удалён.")
+            )
+        }
+    }
+
+    private fun LocalFeedbackEntity.toFeedbackEntry(): FeedbackEntry = FeedbackEntry(
+        id = "$LOCAL_FEEDBACK_ID_PREFIX$id",
+        userId = "local_$userId",
+        authorName = authorName,
+        authorEmail = authorContact,
+        type = type,
+        category = category,
+        title = title,
+        message = message,
+        appVersion = appVersion,
+        status = status,
+        adminNote = adminNote,
+        createdAt = Timestamp(Date(createdAt)),
+        updatedAt = Timestamp(Date(updatedAt))
+    )
 
     fun startUserRecovery(contact: String) {
         viewModelScope.launch {

@@ -78,6 +78,7 @@ import com.example.data.local.YaHalyavaRepository
 import com.example.data.model.DealCategory
 import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.HolidayTheme
+import com.example.data.model.LOCAL_FEEDBACK_ID_PREFIX
 import com.example.data.model.ThemeMode
 import com.example.fcm.CloudAlertCategory
 import com.example.fcm.YaHalyavaNotificationHelper
@@ -94,6 +95,7 @@ import com.example.firebase.YaHalyavaAnalytics
 import com.example.firebase.attemptAutoSignIn
 import com.example.firebase.authStateFlow
 import com.example.firebase.configureAppCheck
+import com.example.firebase.isFirebaseAuthConfigured
 import com.example.firebase.safeCreateCredentialManager
 import com.example.firebase.safeFirebaseAuth
 import com.example.firebase.signOutGoogle
@@ -268,6 +270,12 @@ fun YaHalyavaApp(
             .onFailure { YaHalyavaApplication.recordNonFatal("safeFirebaseAuth", it) }
             .getOrNull()
     }
+    val isFirebaseAuthReady = remember(appContext, firebaseAuth) {
+        firebaseAuth != null && isFirebaseAuthConfigured(appContext)
+    }
+    var returnToFeedbackAfterAuth by rememberSaveable { mutableStateOf(false) }
+    var userCabinetInitialTab by rememberSaveable { mutableIntStateOf(0) }
+    var userCabinetTabNonce by rememberSaveable { mutableIntStateOf(0) }
 
     val firebaseUserFlow = remember(firebaseAuth) {
         firebaseAuth?.authStateFlow() ?: flowOf<FirebaseUser?>(null)
@@ -346,6 +354,9 @@ fun YaHalyavaApp(
     val allUsersAdmin by viewModel.allUsersForAdmin.collectAsStateWithLifecycle()
     val allAdvertisersAdmin by viewModel.allAdvertisersForAdmin.collectAsStateWithLifecycle()
     val allSubmissionsAdmin by viewModel.allSubmissionsForAdmin.collectAsStateWithLifecycle()
+    val currentUserLocalFeedback by viewModel.currentUserLocalFeedback.collectAsStateWithLifecycle()
+    val allLocalFeedbackAdmin by viewModel.allLocalFeedbackForAdmin.collectAsStateWithLifecycle()
+    val lastLocalFeedbackSubmittedId by viewModel.lastLocalFeedbackSubmittedId.collectAsStateWithLifecycle()
     val allGiveawaysAdmin by viewModel.allGiveawaysForAdmin.collectAsStateWithLifecycle()
     val userAuthErrorKey by viewModel.userAuthErrorKey.collectAsStateWithLifecycle()
     val userRecoveryState by viewModel.userRecoveryState.collectAsStateWithLifecycle()
@@ -928,6 +939,15 @@ fun YaHalyavaApp(
                     }
 
                     composable(Routes.USER_CABINET) {
+                        LaunchedEffect(currentUser?.id, returnToFeedbackAfterAuth) {
+                            if (currentUser != null && returnToFeedbackAfterAuth) {
+                                returnToFeedbackAfterAuth = false
+                                navController.navigate(Routes.FEEDBACK) {
+                                    popUpTo(Routes.USER_CABINET) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
                         UserCabinetScreen(
                             language = language,
                             currentUser = currentUser,
@@ -974,77 +994,145 @@ fun YaHalyavaApp(
                                     launchSingleTop = true
                                 }
                             },
-                            onBack = { navController.popBackStack() }
+                            initialAuthTab = userCabinetInitialTab,
+                            initialAuthTabNonce = userCabinetTabNonce,
+                            returnToFeedbackHint = returnToFeedbackAfterAuth,
+                            onBack = {
+                                returnToFeedbackAfterAuth = false
+                                navController.popBackStack()
+                            }
                         )
                     }
 
                     composable(Routes.FEEDBACK) {
+                        val effectiveUserFeedbackState: CloudStreamState<List<FeedbackEntry>>? =
+                            remember(firebaseUser?.uid, userFeedbackState, currentUser?.id, currentUserLocalFeedback) {
+                                if (firebaseUser != null) {
+                                    when (val cloud = userFeedbackState) {
+                                        is CloudStreamState.Success -> CloudStreamState.Success(
+                                            (cloud.data + currentUserLocalFeedback)
+                                                .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+                                        )
+                                        else -> cloud
+                                    }
+                                } else if (currentUser != null) {
+                                    CloudStreamState.Success(currentUserLocalFeedback)
+                                } else {
+                                    null
+                                }
+                            }
+                        val effectiveLastSubmittedId = lastSubmittedFeedbackId ?: lastLocalFeedbackSubmittedId
                         FeedbackScreen(
                             language = language,
                             isGoogleSignedIn = firebaseUser != null,
                             googleDisplayName = firebaseUser?.displayName.orEmpty(),
                             googleEmail = firebaseUser?.email.orEmpty(),
                             localUser = currentUser,
-                            userFeedbackState = userFeedbackState,
+                            userFeedbackState = effectiveUserFeedbackState,
                             isSubmitting = isSubmittingFeedback,
-                            lastSubmittedId = lastSubmittedFeedbackId,
-                            onClearLastSubmitted = { feedbackVm?.clearLastSubmittedId() },
+                            lastSubmittedId = effectiveLastSubmittedId,
+                            onClearLastSubmitted = {
+                                feedbackVm?.clearLastSubmittedId()
+                                viewModel.clearLastLocalFeedbackSubmittedId()
+                            },
                             onSubmitFeedback = { authorName, authorEmail, type, category, title, message, appVersion ->
                                 YaHalyavaAnalytics.logFeedbackSubmitted(appContext, type.name)
-                                feedbackVm?.submitFeedback(
-                                    authorName = authorName,
-                                    authorEmail = authorEmail,
-                                    type = type,
-                                    category = category,
-                                    title = title,
-                                    message = message,
-                                    appVersion = appVersion,
-                                    successMessage = PortalText.tr(
-                                        language,
-                                        uk = "Дякуємо! Відгук збережено в Firestore для розгляду.",
-                                        de = "Danke! Feedback in Firestore gespeichert.",
-                                        en = "Thank you! Feedback submitted to Firestore for review.",
-                                        he = "תודה! המשוב נשמר ב-Firestore לבדיקה.",
-                                        fr = "Merci ! Retour enregistré dans Firestore.",
-                                        ru = "Спасибо! Отзыв сохранён в Firestore на рассмотрение."
+                                if (firebaseUser != null && feedbackVm != null) {
+                                    feedbackVm.submitFeedback(
+                                        authorName = authorName,
+                                        authorEmail = authorEmail,
+                                        type = type,
+                                        category = category,
+                                        title = title,
+                                        message = message,
+                                        appVersion = appVersion,
+                                        successMessage = PortalText.tr(
+                                            language,
+                                            uk = "Дякуємо! Відгук збережено в хмарі для розгляду.",
+                                            de = "Danke! Feedback in der Cloud gespeichert.",
+                                            en = "Thank you! Feedback submitted to the cloud for review.",
+                                            he = "תודה! המשוב נשמר בענן לבדיקה.",
+                                            fr = "Merci ! Retour enregistré dans le cloud.",
+                                            ru = "Спасибо! Отзыв сохранён в облаке на рассмотрение."
+                                        )
                                     )
-                                )
+                                } else if (currentUser != null) {
+                                    viewModel.submitLocalFeedback(
+                                        type = type,
+                                        category = category,
+                                        title = title,
+                                        message = message,
+                                        appVersion = appVersion
+                                    )
+                                }
                             },
                             onUpdatePendingFeedback = { feedbackId, type, category, title, message, appVersion ->
-                                feedbackVm?.updateOwnPendingFeedback(
-                                    feedbackId = feedbackId,
-                                    type = type,
-                                    category = category,
-                                    title = title,
-                                    message = message,
-                                    appVersion = appVersion,
-                                    successMessage = PortalText.tr(
-                                        language,
-                                        uk = "Звернення оновлено.",
-                                        de = "Feedback aktualisiert.",
-                                        en = "Feedback updated.",
-                                        he = "הפנייה עודכנה.",
-                                        fr = "Retour mis à jour.",
-                                        ru = "Обращение обновлено."
+                                if (feedbackId.startsWith(LOCAL_FEEDBACK_ID_PREFIX)) {
+                                    viewModel.updateOwnPendingLocalFeedback(
+                                        prefixedId = feedbackId,
+                                        type = type,
+                                        category = category,
+                                        title = title,
+                                        message = message,
+                                        appVersion = appVersion
                                     )
-                                )
+                                } else {
+                                    feedbackVm?.updateOwnPendingFeedback(
+                                        feedbackId = feedbackId,
+                                        type = type,
+                                        category = category,
+                                        title = title,
+                                        message = message,
+                                        appVersion = appVersion,
+                                        successMessage = PortalText.tr(
+                                            language,
+                                            uk = "Звернення оновлено.",
+                                            de = "Feedback aktualisiert.",
+                                            en = "Feedback updated.",
+                                            he = "הפנייה עודכנה.",
+                                            fr = "Retour mis à jour.",
+                                            ru = "Обращение обновлено."
+                                        )
+                                    )
+                                }
                             },
                             onDeleteFeedback = { feedbackId ->
-                                feedbackVm?.deleteFeedback(
-                                    feedbackId = feedbackId,
-                                    successMessage = PortalText.tr(
-                                        language,
-                                        uk = "Звернення видалено.",
-                                        de = "Eintrag gelöscht.",
-                                        en = "Feedback deleted.",
-                                        he = "הפנייה נמחקה.",
-                                        fr = "Retour supprimé.",
-                                        ru = "Обращение удалено."
+                                if (feedbackId.startsWith(LOCAL_FEEDBACK_ID_PREFIX)) {
+                                    viewModel.deleteOwnLocalFeedback(feedbackId)
+                                } else {
+                                    feedbackVm?.deleteFeedback(
+                                        feedbackId = feedbackId,
+                                        successMessage = PortalText.tr(
+                                            language,
+                                            uk = "Звернення видалено.",
+                                            de = "Eintrag gelöscht.",
+                                            en = "Feedback deleted.",
+                                            he = "הפנייה נמחקה.",
+                                            fr = "Retour supprimé.",
+                                            ru = "Обращение удалено."
+                                        )
                                     )
-                                )
+                                }
                             },
                             onShowMessage = viewModel::postStatusMessage,
-                            onBack = { navController.popBackStack() }
+                            onBack = { navController.popBackStack() },
+                            isFirebaseAuthReady = isFirebaseAuthReady,
+                            onOpenUserLogin = {
+                                userCabinetInitialTab = 0
+                                userCabinetTabNonce += 1
+                                returnToFeedbackAfterAuth = true
+                                navController.navigate(Routes.USER_CABINET) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenUserRegister = {
+                                userCabinetInitialTab = 1
+                                userCabinetTabNonce += 1
+                                returnToFeedbackAfterAuth = true
+                                navController.navigate(Routes.USER_CABINET) {
+                                    launchSingleTop = true
+                                }
+                            }
                         )
                     }
 
@@ -1268,35 +1356,44 @@ fun YaHalyavaApp(
                                     }
                                 },
                                 adminFeedbackState = adminFeedbackState,
+                                localAdminFeedback = allLocalFeedbackAdmin,
                                 onReviewFeedback = { feedbackId, status, adminNote ->
-                                    feedbackVm?.reviewFeedbackAsAdmin(
-                                        feedbackId = feedbackId,
-                                        status = status,
-                                        adminNote = adminNote,
-                                        successMessage = PortalText.tr(
-                                            language,
-                                            uk = "Статус відгуку оновлено.",
-                                            de = "Feedback-Status aktualisiert.",
-                                            en = "Feedback review saved.",
-                                            he = "סטטוס המשוב עודכן.",
-                                            fr = "Modération enregistrée.",
-                                            ru = "Статус отзыва обновлён."
+                                    if (feedbackId.startsWith(LOCAL_FEEDBACK_ID_PREFIX)) {
+                                        viewModel.adminReviewLocalFeedback(feedbackId, status, adminNote)
+                                    } else {
+                                        feedbackVm?.reviewFeedbackAsAdmin(
+                                            feedbackId = feedbackId,
+                                            status = status,
+                                            adminNote = adminNote,
+                                            successMessage = PortalText.tr(
+                                                language,
+                                                uk = "Статус відгуку оновлено.",
+                                                de = "Feedback-Status aktualisiert.",
+                                                en = "Feedback review saved.",
+                                                he = "סטטוס המשוב עודכן.",
+                                                fr = "Modération enregistrée.",
+                                                ru = "Статус отзыва обновлён."
+                                            )
                                         )
-                                    )
+                                    }
                                 },
                                 onDeleteFeedback = { feedbackId ->
-                                    feedbackVm?.deleteFeedback(
-                                        feedbackId = feedbackId,
-                                        successMessage = PortalText.tr(
-                                            language,
-                                            uk = "Відгук видалено.",
-                                            de = "Feedback gelöscht.",
-                                            en = "Feedback deleted.",
-                                            he = "המשוב נמחק.",
-                                            fr = "Retour supprimé.",
-                                            ru = "Отзыв удалён."
+                                    if (feedbackId.startsWith(LOCAL_FEEDBACK_ID_PREFIX)) {
+                                        viewModel.adminDeleteLocalFeedback(feedbackId)
+                                    } else {
+                                        feedbackVm?.deleteFeedback(
+                                            feedbackId = feedbackId,
+                                            successMessage = PortalText.tr(
+                                                language,
+                                                uk = "Відгук видалено.",
+                                                de = "Feedback gelöscht.",
+                                                en = "Feedback deleted.",
+                                                he = "המשוב נמחק.",
+                                                fr = "Retour supprimé.",
+                                                ru = "Отзыв удалён."
+                                            )
                                         )
-                                    )
+                                    }
                                 },
                                 adminAiDraftState = adminAiDraftState,
                                 onGenerateAdminDealCopy = { title, brand, url, promo ->

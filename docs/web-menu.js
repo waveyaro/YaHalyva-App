@@ -1,6 +1,14 @@
 (() => {
   const S = () => window.YaHalyavaStore;
   const expandedMenuKeys = {};
+  const FEEDBACK_COOLDOWN_MS = 15000;
+  let lastFeedbackSubmitAt = 0;
+
+  function fallbackHumanChallenge() {
+    const left = 3 + Math.floor(Math.random() * 14);
+    const right = 2 + Math.floor(Math.random() * 12);
+    return { prompt: `${left} + ${right} = ?`, answer: left + right };
+  }
 
   function openModal(title, renderFn) {
     const modal = document.getElementById("adminModal");
@@ -100,18 +108,122 @@
   function openFeedbackModal(ctx) {
     const st = S();
     const lang = ctx.lang;
-    const u = ctx.state.currentUser;
+    const rawUser = ctx.state.currentUser;
+    const listedUser = rawUser && Array.isArray(ctx.state.usersList)
+      ? ctx.state.usersList.find((item) => String(item.id) === String(rawUser.id))
+      : null;
+    const u = listedUser || rawUser;
+
     openModal(st.tr(lang, "Повідомити про помилку / Ідея", "Feedback & Ideen", "Report a Bug / Idea", "Сообщить об ошибке / Идея"), (body, close) => {
-      const recent = (st.local.feedbackItems || []).slice(0, 5);
+      if (!u) {
+        body.innerHTML = `
+          <div class="feedback-auth-gate">
+            <strong>🔒 ${st.escapeHtml(st.tr(lang,
+              "Потрібна реєстрація або вхід",
+              "Registrierung oder Anmeldung erforderlich",
+              "Sign in or register required",
+              "Нужна регистрация или вход"
+            ))}</strong>
+            <p>${st.escapeHtml(st.tr(lang,
+              "Щоб захистити форму від ботів і спаму, надсилати повідомлення можуть лише зареєстровані користувачі (за Email або номером телефону). Після входу форма відкриється автоматично.",
+              "Um Spam und Bots zu verhindern, können nur registrierte Nutzer (per E-Mail oder Telefon) schreiben.",
+              "To prevent bots and spam, only registered users (via Email or phone number) can send feedback.",
+              "Чтобы защитить форму от ботов и спама, писать могут только зарегистрированные пользователи (по Email или номеру телефона). После входа форма откроется автоматически."
+            ))}</p>
+            <div class="feedback-auth-actions">
+              <button class="primary-btn focusable" id="fbGoRegisterBtn" type="button">${st.escapeHtml(st.tr(lang,
+                "Зареєструватися (Email / телефон)",
+                "Registrieren (E-Mail / Telefon)",
+                "Register (Email / Phone)",
+                "Зарегистрироваться (Email / телефон)"
+              ))}</button>
+              <button class="secondary-btn focusable" id="fbGoLoginBtn" type="button">${st.escapeHtml(st.tr(lang,
+                "Увійти",
+                "Anmelden",
+                "Sign in",
+                "Войти"
+              ))}</button>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Скасувати", "Abbrechen", "Cancel", "Отмена")}</button>
+          </div>
+        `;
+        body.querySelector("[data-close-m]").onclick = close;
+        body.querySelector("#fbGoRegisterBtn").onclick = () => {
+          close();
+          if (typeof ctx.openUserAuthForFeedback === "function") {
+            ctx.openUserAuthForFeedback("register");
+          } else {
+            ctx.state.userAuthTab = "register";
+            ctx.state.nav = "user";
+            ctx.render({ refreshUser: true, refreshAdmin: false });
+          }
+        };
+        body.querySelector("#fbGoLoginBtn").onclick = () => {
+          close();
+          if (typeof ctx.openUserAuthForFeedback === "function") {
+            ctx.openUserAuthForFeedback("login");
+          } else {
+            ctx.state.userAuthTab = "login";
+            ctx.state.nav = "user";
+            ctx.render({ refreshUser: true, refreshAdmin: false });
+          }
+        };
+        return;
+      }
+
+      if (u.isActive === false) {
+        body.innerHTML = `
+          <div class="feedback-auth-gate">
+            <strong>⛔ ${st.escapeHtml(st.tr(lang,
+              "Акаунт заблоковано",
+              "Konto gesperrt",
+              "Account blocked",
+              "Аккаунт заблокирован"
+            ))}</strong>
+            <p>${st.escapeHtml(st.tr(lang,
+              "Надсилання звернень тимчасово обмежено для цього акаунту.",
+              "Das Senden von Feedback ist für dieses Konto derzeit gesperrt.",
+              "Submitting feedback is currently disabled for this account.",
+              "Отправка обращений временно ограничена для этого аккаунта."
+            ))}</p>
+          </div>
+          <div class="modal-actions">
+            <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+          </div>
+        `;
+        body.querySelector("[data-close-m]").onclick = close;
+        return;
+      }
+
+      const makeChallenge = () => (typeof ctx.generateHumanChallenge === "function" ? ctx.generateHumanChallenge() : fallbackHumanChallenge());
+      let challenge = makeChallenge();
+      const authorContact = [u.email, u.phone].filter(Boolean).join(" • ");
+      const authChannel = (u.email && u.phone) ? "EMAIL_PHONE" : (u.phone ? "PHONE" : "EMAIL");
+      const channelBadge = authChannel === "EMAIL_PHONE"
+        ? "Email / Тел"
+        : (authChannel === "PHONE" ? st.tr(lang, "Телефон", "Telefon", "Phone", "Телефон") : "Email");
+      const recent = (st.local.feedbackItems || [])
+        .filter((f) => f.authorUserId != null && String(f.authorUserId) === String(u.id))
+        .slice(0, 5);
+
       body.innerHTML = `
-        <p style="margin:0;color:var(--text-muted);font-size:0.88em;">
+        <p style="margin:0;color:var(--text-muted);font-size:0.86em;">
           ${st.escapeHtml(st.tr(lang,
-            "Звернення одразу з'явиться в Адмін-панелі у вкладці «Відгуки» цього браузера.",
-            "Nachrichten erscheinen direkt im Admin-Tab «Feedback».",
-            "Your message appears immediately in the Admin panel's Feedback tab.",
-            "Обращение сразу появится в Админ-панели во вкладке «Отзывы»."
+            "Звернення збережеться в цьому браузері та з'явиться в Адмін-панелі у вкладці «Відгуки».",
+            "Nachrichten werden in diesem Browser gespeichert und erscheinen im Admin-Tab «Feedback».",
+            "Your message is saved in this browser and appears in the Admin panel's Feedback tab.",
+            "Обращение сохранится в этом браузере и появится в Админ-панели во вкладке «Отзывы»."
           ))}
         </p>
+        <div class="feedback-author-bar">
+          <div>
+            <strong>👤 ${st.escapeHtml(u.fullName || authorContact || "Користувач")}</strong>
+            ${authorContact ? `<div><span>${st.escapeHtml(authorContact)}</span></div>` : ""}
+          </div>
+          <span class="device-pill">${st.escapeHtml(channelBadge)}</span>
+        </div>
         <div class="form-grid">
           <div class="form-field">
             <label for="fbType">${st.tr(lang, "Тип", "Typ", "Type", "Тип")}</label>
@@ -122,13 +234,28 @@
             </select>
           </div>
           <div class="form-field">
-            <label for="fbAuthor">${st.tr(lang, "Ім'я або контакт", "Name / Kontakt", "Name or contact", "Имя или контакт")}</label>
-            <input id="fbAuthor" type="text" value="${st.escapeHtml(u ? (u.fullName || u.email || "") : "")}" placeholder="Email / Telegram" />
+            <label for="fbTitle">${st.tr(lang, "Заголовок (необов'язково)", "Betreff (optional)", "Title (optional)", "Заголовок (необязательно)")}</label>
+            <input id="fbTitle" type="text" maxlength="120" placeholder="${st.escapeHtml(st.tr(lang, "Коротко про суть...", "Kurz zusammengefasst...", "Short summary...", "Коротко о сути..."))}" />
           </div>
         </div>
         <div class="form-field">
-          <label for="fbMsg">${st.tr(lang, "Повідомлення", "Nachricht", "Message", "Сообщение")}</label>
-          <textarea id="fbMsg" rows="3" placeholder="${st.escapeHtml(st.tr(lang, "Опишіть ідею або проблему...", "Beschreiben Sie...", "Describe your idea or issue...", "Опишите идею или проблему..."))}"></textarea>
+          <label for="fbMsg">${st.tr(lang, "Повідомлення (від 10 символів)", "Nachricht (mind. 10 Zeichen)", "Message (min 10 chars)", "Сообщение (от 10 символов)")}</label>
+          <textarea id="fbMsg" rows="4" maxlength="1500" placeholder="${st.escapeHtml(st.tr(lang, "Опишіть ідею або проблему...", "Beschreiben Sie...", "Describe your idea or issue...", "Опишите идею или проблему..."))}"></textarea>
+        </div>
+        <div class="hp-trap" aria-hidden="true">
+          <label for="fbWebsiteHp">Website</label>
+          <input id="fbWebsiteHp" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+        <div class="human-check-box">
+          <div class="human-check-head">
+            <strong>🛡️ ${st.escapeHtml(st.tr(lang, "Перевірка: ви людина?", "Sicherheitsfrage", "Human check", "Проверка: вы человек?"))}</strong>
+          </div>
+          <p class="human-check-hint">${st.escapeHtml(st.tr(lang, "Розв'яжіть простий приклад для захисту від ботів:", "Lösen Sie die Aufgabe gegen Bots:", "Solve the quick math check to block bots:", "Решите простой пример для защиты от ботов:"))}</p>
+          <div class="human-check-row">
+            <span class="human-check-q" id="fbCaptchaQ">${st.escapeHtml(challenge.prompt)}</span>
+            <input class="human-check-input" id="fbCaptchaInput" type="text" inputmode="numeric" autocomplete="off" placeholder="${st.escapeHtml(st.tr(lang, "Відповідь", "Antwort", "Answer", "Ответ"))}" />
+            <button class="human-check-refresh focusable" id="fbCaptchaRefresh" type="button" aria-label="${st.escapeHtml(st.tr(lang, "Оновити приклад", "Neue Aufgabe", "Refresh question", "Обновить пример"))}">↻</button>
+          </div>
         </div>
         <div class="modal-actions">
           <button class="primary-btn" id="fbSendBtn" type="button">${st.tr(lang, "Надіслати", "Senden", "Send", "Отправить")}</button>
@@ -136,12 +263,12 @@
         </div>
         ${recent.length ? `
           <div class="menu-sub-divider"></div>
-          <strong style="font-size:0.9em;">${st.tr(lang, "Останні звернення", "Letzte Meldungen", "Recent submissions", "Последние обращения")} (${recent.length})</strong>
+          <strong style="font-size:0.9em;">${st.tr(lang, "Ваші останні звернення", "Ihre letzten Meldungen", "Your recent submissions", "Ваши последние обращения")} (${recent.length})</strong>
           <div class="stack-sm">
             ${recent.map((f) => `
               <div class="tool-result-item">
                 <div class="tool-result-top">
-                  <strong>${st.escapeHtml(f.type === "BUG" ? "🐞" : (f.type === "PARTNER" ? "🤝" : "💡"))} ${st.escapeHtml(f.author || "Гість")}</strong>
+                  <strong>${st.escapeHtml(f.type === "BUG" ? "🐞" : (f.type === "PARTNER" ? "🤝" : "💡"))} ${st.escapeHtml(f.title || f.author || "Користувач")}</strong>
                   <span class="status-pill st-${st.escapeHtml((f.status || "NEW").toLowerCase())}">${st.escapeHtml(f.status || "NEW")}</span>
                 </div>
                 <span style="font-size:0.86em;">${st.escapeHtml(f.message)}</span>
@@ -152,18 +279,78 @@
         ` : ""}
       `;
       body.querySelector("[data-close-m]").onclick = close;
+      const refreshChallenge = () => {
+        challenge = makeChallenge();
+        const qEl = body.querySelector("#fbCaptchaQ");
+        const inEl = body.querySelector("#fbCaptchaInput");
+        if (qEl) qEl.textContent = challenge.prompt;
+        if (inEl) inEl.value = "";
+      };
+      body.querySelector("#fbCaptchaRefresh").onclick = refreshChallenge;
+
       body.querySelector("#fbSendBtn").onclick = () => {
+        const hpVal = body.querySelector("#fbWebsiteHp").value.trim();
+        if (hpVal) {
+          close();
+          return;
+        }
+        const now = Date.now();
+        const waitMs = FEEDBACK_COOLDOWN_MS - (now - lastFeedbackSubmitAt);
+        if (waitMs > 0) {
+          const secs = Math.ceil(waitMs / 1000);
+          ctx.showToast(st.tr(lang,
+            `Зачекайте ${secs} сек. перед наступним зверненням`,
+            `Bitte warten Sie ${secs} Sek.`,
+            `Please wait ${secs}s before sending again`,
+            `Подождите ${secs} сек. перед следующим обращением`
+          ));
+          return;
+        }
+        const freshListed = Array.isArray(ctx.state.usersList)
+          ? ctx.state.usersList.find((item) => String(item.id) === String(u.id))
+          : null;
+        if ((freshListed && freshListed.isActive === false) || u.isActive === false) {
+          ctx.showToast(st.tr(lang, "Акаунт заблоковано", "Konto gesperrt", "Account blocked", "Аккаунт заблокирован"));
+          close();
+          return;
+        }
+        const title = body.querySelector("#fbTitle").value.trim();
         const msg = body.querySelector("#fbMsg").value.trim();
-        if (!msg) { ctx.showToast(st.tr(lang, "Напишіть повідомлення", "Bitte Nachricht eingeben", "Please write a message", "Напишите сообщение")); return; }
+        if (title.length > 120) {
+          ctx.showToast(st.tr(lang, "Заголовок занадто довгий (до 120 символів)", "Betreff zu lang (max. 120)", "Title too long (max 120)", "Заголовок слишком длинный (до 120 символов)"));
+          return;
+        }
+        if (msg.length < 10) {
+          ctx.showToast(st.tr(lang, "Напишіть щонайменше 10 символів", "Mindestens 10 Zeichen eingeben", "Please write at least 10 characters", "Напишите минимум 10 символов"));
+          return;
+        }
+        if (msg.length > 1500) {
+          ctx.showToast(st.tr(lang, "Повідомлення занадто довге (до 1500 символів)", "Nachricht zu lang (max. 1500)", "Message too long (max 1500)", "Сообщение слишком длинное (до 1500 символов)"));
+          return;
+        }
+        const rawAns = body.querySelector("#fbCaptchaInput").value.trim();
+        if (!/^-?\d+$/.test(rawAns) || Number(rawAns) !== challenge.answer) {
+          refreshChallenge();
+          body.querySelector("#fbCaptchaInput").focus();
+          ctx.showToast(st.tr(lang, "Невірна відповідь перевірки — спробуйте ще раз", "Falsche Antwort — bitte erneut versuchen", "Incorrect verification answer — try again", "Неверный ответ проверки — попробуйте ещё раз"));
+          return;
+        }
+        const rawType = body.querySelector("#fbType").value;
+        const safeType = (rawType === "BUG" || rawType === "PARTNER" || rawType === "IDEA") ? rawType : "IDEA";
         st.upsertInLocal("feedbackItems", "id", {
           id: st.makeId("fb"),
-          type: body.querySelector("#fbType").value,
-          author: body.querySelector("#fbAuthor").value.trim() || "Гість",
+          authorUserId: u.id,
+          author: u.fullName || u.email || u.phone || "Користувач",
+          authorContact,
+          authChannel,
+          type: safeType,
+          title,
           message: msg,
           status: "NEW",
           adminReply: "",
-          createdAt: Date.now()
+          createdAt: now
         });
+        lastFeedbackSubmitAt = now;
         ctx.showToast(st.tr(lang, "Дякуємо! Звернення збережено.", "Danke! Gesendet.", "Thank you! Submitted.", "Спасибо! Обращение сохранено."));
         close();
         ctx.render({ refreshUser: false, refreshAdmin: true });
@@ -214,8 +401,8 @@
               <input id="ordCompany" type="text" value="${st.escapeHtml(u ? (u.fullName || "") : "")}" />
             </div>
             <div class="form-field">
-              <label for="ordEmail">Email / Telegram</label>
-              <input id="ordEmail" type="text" value="${st.escapeHtml(u ? (u.email || "") : "")}" />
+              <label for="ordEmail">Email / Телефон / Telegram</label>
+              <input id="ordEmail" type="text" value="${st.escapeHtml(u ? (u.email || u.phone || "") : "")}" />
             </div>
             <div class="form-field">
               <label for="ordTitle">${st.tr(lang, "Заголовок реклами", "Anzeigentitel", "Ad headline", "Заголовок рекламы")}</label>
@@ -287,7 +474,11 @@
             ${list.map((g) => {
               const key = g.syncKey || g.id;
               const entries = (st.local.giveawayEntries || []).filter((e) => e.giveawayKey === key);
-              const joined = u && entries.some((e) => e.userEmail === u.email);
+              const joined = Boolean(u && entries.some((e) =>
+                (e.userId != null && u.id != null && String(e.userId) === String(u.id)) ||
+                (u.email && e.userEmail && e.userEmail.toLowerCase() === u.email.toLowerCase()) ||
+                (!u.email && u.phone && e.contactInfo && e.contactInfo === u.phone)
+              ));
               return `
                 <div class="tool-result-item">
                   <div class="tool-result-top">
@@ -333,8 +524,9 @@
             st.upsertInLocal("giveawayEntries", "id", {
               id: st.makeId("gwe"),
               giveawayKey: gKey,
+              userId: ctx.state.currentUser.id || "",
               userEmail: ctx.state.currentUser.email || "",
-              userName: ctx.state.currentUser.fullName || "Учасник",
+              userName: ctx.state.currentUser.fullName || ctx.state.currentUser.phone || "Учасник",
               contactInfo: ctx.state.currentUser.phone || ctx.state.currentUser.email || "",
               createdAt: Date.now()
             });

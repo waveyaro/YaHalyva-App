@@ -86,6 +86,23 @@ jobs:
           echo "SIGNING_SHA256=$SHA256" >> "$GITHUB_ENV"
           echo "Restored debug.keystore (SHA-1: $SHA1, SHA-256: $SHA256)"
 
+      - name: Restore Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_SECRET: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -s app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON_SECRET" ]; then
+            if printf '%s' "$GOOGLE_SERVICES_JSON_SECRET" | grep -q 'project_info'; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_SECRET" > app/google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON_SECRET" | tr -d '[:space:]' | base64 -d > app/google-services.json
+            fi
+          fi
+          if [ ! -s app/google-services.json ]; then
+            echo "::warning::app/google-services.json is missing from this build. Google Sign-In and cloud sync will be disabled in the APK. Commit app/google-services.json or add GOOGLE_SERVICES_JSON in GitHub Actions secrets."
+          else
+            echo "Found app/google-services.json ($(stat -c%s app/google-services.json) bytes)"
+          fi
+
       - name: Make gradlew executable
         run: chmod +x gradlew
 

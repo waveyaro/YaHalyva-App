@@ -23,13 +23,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -50,6 +53,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -67,6 +71,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.model.AccountAccessStatus
+import com.example.data.model.AccountModerationHelper
+import com.example.data.model.LOCAL_FEEDBACK_ID_PREFIX
 import com.example.data.model.PortalLanguage
 import com.example.data.model.UserAccountEntity
 import com.example.firebase.FeedbackCategory
@@ -74,11 +81,16 @@ import com.example.firebase.FeedbackEntry
 import com.example.firebase.FeedbackRepository
 import com.example.firebase.FeedbackStatus
 import com.example.firebase.FeedbackType
+import com.example.firebase.isFirebaseAuthConfigured
 import com.example.firebase.onGoogleSignInClicked
 import com.example.firebase.safeCreateCredentialManager
 import com.example.ui.CloudStreamState
 import com.example.ui.PortalText
+import com.example.ui.components.HumanChallenge
+import com.example.ui.components.HumanCheckCard
 import com.example.ui.components.YarovoyStudioFooter
+import com.example.ui.components.humanCheckErrorMessage
+import com.example.ui.components.resolveModerationErrorMessage
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
@@ -116,21 +128,34 @@ fun FeedbackScreen(
     onDeleteFeedback: (String) -> Unit,
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isFirebaseAuthReady: Boolean = true,
+    onOpenUserLogin: () -> Unit = {},
+    onOpenUserRegister: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { safeCreateCredentialManager(context) }
+    val canUseGoogleAuth = remember(context, isFirebaseAuthReady) {
+        isFirebaseAuthReady && isFirebaseAuthConfigured(context)
+    }
 
     var selectedType by rememberSaveable { mutableStateOf(FeedbackType.ISSUE) }
     var selectedCategory by rememberSaveable { mutableStateOf(FeedbackCategory.UI_UX) }
     var titleInput by rememberSaveable { mutableStateOf("") }
     var messageInput by rememberSaveable { mutableStateOf("") }
     var validationError by remember { mutableStateOf<String?>(null) }
+    var humanChallenge by remember { mutableStateOf(HumanChallenge.generate()) }
+    var humanAnswer by remember { mutableStateOf("") }
+    var lastSubmitMillis by rememberSaveable { mutableLongStateOf(0L) }
 
     var editingEntry by remember { mutableStateOf<FeedbackEntry?>(null) }
     var deletingEntry by remember { mutableStateOf<FeedbackEntry?>(null) }
     var isSigningIn by remember { mutableStateOf(false) }
+
+    val localAccessStatus = localUser?.accessStatus()
+    val isLocalUserBlocked = !isGoogleSignedIn && localUser != null && localAccessStatus != AccountAccessStatus.ACTIVE
+    val isSignedInForFeedback = isGoogleSignedIn || (localUser != null && localAccessStatus == AccountAccessStatus.ACTIVE)
 
     val resolvedAuthorName = remember(localUser, googleDisplayName, googleEmail) {
         localUser?.fullName?.takeIf { it.isNotBlank() }
@@ -141,6 +166,15 @@ fun FeedbackScreen(
     val resolvedAuthorEmail = remember(googleEmail, localUser) {
         googleEmail.ifBlank { localUser?.email.orEmpty() }
     }
+    val resolvedAuthorContact = remember(googleEmail, localUser, isGoogleSignedIn) {
+        if (isGoogleSignedIn && googleEmail.isNotBlank()) {
+            googleEmail
+        } else {
+            listOf(localUser?.email.orEmpty().trim(), localUser?.phone.orEmpty().trim())
+                .filter { it.isNotBlank() }
+                .joinToString(" • ")
+        }
+    }
     val appVersionLabel = remember {
         "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
     }
@@ -149,6 +183,9 @@ fun FeedbackScreen(
         if (lastSubmittedId != null) {
             titleInput = ""
             messageInput = ""
+            humanAnswer = ""
+            humanChallenge = HumanChallenge.generate()
+            lastSubmitMillis = System.currentTimeMillis()
             validationError = null
             onClearLastSubmitted()
         }
@@ -203,7 +240,7 @@ fun FeedbackScreen(
                     )
                 }
 
-                if (isGoogleSignedIn) {
+                if (isSignedInForFeedback) {
                     Surface(
                         shape = RoundedCornerShape(99.dp),
                         color = EmeraldSecondary.copy(alpha = 0.14f),
@@ -283,12 +320,12 @@ fun FeedbackScreen(
                             Text(
                                 text = PortalText.tr(
                                     language,
-                                    uk = "Повідомляйте про помилки або пропонуйте нові функції. Усі звернення зберігаються в хмарі та розглядаються адміністратором.",
-                                    de = "Melden Sie Fehler oder schlagen Sie neue Funktionen vor. Alle Einträge werden für das Admin-Team gespeichert.",
-                                    en = "Report issues or suggest new features. Every submission is saved to our cloud queue for administrator review.",
-                                    he = "דווחו על תקלות או הציעו רעיונות חדשים. כל הפניות נשמרות בענן לבדיקת המנהלים.",
-                                    fr = "Signalez un bug ou proposez une fonctionnalité. Chaque retour est transmis à l'équipe admin.",
-                                    ru = "Сообщайте об ошибках или предлагайте идеи. Все обращения сохраняются в облаке для проверки администратором."
+                                    uk = "Повідомляйте про помилки або пропонуйте нові функції. Вхід через Google синхронізує звернення в хмарі, а вхід по Email чи телефону зберігає їх у додатку для адміністратора.",
+                                    de = "Melden Sie Fehler oder schlagen Sie neue Funktionen vor. Google synchronisiert in der Cloud; E-Mail/Telefon speichert lokal für den Admin.",
+                                    en = "Report issues or suggest features. Google syncs to the cloud; Email or Phone accounts save directly on this device for admin review.",
+                                    he = "דווחו על תקלות או הציעו רעיונות. Google מסנכרן לענן; אימייל או טלפון נשמרים במכשיר לבדיקת מנהל.",
+                                    fr = "Signalez un bug ou proposez une idée. Google synchronise dans le cloud ; e-mail/téléphone enregistre sur cet appareil.",
+                                    ru = "Сообщайте об ошибках или предлагайте идеи. Вход через Google синхронизирует обращения в облаке, а по Email или телефону — сохраняет в приложении для администратора."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -297,7 +334,45 @@ fun FeedbackScreen(
                     }
                 }
 
-                if (!isGoogleSignedIn) {
+                if (isLocalUserBlocked && localUser != null) {
+                    item(key = "feedback_blocked_gate") {
+                        val blockKey = if (localAccessStatus == AccountAccessStatus.TEMP_BANNED && localUser.banUntilMillis != null) {
+                            AccountModerationHelper.encodeTempBanError(localUser.banUntilMillis, localUser.banReason)
+                        } else {
+                            AccountModerationHelper.encodePermanentBlockError(localUser.banReason)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("feedback_blocked_card")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Rounded.Block, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                Text(
+                                    text = resolveModerationErrorMessage(blockKey, language)
+                                        ?: PortalText.tr(
+                                            language,
+                                            uk = "Надсилання відгуків для цього акаунту обмежено адміністратором.",
+                                            de = "Feedback ist für dieses Konto gesperrt.",
+                                            en = "Feedback submission is restricted for this account.",
+                                            he = "שליחת משוב חסומה עבור חשבון זה.",
+                                            fr = "L'envoi de retours est restreint pour ce compte.",
+                                            ru = "Отправка отзывов для этого аккаунта ограничена администратором."
+                                        ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    }
+                } else if (!isSignedInForFeedback) {
                     item(key = "feedback_auth_gate") {
                         Surface(
                             shape = RoundedCornerShape(18.dp),
@@ -323,12 +398,12 @@ fun FeedbackScreen(
                                     Text(
                                         text = PortalText.tr(
                                             language,
-                                            uk = "Вхід через Google для надсилання відгуку",
-                                            de = "Google-Anmeldung erforderlich",
-                                            en = "Sign in with Google to Submit Feedback",
-                                            he = "נדרשת כניסה עם Google לשליחת משוב",
-                                            fr = "Connexion Google requise",
-                                            ru = "Войдите через Google для отправки отзыва"
+                                            uk = "Реєстрація для надсилання відгуку",
+                                            de = "Anmeldung für Feedback erforderlich",
+                                            en = "Register or Sign In to Write Feedback",
+                                            he = "נדרשת הרשמה או כניסה לשליחת משוב",
+                                            fr = "Inscription requise pour écrire",
+                                            ru = "Войдите или зарегистрируйтесь, чтобы написать"
                                         ),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
@@ -338,76 +413,154 @@ fun FeedbackScreen(
                                 Text(
                                     text = PortalText.tr(
                                         language,
-                                        uk = "Для захисту від спаму та відстеження статусу відповіді адміністратора підтвердьте акаунт через Google.",
-                                        de = "Melden Sie sich mit Google an, um Berichte zu senden und den Bearbeitungsstatus live zu verfolgen.",
-                                        en = "Only registered users with a verified Google session can submit reports and track live admin review status.",
-                                        he = "רק משתמשים רשומים עם חשבון Google מאומת יכולים לשלוח משוב ולעקוב אחר סטטוס הטיפול.",
-                                        fr = "Connectez-vous avec Google pour envoyer un retour et suivre la réponse de l'administrateur.",
-                                        ru = "Войдите через Google, чтобы отправлять отчёты об ошибках, идеи и отслеживать статус ответа администратора."
+                                        uk = "Щоб ми бачили, що пише реальна людина, а не бот, створіть акаунт по Email, номеру телефону або увійдіть через Google. Після входу ви одразу повернетеся сюди.",
+                                        de = "Damit wir echte Nutzer von Bots unterscheiden können, melden Sie sich per E-Mail, Telefon oder Google an.",
+                                        en = "To keep bots and spam out, please register or sign in with Email, Phone, or Google. You will return here automatically.",
+                                        he = "כדי להגן מפני בוטים וספאם, הירשמו או התחברו באמצעות אימייל, טלפון או Google.",
+                                        fr = "Pour éviter les bots et le spam, inscrivez-vous ou connectez-vous par e-mail, téléphone ou Google.",
+                                        ru = "Чтобы отличить реальных людей от ботов, зарегистрируйтесь или войдите по Email, номеру телефона или через Google. После входа вы сразу вернётесь сюда."
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
                                 Button(
-                                    onClick = {
-                                        isSigningIn = true
-                                        onGoogleSignInClicked(
-                                            context = context,
-                                            credentialManager = credentialManager,
-                                            onAuthSuccess = {
-                                                isSigningIn = false
-                                                onShowMessage(
-                                                    PortalText.tr(
-                                                        language,
-                                                        uk = "Вхід виконано! Тепер можна надіслати відгук.",
-                                                        de = "Angemeldet! Sie können jetzt Feedback senden.",
-                                                        en = "Signed in! You can now submit feedback.",
-                                                        he = "התחברת בהצלחה! כעת ניתן לשלוח משוב.",
-                                                        fr = "Connecté ! Vous pouvez envoyer votre retour.",
-                                                        ru = "Вход выполнен! Теперь можно отправить отзыв."
-                                                    )
-                                                )
-                                            },
-                                            onAuthError = { err ->
-                                                isSigningIn = false
-                                                onShowMessage(err)
-                                            },
-                                            scope = scope,
-                                            onAuthCancelled = {
-                                                isSigningIn = false
-                                            }
-                                        )
-                                    },
-                                    enabled = !isSigningIn,
+                                    onClick = onOpenUserRegister,
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary),
+                                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(50.dp)
-                                        .testTag("feedback_google_signin_button")
+                                        .testTag("feedback_register_email_phone_button")
                                 ) {
-                                    if (isSigningIn) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(20.dp),
-                                            color = MaterialTheme.colorScheme.onSecondary,
-                                            strokeWidth = 2.dp
-                                        )
-                                    } else {
-                                        Text(
-                                            text = PortalText.tr(
-                                                language,
-                                                uk = "Увійти через Google",
-                                                de = "Mit Google anmelden",
-                                                en = "Sign in with Google",
-                                                he = "התחבר עם Google",
-                                                fr = "Se connecter avec Google",
-                                                ru = "Войти через Google"
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSecondary,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                    Icon(
+                                        imageVector = Icons.Rounded.PersonAdd,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Зареєструватися (Email / телефон)",
+                                            de = "Registrieren (E-Mail / Telefon)",
+                                            en = "Register (Email / Phone)",
+                                            he = "הרשמה (אימייל / טלפון)",
+                                            fr = "S'inscrire (E-mail / téléphone)",
+                                            ru = "Зарегистрироваться (Email / телефон)"
+                                        ),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = onOpenUserLogin,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("feedback_login_email_phone_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Email,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Увійти (Email / телефон)",
+                                            de = "Anmelden (E-Mail / Telefon)",
+                                            en = "Sign In (Email / Phone)",
+                                            he = "התחברות (אימייל / טלפון)",
+                                            fr = "Se connecter (E-mail / téléphone)",
+                                            ru = "Войти (Email / телефон)"
+                                        ),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                                if (canUseGoogleAuth) {
+                                    Button(
+                                        onClick = {
+                                            isSigningIn = true
+                                            onGoogleSignInClicked(
+                                                context = context,
+                                                credentialManager = credentialManager,
+                                                onAuthSuccess = {
+                                                    isSigningIn = false
+                                                    onShowMessage(
+                                                        PortalText.tr(
+                                                            language,
+                                                            uk = "Вхід виконано! Тепер можна надіслати відгук.",
+                                                            de = "Angemeldet! Sie können jetzt Feedback senden.",
+                                                            en = "Signed in! You can now submit feedback.",
+                                                            he = "התחברת בהצלחה! כעת ניתן לשלוח משוב.",
+                                                            fr = "Connecté ! Vous pouvez envoyer votre retour.",
+                                                            ru = "Вход выполнен! Теперь можно отправить отзыв."
+                                                        )
+                                                    )
+                                                },
+                                                onAuthError = { err ->
+                                                    isSigningIn = false
+                                                    onShowMessage(err)
+                                                },
+                                                scope = scope,
+                                                onAuthCancelled = {
+                                                    isSigningIn = false
+                                                }
+                                            )
+                                        },
+                                        enabled = !isSigningIn,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp)
+                                            .testTag("feedback_google_signin_button")
+                                    ) {
+                                        if (isSigningIn) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(20.dp),
+                                                color = MaterialTheme.colorScheme.onSecondary,
+                                                strokeWidth = 2.dp
+                                            )
+                                        } else {
+                                            Text(
+                                                text = PortalText.tr(
+                                                    language,
+                                                    uk = "Увійти через Google (хмара)",
+                                                    de = "Mit Google anmelden (Cloud)",
+                                                    en = "Sign in with Google (Cloud)",
+                                                    he = "התחבר עם Google (ענן)",
+                                                    fr = "Se connecter avec Google (Cloud)",
+                                                    ru = "Войти через Google (облако)"
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSecondary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
+                                } else {
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Вхід через Google тимчасово недоступний у цій збірці APK (відсутній файл налаштування Firebase). Скористайтеся входом по Email або телефону вище.",
+                                            de = "Google-Anmeldung ist in diesem APK-Build nicht aktiviert. Bitte nutzen Sie E-Mail oder Telefon oben.",
+                                            en = "Google Sign-In is unavailable in this APK build (Firebase config not bundled). Please use Email or Phone above.",
+                                            he = "התחברות עם Google אינה זמינה בגרסת APK זו. השתמשו באימייל או בטלפון למעלה.",
+                                            fr = "Connexion Google indisponible dans cet APK. Utilisez e-mail ou téléphone ci-dessus.",
+                                            ru = "Вход через Google недоступен в этой сборке APK (не добавлен файл настройки Firebase). Используйте вход по Email или телефону выше."
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.testTag("feedback_google_unavailable_hint")
+                                    )
                                 }
                             }
                         }
@@ -586,9 +739,30 @@ fun FeedbackScreen(
                                 )
 
                                 Text(
-                                    text = "${resolvedAuthorName}${if (resolvedAuthorEmail.isNotBlank()) " • $resolvedAuthorEmail" else ""} • v$appVersionLabel",
+                                    text = buildString {
+                                        append(resolvedAuthorName)
+                                        if (resolvedAuthorContact.isNotBlank()) append(" • $resolvedAuthorContact")
+                                        append(if (isGoogleSignedIn) " • Cloud" else " • Email/Тел")
+                                        append(" • v$appVersionLabel")
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                HumanCheckCard(
+                                    language = language,
+                                    challenge = humanChallenge,
+                                    answer = humanAnswer,
+                                    onAnswerChange = {
+                                        humanAnswer = it
+                                        validationError = null
+                                    },
+                                    onRefresh = {
+                                        humanChallenge = HumanChallenge.generate()
+                                        humanAnswer = ""
+                                        validationError = null
+                                    },
+                                    testTagPrefix = "feedback_captcha"
                                 )
 
                                 if (validationError != null) {
@@ -602,6 +776,20 @@ fun FeedbackScreen(
 
                                 Button(
                                     onClick = {
+                                        val now = System.currentTimeMillis()
+                                        val remainingSec = ((FEEDBACK_SUBMIT_COOLDOWN_MS - (now - lastSubmitMillis) + 999L) / 1000L)
+                                        if (lastSubmitMillis > 0L && now - lastSubmitMillis < FEEDBACK_SUBMIT_COOLDOWN_MS) {
+                                            validationError = PortalText.tr(
+                                                language,
+                                                uk = "Зачекайте $remainingSec сек. перед наступним відправленням.",
+                                                de = "Bitte warten Sie $remainingSec Sek. vor dem nächsten Senden.",
+                                                en = "Please wait $remainingSec sec before sending again.",
+                                                he = "המתינו $remainingSec שניות לפני שליחה נוספת.",
+                                                fr = "Veuillez patienter $remainingSec s avant de renvoyer.",
+                                                ru = "Подождите $remainingSec сек. перед следующей отправкой."
+                                            )
+                                            return@Button
+                                        }
                                         val cleanTitle = titleInput.trim()
                                         val cleanMsg = messageInput.trim()
                                         if (cleanTitle.length < FeedbackRepository.MIN_TITLE_LEN) {
@@ -628,9 +816,15 @@ fun FeedbackScreen(
                                             )
                                             return@Button
                                         }
+                                        if (!humanChallenge.matches(humanAnswer)) {
+                                            validationError = humanCheckErrorMessage(language)
+                                            humanChallenge = HumanChallenge.generate()
+                                            humanAnswer = ""
+                                            return@Button
+                                        }
                                         onSubmitFeedback(
                                             resolvedAuthorName,
-                                            resolvedAuthorEmail,
+                                            resolvedAuthorEmail.ifBlank { resolvedAuthorContact },
                                             selectedType,
                                             selectedCategory,
                                             cleanTitle,
@@ -663,7 +857,7 @@ fun FeedbackScreen(
                                         Text(
                                             text = PortalText.tr(
                                                 language,
-                                                uk = "Надіслати в Firestore",
+                                                uk = "Надіслати відгук",
                                                 de = "Feedback absenden",
                                                 en = "Submit Feedback",
                                                 he = "שלח משוב",
@@ -989,7 +1183,10 @@ private fun UserFeedbackEntryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = entry.createdAt?.toDate()?.let { dateFormat.format(it) } ?: "...",
+                    text = buildString {
+                        append(entry.createdAt?.toDate()?.let { dateFormat.format(it) } ?: "...")
+                        append(if (entry.id.startsWith(LOCAL_FEEDBACK_ID_PREFIX)) " • Email/Тел" else " • Cloud")
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1139,6 +1336,8 @@ private fun EditOwnFeedbackDialog(
         }
     )
 }
+
+private const val FEEDBACK_SUBMIT_COOLDOWN_MS = 15_000L
 
 fun feedbackStatusColor(status: FeedbackStatus): Color = when (status) {
     FeedbackStatus.NEW -> CoralPrimary

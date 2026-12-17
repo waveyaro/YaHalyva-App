@@ -345,7 +345,9 @@
     usersList: readJsonStorage("yahalyava_users_list", []),
     userAuthTab: "login",
     userSubTab: "profile",
+    returnToFeedback: false,
     userRecoveryTarget: "",
+    userRecoveryUserId: null,
     userRecoveryCode: "",
     isAdminUnlocked: sessionStorage.getItem("yahalyava_admin_unlocked") === "1",
     adminAuthTab: "login",
@@ -811,6 +813,89 @@
     });
   }
 
+  function normalizePhone(raw) {
+    const trimmed = String(raw || "").trim();
+    if (!trimmed) return "";
+    const hasPlus = trimmed.startsWith("+");
+    const digits = trimmed.replace(/\D/g, "");
+    if (digits.length < 9 || digits.length > 15) return "";
+    return hasPlus ? `+${digits}` : digits;
+  }
+
+  function phoneDigitsOnly(raw) {
+    return String(raw || "").replace(/\D/g, "");
+  }
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || "").trim());
+  }
+
+  function findUserByContact(contactRaw) {
+    const trimmed = String(contactRaw || "").trim();
+    if (!trimmed) return null;
+    const lower = trimmed.toLowerCase();
+    const norm = normalizePhone(trimmed);
+    const digits = norm ? phoneDigitsOnly(norm) : "";
+    return state.usersList.find((u) => {
+      if ((u.email || "").trim().toLowerCase() === lower) return true;
+      if (digits) {
+        const uDigits = phoneDigitsOnly(u.phone || "");
+        if (uDigits && uDigits === digits) return true;
+      }
+      return false;
+    }) || null;
+  }
+
+  function secureRandomInt(min, max) {
+    const span = max - min + 1;
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return min + (buf[0] % span);
+    }
+    return min + Math.floor(Math.random() * span);
+  }
+
+  function generateHumanChallenge() {
+    const isAdd = secureRandomInt(0, 1) === 1;
+    if (isAdd) {
+      const left = secureRandomInt(3, 19);
+      const right = secureRandomInt(2, 15);
+      return { left, right, isAdd: true, prompt: `${left} + ${right} = ?`, answer: left + right };
+    }
+    const right = secureRandomInt(2, 12);
+    const answer = secureRandomInt(2, 15);
+    const left = right + answer;
+    return { left, right, isAdd: false, prompt: `${left} − ${right} = ?`, answer };
+  }
+
+  function updateHomeFeedbackCta() {
+    const t = document.getElementById("homeFeedbackTitle");
+    const s = document.getElementById("homeFeedbackSub");
+    const b = document.getElementById("homeFeedbackBtn");
+    if (!t || !s || !b) return;
+    const copy = {
+      uk: ["💬 Знайшли помилку чи маєте ідею?", "Напишіть нам — доступно після реєстрації за Email або телефоном", "Написати"],
+      ru: ["💬 Нашли ошибку или есть идея?", "Напишите нам — доступно после регистрации по Email или телефону", "Написать"],
+      en: ["💬 Found a bug or have an idea?", "Write to us — available after registering with Email or phone", "Write"],
+      de: ["💬 Fehler gefunden oder eine Idee?", "Schreiben Sie uns — nach Registrierung per E-Mail oder Telefon", "Schreiben"]
+    };
+    const [title, sub, btn] = copy[state.lang] || copy.uk;
+    t.textContent = title;
+    s.textContent = sub;
+    b.textContent = btn;
+  }
+
+  function resumeFeedbackIfPending() {
+    if (!state.returnToFeedback) return;
+    state.returnToFeedback = false;
+    setTimeout(() => {
+      if (window.YaHalyavaMenu && typeof window.YaHalyavaMenu.openFeedbackModal === "function") {
+        window.YaHalyavaMenu.openFeedbackModal(buildMenuCtx());
+      }
+    }, 0);
+  }
+
   /* =========================================================
      USER CABINET (ВХІД / РЕЄСТРАЦІЯ / ВІДНОВЛЕННЯ / ПРОФІЛЬ)
      ========================================================= */
@@ -832,11 +917,18 @@
 
     if (!state.currentUser) {
       const tab = state.userAuthTab || "login";
+      let regChallenge = tab === "register" ? generateHumanChallenge() : null;
       box.innerHTML = `
         <div class="section-heading-row">
           <h2>Кабінет мисливця за шарою</h2>
           <button class="secondary-btn" id="userBackBtn" type="button">← Назад</button>
         </div>
+
+        ${state.returnToFeedback ? `
+          <div class="feedback-auth-gate is-hint">
+            <p>💬 <strong>Щоб надіслати відгук:</strong> увійдіть або зареєструйтеся за Email чи номером телефону — після цього форма відгуку відкриється автоматично.</p>
+          </div>
+        ` : ""}
 
         <div class="cabinet-tabs" role="tablist">
           <button class="cabinet-tab ${tab === "login" ? "is-active" : ""}" data-utab="login" type="button">Вхід</button>
@@ -866,18 +958,18 @@
         ` : ""}
 
         ${tab === "register" ? `
-          <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Створіть акаунт за 15 секунд і отримайте <strong>+50 бонусних балів</strong> на старті:</p>
+          <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Створіть акаунт і отримайте <strong>+50 бонусних балів</strong> на старті. Вкажіть <strong>Email або номер телефону</strong> (можна обидва):</p>
           <div class="form-grid">
             <div class="form-field">
               <label for="regNameInput">Ім'я або нікнейм *</label>
               <input id="regNameInput" type="text" placeholder="Наприклад: Ярослав" />
             </div>
             <div class="form-field">
-              <label for="regEmailInput">Email *</label>
+              <label for="regEmailInput">Email (або телефон нижче)</label>
               <input id="regEmailInput" type="email" autocomplete="email" placeholder="example@gmail.com" />
             </div>
             <div class="form-field">
-              <label for="regPhoneInput">Телефон (необов'язково)</label>
+              <label for="regPhoneInput">Телефон (+380...)</label>
               <input id="regPhoneInput" type="tel" autocomplete="tel" placeholder="+380..." />
             </div>
             <div class="form-field">
@@ -903,9 +995,25 @@
               </div>
             </div>
           </div>
+          <div class="hp-trap" aria-hidden="true">
+            <label for="regWebsiteHp">Website</label>
+            <input id="regWebsiteHp" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+          <div class="human-check-box">
+            <div class="human-check-head">
+              <strong>🛡️ Перевірка: ви людина?</strong>
+            </div>
+            <p class="human-check-hint">Розв'яжіть простий приклад для захисту від автоматичних реєстрацій:</p>
+            <div class="human-check-row">
+              <span class="human-check-q" id="regCaptchaQ">${escapeHtml(regChallenge.prompt)}</span>
+              <input class="human-check-input" id="regCaptchaInput" type="text" inputmode="numeric" autocomplete="off" placeholder="Відповідь" />
+              <button class="human-check-refresh focusable" id="regCaptchaRefresh" type="button" aria-label="Оновити приклад">↻</button>
+            </div>
+          </div>
           <div>
             <button class="primary-btn" id="userRegisterSubmitBtn" type="button">Зареєструватися (+50 балів)</button>
           </div>
+          <p class="auth-storage-note">ℹ️ Веб-акаунти за Email/телефоном та їхні відгуки зберігаються локально в цьому браузері.</p>
         ` : ""}
 
         ${tab === "recover" ? `
@@ -945,7 +1053,11 @@
       `;
 
       wirePasswordToggles(box);
-      box.querySelector("#userBackBtn").onclick = () => { state.nav = "home"; render({ refreshUser: false, refreshAdmin: false }); };
+      box.querySelector("#userBackBtn").onclick = () => {
+        state.returnToFeedback = false;
+        state.nav = "home";
+        render({ refreshUser: false, refreshAdmin: false });
+      };
       box.querySelectorAll("[data-utab]").forEach((b) => {
         b.onclick = () => {
           state.userAuthTab = b.dataset.utab;
@@ -959,15 +1071,13 @@
           renderUserCabinet();
         };
         const doUserLogin = async () => {
-          const contact = box.querySelector("#userLoginContact").value.trim().toLowerCase();
+          const contact = box.querySelector("#userLoginContact").value.trim();
           const pass = box.querySelector("#userLoginPassword").value;
           if (!contact || !pass) {
             showToast("Введіть Email/телефон та пароль");
             return;
           }
-          const matched = state.usersList.find(
-            (u) => (u.email || "").toLowerCase() === contact || (u.phone || "").replace(/\s+/g, "") === contact.replace(/\s+/g, "")
-          );
+          const matched = findUserByContact(contact);
           if (!matched) {
             showToast("Користувача не знайдено — перейдіть у «Реєстрація»");
             return;
@@ -978,7 +1088,7 @@
           }
           const ok = matched.saltHex && matched.hashHex
             ? await verifyPbkdf2(pass, matched.saltHex, matched.hashHex)
-            : true;
+            : false;
           if (!ok) {
             showToast("Невірний пароль");
             return;
@@ -988,34 +1098,64 @@
           writeJsonStorage("yahalyava_current_user", state.currentUser);
           showToast(`Вітаємо, ${matched.fullName}!`);
           render({ refreshUser: true, refreshAdmin: false });
+          resumeFeedbackIfPending();
         };
         box.querySelector("#userLoginSubmitBtn").onclick = doUserLogin;
         box.querySelector("#userLoginPassword").onkeydown = (e) => { if (e.key === "Enter") doUserLogin(); };
       }
 
       if (tab === "register") {
+        const refreshRegChallenge = () => {
+          regChallenge = generateHumanChallenge();
+          const qEl = box.querySelector("#regCaptchaQ");
+          const inEl = box.querySelector("#regCaptchaInput");
+          if (qEl) qEl.textContent = regChallenge.prompt;
+          if (inEl) inEl.value = "";
+        };
+        box.querySelector("#regCaptchaRefresh").onclick = refreshRegChallenge;
+
         const doUserRegister = async () => {
+          const hpVal = box.querySelector("#regWebsiteHp").value.trim();
+          if (hpVal) return;
           const fullName = box.querySelector("#regNameInput").value.trim();
           const email = box.querySelector("#regEmailInput").value.trim().toLowerCase();
-          const phone = box.querySelector("#regPhoneInput").value.trim();
+          const phoneRaw = box.querySelector("#regPhoneInput").value.trim();
+          const normalizedPhone = phoneRaw ? normalizePhone(phoneRaw) : "";
           const region = box.querySelector("#regRegionSelect").value;
           const pass = box.querySelector("#regPassInput").value;
           const confirm = box.querySelector("#regPassConfirmInput").value;
           if (!fullName) { showToast("Вкажіть ваше ім'я або нікнейм"); return; }
-          if (!email || !email.includes("@")) { showToast("Введіть коректний Email"); return; }
+          if (!email && !phoneRaw) { showToast("Вкажіть Email або номер телефону"); return; }
+          if (email && !isValidEmail(email)) { showToast("Введіть коректний Email"); return; }
+          if (phoneRaw && !normalizedPhone) { showToast("Введіть коректний номер телефону (від 9 цифр)"); return; }
           if (pass.length < 6) { showToast("Пароль має містити мінімум 6 символів"); return; }
           if (pass !== confirm) { showToast("Паролі не співпадають"); return; }
-          if (state.usersList.some((u) => (u.email || "").toLowerCase() === email)) {
+          const rawAns = box.querySelector("#regCaptchaInput").value.trim();
+          if (!/^-?\d+$/.test(rawAns) || Number(rawAns) !== regChallenge.answer) {
+            refreshRegChallenge();
+            box.querySelector("#regCaptchaInput").focus();
+            showToast("Невірна відповідь перевірки — спробуйте ще раз");
+            return;
+          }
+          if (email && state.usersList.some((u) => (u.email || "").trim().toLowerCase() === email)) {
             showToast("Цей Email вже зареєстровано — увійдіть у вкладці «Вхід»");
             return;
+          }
+          if (normalizedPhone) {
+            const targetDigits = phoneDigitsOnly(normalizedPhone);
+            if (state.usersList.some((u) => phoneDigitsOnly(u.phone || "") === targetDigits)) {
+              showToast("Цей номер телефону вже зареєстровано — увійдіть у вкладці «Вхід»");
+              return;
+            }
           }
           const hashed = await hashPbkdf2(pass);
           const created = {
             id: Date.now(),
             fullName,
             email,
-            phone,
+            phone: normalizedPhone,
             region,
+            isActive: true,
             bonusPoints: 50,
             lastCheckInDate: "",
             hunterBadge: "Новачок шари",
@@ -1026,20 +1166,23 @@
           state.userSubTab = "profile";
           writeJsonStorage("yahalyava_users_list", state.usersList);
           writeJsonStorage("yahalyava_current_user", created);
-          showToast(`Акаунт створено! +50 балів нараховано!`);
+          showToast("Акаунт створено! +50 балів нараховано!");
           render({ refreshUser: true, refreshAdmin: false });
+          resumeFeedbackIfPending();
         };
         box.querySelector("#userRegisterSubmitBtn").onclick = doUserRegister;
-        box.querySelector("#regPassConfirmInput").onkeydown = (e) => { if (e.key === "Enter") doUserRegister(); };
+        box.querySelector("#regCaptchaInput").onkeydown = (e) => { if (e.key === "Enter") doUserRegister(); };
       }
 
       if (tab === "recover") {
         box.querySelector("#recRequestCodeBtn").onclick = () => {
-          const contact = box.querySelector("#recContactInput").value.trim().toLowerCase();
-          const found = state.usersList.find((u) => (u.email || "").toLowerCase() === contact || (u.phone || "") === contact);
+          const contact = box.querySelector("#recContactInput").value.trim();
+          const found = findUserByContact(contact);
           if (!found) { showToast("Акаунт з таким Email/телефоном не знайдено"); return; }
+          if (found.isActive === false) { showToast("Акаунт тимчасово заблоковано адміністратором"); return; }
           state.userRecoveryTarget = contact;
-          state.userRecoveryCode = String(Math.floor(100000 + Math.random() * 900000));
+          state.userRecoveryUserId = found.id;
+          state.userRecoveryCode = String(secureRandomInt(100000, 999999));
           renderUserCabinet();
         };
         const confirmBtn = box.querySelector("#recConfirmBtn");
@@ -1047,23 +1190,24 @@
           confirmBtn.onclick = async () => {
             const code = box.querySelector("#recCodeInput").value.trim();
             const newPass = box.querySelector("#recNewPassInput").value;
-            if (code !== state.userRecoveryCode) { showToast("Невірний код"); return; }
+            if (!state.userRecoveryCode || code !== state.userRecoveryCode) { showToast("Невірний код"); return; }
             if (newPass.length < 6) { showToast("Пароль має бути від 6 символів"); return; }
+            const targetId = state.userRecoveryUserId;
+            if (targetId == null) { showToast("Спочатку запросіть код відновлення"); return; }
+            const existing = state.usersList.find((u) => String(u.id) === String(targetId));
+            if (!existing || existing.isActive === false) { showToast("Відновлення недоступне для цього акаунту"); return; }
             const hashed = await hashPbkdf2(newPass);
-            state.usersList = state.usersList.map((u) => {
-              if ((u.email || "").toLowerCase() === state.userRecoveryTarget || (u.phone || "") === state.userRecoveryTarget) {
-                return { ...u, ...hashed };
-              }
-              return u;
-            });
-            const updatedUser = state.usersList.find((u) => (u.email || "").toLowerCase() === state.userRecoveryTarget || (u.phone || "") === state.userRecoveryTarget);
-            state.currentUser = updatedUser || null;
+            state.usersList = state.usersList.map((u) => (String(u.id) === String(targetId) ? { ...u, ...hashed } : u));
+            const updatedUser = state.usersList.find((u) => String(u.id) === String(targetId)) || null;
+            state.currentUser = updatedUser;
             state.userRecoveryCode = "";
             state.userRecoveryTarget = "";
+            state.userRecoveryUserId = null;
             writeJsonStorage("yahalyava_users_list", state.usersList);
             writeJsonStorage("yahalyava_current_user", state.currentUser);
             showToast("Пароль змінено, вхід виконано!");
             render({ refreshUser: true, refreshAdmin: false });
+            resumeFeedbackIfPending();
           };
         }
       }
@@ -1086,7 +1230,7 @@
         <div>
           <div style="font-size:0.8em;opacity:0.9;">Статус: ${escapeHtml(u.hunterBadge || "Мисливець за шарою")}</div>
           <h2 style="margin:4px 0 0;">${escapeHtml(u.fullName)}</h2>
-          <div style="font-size:0.85em;opacity:0.92;">${escapeHtml(u.email)} ${u.phone ? `• ${escapeHtml(u.phone)}` : ""} • ${escapeHtml(u.region || "UA")}</div>
+          <div style="font-size:0.85em;opacity:0.92;">${escapeHtml([u.email, u.phone, u.region || "UA"].filter(Boolean).join(" • "))}</div>
         </div>
         <div style="text-align:right;">
           <div style="font-size:1.8em;font-weight:900;">${u.bonusPoints || 0}</div>
@@ -1120,6 +1264,10 @@
           <div class="form-field">
             <label for="editProfName">Ім'я</label>
             <input id="editProfName" type="text" value="${escapeHtml(u.fullName)}" />
+          </div>
+          <div class="form-field">
+            <label for="editProfEmail">Email</label>
+            <input id="editProfEmail" type="email" value="${escapeHtml(u.email || "")}" placeholder="example@gmail.com" />
           </div>
           <div class="form-field">
             <label for="editProfPhone">Телефон</label>
@@ -1206,9 +1354,27 @@
     if (subTab === "edit") {
       box.querySelector("#saveUserProfileBtn").onclick = () => {
         const name = box.querySelector("#editProfName").value.trim();
+        const email = box.querySelector("#editProfEmail").value.trim().toLowerCase();
+        const phoneRaw = box.querySelector("#editProfPhone").value.trim();
+        const normalizedPhone = phoneRaw ? normalizePhone(phoneRaw) : "";
         if (!name) { showToast("Вкажіть ім'я"); return; }
+        if (!email && !phoneRaw) { showToast("Залиште принаймні Email або телефон"); return; }
+        if (email && !isValidEmail(email)) { showToast("Введіть коректний Email"); return; }
+        if (phoneRaw && !normalizedPhone) { showToast("Введіть коректний номер телефону (від 9 цифр)"); return; }
+        if (email && state.usersList.some((item) => String(item.id) !== String(u.id) && (item.email || "").trim().toLowerCase() === email)) {
+          showToast("Цей Email вже використовується іншим акаунтом");
+          return;
+        }
+        if (normalizedPhone) {
+          const digits = phoneDigitsOnly(normalizedPhone);
+          if (state.usersList.some((item) => String(item.id) !== String(u.id) && phoneDigitsOnly(item.phone || "") === digits)) {
+            showToast("Цей телефон вже використовується іншим акаунтом");
+            return;
+          }
+        }
         state.currentUser.fullName = name;
-        state.currentUser.phone = box.querySelector("#editProfPhone").value.trim();
+        state.currentUser.email = email;
+        state.currentUser.phone = normalizedPhone;
         state.currentUser.region = box.querySelector("#editProfRegion").value;
         syncUserToList();
         showToast("Профіль збережено!");
@@ -1233,7 +1399,7 @@
             category: "GUTSCHEINE",
             promoCode: promo,
             targetUrl: url,
-            authorName: u.fullName || u.email || "Користувач",
+            authorName: u.fullName || u.email || u.phone || "Користувач",
             status: "PENDING",
             createdAt: Date.now()
           });
@@ -1270,6 +1436,14 @@
       showToast,
       render,
       getBuiltInCategoryLabel,
+      generateHumanChallenge,
+      openUserAuthForFeedback: (tab) => {
+        state.userAuthTab = tab === "register" ? "register" : "login";
+        state.returnToFeedback = true;
+        state.nav = "user";
+        render({ refreshUser: true, refreshAdmin: false });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      },
       selectCategory: (key) => {
         state.category = key || "ALL";
         state.nav = "home";
@@ -1951,6 +2125,7 @@
   // Wire Event Listeners
   document.querySelectorAll("[data-nav]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      state.returnToFeedback = false;
       state.nav = btn.dataset.nav;
       render();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1958,23 +2133,33 @@
   });
 
   document.querySelector("[data-nav-trigger='home']")?.addEventListener("click", () => {
+    state.returnToFeedback = false;
     state.nav = "home";
     render();
   });
 
   document.getElementById("openUserCabinetBtn").addEventListener("click", () => {
+    state.returnToFeedback = false;
     state.nav = "user";
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   document.getElementById("menuOpenUserBtn")?.addEventListener("click", () => {
+    state.returnToFeedback = false;
     state.nav = "user";
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
+  document.getElementById("homeFeedbackBtn")?.addEventListener("click", () => {
+    if (window.YaHalyavaMenu && typeof window.YaHalyavaMenu.openFeedbackModal === "function") {
+      window.YaHalyavaMenu.openFeedbackModal(buildMenuCtx());
+    }
+  });
+
   document.getElementById("openAdminBtn").addEventListener("click", () => {
+    state.returnToFeedback = false;
     state.nav = "admin";
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2002,6 +2187,7 @@
   document.getElementById("languageSelect").addEventListener("change", (e) => {
     state.lang = e.target.value;
     localStorage.setItem("yahalyava_lang", state.lang);
+    updateHomeFeedbackCta();
     render();
   });
 
@@ -2066,6 +2252,7 @@
   if (state.isAdminUnlocked) {
     window.YaHalyavaAdmin?.onUnlock(buildAdminCtx());
   }
+  updateHomeFeedbackCta();
   render();
   syncDealsFromAllSources(false);
 })();

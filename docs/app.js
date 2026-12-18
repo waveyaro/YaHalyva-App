@@ -238,7 +238,7 @@
       badge: "GRATIS",
       brandName: "Aroma & Kozak UA",
       promoCode: "SHARA2026",
-      targetUrl: "https://www.salesdoubler.com.ua",
+      targetUrl: "https://salesdoubler.pro",
       imageUri: "assets/img_deal_samples_1796315687202.jpg",
       expiresAtLabel: "Поки не розгребли",
       isFeatured: true
@@ -288,11 +288,12 @@
   ];
 
   const PARTNER_NETWORKS = [
-    { name: "SalesDoubler UA", badge: "UA CPA #1", url: "https://www.salesdoubler.com.ua", desc: "Топова українська CPA-мережа (фінанси, e-commerce, доставка, промокоди)." },
-    { name: "Admitad UA", badge: "CPA & Купони", url: "https://www.admitad.com/ua/", desc: "Партнерки Rozetka, Comfy, Prom, AliExpress і європейських магазинів." },
-    { name: "MGID", badge: "Native Ads UA", url: "https://www.mgid.com/uk", desc: "Міжнародна нативна реклама з українським корінням для мобільного та веб-трафіку." },
-    { name: "Admixer", badge: "UA Programmatic", url: "https://admixer.ua", desc: "Українська программатик-платформа для банерних та відео-кампаній." },
-    { name: "Promoter.in.ua", badge: "UA Промо", url: "https://promoter.in.ua", desc: "Український каталог промоакцій, підключений до автосинхронізації YaHalyava." }
+    { name: "Google AdSense (Web)", badge: "Підключено • Web", url: "https://adsense.google.com/", desc: "Активний скрипт ca-pub-9602366387367665 підключено на yahalyva.pp.ua + ads.txt. Для Android-додатка потрібен AdMob." },
+    { name: "SalesDoubler", badge: "UA CPA #1", url: "https://salesdoubler.pro", desc: "Актуальний домен CPA-мережі (фінанси, банки, e-commerce, сервіси)." },
+    { name: "Admitad UA", badge: "CPA & Купони", url: "https://www.admitad.com/ua/", desc: "Партнерки магазинів, сервісів, AliExpress, Answear, MEGOGO і купони." },
+    { name: "Adsterra", badge: "Web Script", url: "https://adsterra.com", desc: "Рекламний JS-скрипт без мінімального порогу трафіку (обирайте Display/Native Banner)." },
+    { name: "PropellerAds", badge: "Web Multi-Tag", url: "https://propellerads.com", desc: "Альтернативний скрипт для невеликих сайтів із низьким порогом виплат." },
+    { name: "Promoter.in.ua", badge: "Каталог акцій", url: "https://promoter.in.ua", desc: "Каталог промоакцій для автосинхронізації контенту (не рекламна мережа)." }
   ];
 
   function readJsonStorage(key, fallback) {
@@ -1983,7 +1984,7 @@
               <div style="font-size:0.75em;font-weight:800;color:var(--ua-gold);">РЕКЛАМА • УКРАЇНА</div>
               <strong style="font-size:1.05em;">Підключайте SalesDoubler / Admitad UA або замовляйте банер у YaHalyava</strong>
             </div>
-            <a class="claim-btn focusable" href="https://www.salesdoubler.com.ua" target="_blank" rel="noopener noreferrer">Детальніше →</a>
+            <a class="claim-btn focusable" href="https://salesdoubler.pro" target="_blank" rel="noopener noreferrer">Детальніше →</a>
           `;
           dealsGrid.appendChild(ad);
         }

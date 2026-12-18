@@ -73,7 +73,7 @@ jobs:
           if [ ! -s debug.keystore ]; then
             echo "::warning::ANDROID_DEBUG_KEYSTORE secret is not set; generating a temporary debug keystore for this build. Users will need to uninstall any differently signed APK before installing this build. Add ANDROID_DEBUG_KEYSTORE in GitHub Actions secrets for persistent in-place updates."
             rm -f debug.keystore
-            keytool -genkeypair -noprompt -keystore debug.keystore -storetype PKCS12 -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=YaHalyava,O=Android,C=UA"
+            keytool -genkeypair -noprompt -keystore debug.keystore -storetype PKCS12 -alias androiddebugkey -keyalg RSA -keysize 2048 -sigalg SHA256withRSA -startdate -1d -validity 10000 -storepass android -keypass android -dname "CN=YaHalyava,O=Android,C=UA"
           fi
           SIGN_INFO="$(keytool -J-Duser.language=en -list -v -keystore debug.keystore -storepass android -alias androiddebugkey)"
           SHA1="$(printf '%s\n' "$SIGN_INFO" | awk '/SHA1:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
@@ -120,6 +120,30 @@ jobs:
       - name: Prepare YaHalyava APK and Release Manifest
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk YaHalyava.apk
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "$SDK_DIR/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          ZIPALIGN="$(find "$SDK_DIR/build-tools" -name zipalign -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" sign \
+              --ks debug.keystore \
+              --ks-pass pass:android \
+              --ks-key-alias androiddebugkey \
+              --key-pass pass:android \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --min-sdk-version 24 \
+              YaHalyava.apk
+            "$APKSIGNER" verify --verbose --min-sdk-version 24 YaHalyava.apk
+            if ! unzip -l YaHalyava.apk | grep -q 'META-INF/.*\.RSA'; then
+              echo "::warning::Expected v1 JAR signature entry in META-INF was not found."
+            fi
+          else
+            echo "::warning::apksigner not found; keeping Gradle default APK signature."
+          fi
+          if [ -n "$ZIPALIGN" ]; then
+            "$ZIPALIGN" -c -P 16 4 YaHalyava.apk
+          fi
           ls -lh YaHalyava.apk
           APK_SIZE="$(stat -c%s YaHalyava.apk)"
           APK_SHA256="$(sha256sum YaHalyava.apk | awk '{print $1}')"

@@ -182,7 +182,9 @@ class YaHalyavaRepository(
         val totalSynced: Int get() = insertedCount + updatedCount
     }
 
-    suspend fun syncFromPromoterInUa(): PromoterMergeStats {
+    suspend fun syncFromPromoterInUa(
+        protectedSyncKeys: Set<String> = emptySet()
+    ): PromoterMergeStats {
         val result = PromoterInUaSync.fetchBrandedDeals()
         if (result.deals.isEmpty()) {
             return PromoterMergeStats(
@@ -201,7 +203,7 @@ class YaHalyavaRepository(
             if (existing == null) {
                 dealDao.insertDeal(incoming.copy(createdAt = now - (idx * 1_000L)))
                 inserted++
-            } else {
+            } else if (existing.syncKey !in protectedSyncKeys) {
                 dealDao.updateDeal(
                     incoming.copy(
                         id = existing.id,
@@ -229,14 +231,18 @@ class YaHalyavaRepository(
         val menuItemsUpserted: Int = 0
     )
 
-    suspend fun syncFromGitHubFeed(payload: GitHubFeedPayload): GitHubMergeStats {
+    suspend fun syncFromGitHubFeed(
+        payload: GitHubFeedPayload,
+        protectedLocalKeys: Set<String> = emptySet()
+    ): GitHubMergeStats {
         var dealsCount = 0
         payload.deals.forEach { incoming ->
             if (incoming.syncKey.isBlank()) return@forEach
             val existing = dealDao.findDealBySyncKey(incoming.syncKey)
             if (existing == null) {
                 dealDao.insertDeal(incoming)
-            } else {
+                dealsCount++
+            } else if (existing.syncKey !in protectedLocalKeys) {
                 dealDao.updateDeal(
                     incoming.copy(
                         id = existing.id,
@@ -245,8 +251,8 @@ class YaHalyavaRepository(
                         createdAt = existing.createdAt
                     )
                 )
+                dealsCount++
             }
-            dealsCount++
         }
 
         var adsCount = 0

@@ -3,6 +3,7 @@ package com.example.ui.components
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Base64
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -704,30 +705,46 @@ fun DealMediaImage(
         }
         imageUri.isNotBlank() -> {
             val context = LocalContext.current
-            val normalizedUri = if (
-                imageUri.startsWith("http://promoter.in.ua", ignoreCase = true) ||
-                imageUri.startsWith("http://www.promoter.in.ua", ignoreCase = true)
-            ) {
-                "https://" + imageUri.removePrefix("http://")
-            } else {
-                imageUri
+            val trimmedUri = imageUri.trim()
+            val decodedDataBytes = remember(trimmedUri) {
+                val lower = trimmedUri.lowercase()
+                val isSafeRasterDataUrl = lower.startsWith("data:image/jpeg;base64,") ||
+                    lower.startsWith("data:image/jpg;base64,") ||
+                    lower.startsWith("data:image/png;base64,") ||
+                    lower.startsWith("data:image/webp;base64,") ||
+                    lower.startsWith("data:image/gif;base64,")
+                if (isSafeRasterDataUrl) {
+                    val b64 = trimmedUri.substringAfter(",", "")
+                    runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
+                } else {
+                    null
+                }
             }
-            val imageModel: Any = if (normalizedUri.startsWith("http://") || normalizedUri.startsWith("https://")) {
-                ImageRequest.Builder(context)
-                    .data(normalizedUri)
-                    .addHeader(
-                        "User-Agent",
-                        "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-                    )
-                    .apply {
-                        if (normalizedUri.contains("promoter.in.ua", ignoreCase = true)) {
-                            addHeader("Referer", "https://promoter.in.ua/")
-                        }
-                    }
-                    .crossfade(true)
-                    .build()
+            val normalizedUri = if (
+                trimmedUri.startsWith("http://promoter.in.ua", ignoreCase = true) ||
+                trimmedUri.startsWith("http://www.promoter.in.ua", ignoreCase = true)
+            ) {
+                "https://" + trimmedUri.removePrefix("http://")
             } else {
-                normalizedUri
+                trimmedUri
+            }
+            val imageModel: Any = when {
+                decodedDataBytes != null -> decodedDataBytes
+                normalizedUri.startsWith("http://") || normalizedUri.startsWith("https://") ->
+                    ImageRequest.Builder(context)
+                        .data(normalizedUri)
+                        .addHeader(
+                            "User-Agent",
+                            "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                        )
+                        .apply {
+                            if (normalizedUri.contains("promoter.in.ua", ignoreCase = true)) {
+                                addHeader("Referer", "https://promoter.in.ua/")
+                            }
+                        }
+                        .crossfade(true)
+                        .build()
+                else -> normalizedUri
             }
             AsyncImage(
                 model = imageModel,

@@ -204,6 +204,16 @@
     return "";
   }
 
+  function normalizeUserUrl(raw) {
+    const val = String(raw == null ? "" : raw).trim();
+    if (!val) return "";
+    if (/^https?:\/\//i.test(val)) return safeUrl(val);
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(val)) {
+      return safeUrl("https://" + val);
+    }
+    return safeUrl(val);
+  }
+
   function safeImageUrl(raw, fallback) {
     const fb = fallback || "";
     const val = String(raw == null ? "" : raw).trim();
@@ -216,6 +226,7 @@
     };
     if (drawableMap[val]) return drawableMap[val];
     if (/^assets\/[a-zA-Z0-9._-]+$/.test(val)) return val;
+    if (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) return val;
     const http = safeUrl(val);
     return http || fb;
   }
@@ -438,7 +449,10 @@
   function toAndroidImageUri(uri) {
     const val = String(uri || "").trim();
     const hit = IMAGE_PRESETS.find((p) => p.value === val || p.drawable === val);
-    return hit ? hit.drawable : (safeUrl(val) || val);
+    if (hit) return hit.drawable;
+    if (/^assets\/[a-zA-Z0-9._-]+$/.test(val)) return `https://yahalyva.pp.ua/${val}`;
+    if (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) return val;
+    return safeUrl(val) || val;
   }
 
   function buildFullFeedPayload(coreState) {
@@ -688,6 +702,7 @@
     tr,
     escapeHtml,
     safeUrl,
+    normalizeUserUrl,
     safeImageUrl,
     makeId,
     menuIconEmoji,

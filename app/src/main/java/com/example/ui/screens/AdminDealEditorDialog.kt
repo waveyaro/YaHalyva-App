@@ -215,7 +215,7 @@ fun AdminDealEditorDialog(
                             promoCode = "HALYAVAUA"
                             expiresAtLabel = "Актуально зараз"
                             imageUri = "drawable:img_hero_promo"
-                            if (targetUrl.isBlank()) targetUrl = "https://www.salesdoubler.com.ua"
+                            if (targetUrl.isBlank()) targetUrl = "https://salesdoubler.pro"
                             validationError = null
                         },
                         shape = RoundedCornerShape(12.dp),
@@ -307,6 +307,21 @@ fun AdminDealEditorDialog(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (imageUri.trim().startsWith("content://", ignoreCase = true)) {
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Фото з галереї видно лише на цьому телефоні. Для сайту та інших пристроїв вставте посилання https://...",
+                            de = "Galerie-Fotos sind nur auf diesem Gerät sichtbar. Für Website & alle Geräte eine https://-URL nutzen.",
+                            en = "Gallery photos only appear on this phone. Use an https:// URL to show on the website and all devices.",
+                            he = "תמונה מהגלריה מופיעה רק במכשיר זה. לאתר ולכל המכשירים השתמשו בקישור https://...",
+                            fr = "Les photos de la galerie ne s'affichent que sur ce téléphone. Utilisez une URL https:// pour le site.",
+                            ru = "Фото из галереи отображается только на этом телефоне. Для сайта и всех устройств вставьте ссылку https://..."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 OutlinedTextField(
                     value = title,
@@ -549,6 +564,15 @@ fun AdminDealEditorDialog(
                             return@Button
                         }
                         val now = System.currentTimeMillis()
+                        val rawTargetUrl = targetUrl.trim()
+                        val normalizedTargetUrl = when {
+                            rawTargetUrl.isBlank() -> ""
+                            rawTargetUrl.startsWith("http://", ignoreCase = true) ||
+                                rawTargetUrl.startsWith("https://", ignoreCase = true) -> rawTargetUrl
+                            Regex("^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+([/?#].*)?$").matches(rawTargetUrl) ->
+                                "https://$rawTargetUrl"
+                            else -> rawTargetUrl
+                        }
                         val resolvedSyncKey = SponsoredPartnerRegion.applyToSyncKey(
                             existingSyncKey = initialDeal?.syncKey.orEmpty(),
                             region = sponsoredRegion,
@@ -565,7 +589,7 @@ fun AdminDealEditorDialog(
                                 badge = badge.name,
                                 brandName = brandName.trim().ifBlank { "YaHalyava" },
                                 promoCode = promoCode.trim(),
-                                targetUrl = targetUrl.trim(),
+                                targetUrl = normalizedTargetUrl,
                                 imageUri = imageUri.trim(),
                                 expiresAtLabel = expiresAtLabel.trim(),
                                 isFeatured = isFeatured,

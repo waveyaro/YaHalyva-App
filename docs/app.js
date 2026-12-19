@@ -308,7 +308,10 @@
   function writeJsonStorage(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   function cleanDisplayText(str) {

@@ -560,7 +560,8 @@ class YaHalyavaViewModel(
         if (_isPromoterSyncing.value) return
         _isPromoterSyncing.value = true
         try {
-            val stats = repository.syncFromPromoterInUa()
+            val protectedKeys = adminPrefs.adminEditedDealKeys.first()
+            val stats = repository.syncFromPromoterInUa(protectedSyncKeys = protectedKeys)
             if (stats.error == null && stats.totalSynced > 0) {
                 adminPrefs.savePromoterSyncMillis(System.currentTimeMillis())
                 if (manual) {
@@ -661,7 +662,23 @@ class YaHalyavaViewModel(
 
             val feed = result.feed
             if (feed != null) {
-                val stats = repository.syncFromGitHubFeed(feed)
+                val previousFeedVersion = adminPrefs.lastGitHubFeedVersion.first()
+                val isNewerFeed = feed.feedVersion > previousFeedVersion
+                val protectedLocalKeys = if (isNewerFeed) {
+                    emptySet()
+                } else {
+                    adminPrefs.localPendingDealKeys.first()
+                }
+                val stats = repository.syncFromGitHubFeed(
+                    payload = feed,
+                    protectedLocalKeys = protectedLocalKeys
+                )
+                if (isNewerFeed) {
+                    val remoteKeys = feed.deals.map { it.syncKey }.filter { it.isNotBlank() }.toSet()
+                    if (remoteKeys.isNotEmpty()) {
+                        adminPrefs.clearLocalPendingDealKeys(remoteKeys)
+                    }
+                }
                 dealsCount = stats.dealsUpserted
                 adsCount = stats.adsUpserted
                 giveawaysCount = stats.giveawaysUpserted
@@ -873,6 +890,7 @@ class YaHalyavaViewModel(
                     giveaways = giveaways,
                     menuItems = menuItems
                 ).onSuccess { summary ->
+                    adminPrefs.clearLocalPendingDealKeys()
                     _gitHubSyncState.value = _gitHubSyncState.value.copy(
                         cloudSyncedCount = summary.totalPublished,
                         lastCloudSyncMillis = System.currentTimeMillis()
@@ -1613,7 +1631,23 @@ class YaHalyavaViewModel(
     // Deals, Ads, Menu, Category CRUD
     fun saveDeal(deal: DealEntity) {
         viewModelScope.launch {
-            repository.saveDeal(deal)
+            val resolvedSyncKey = deal.syncKey.trim().ifBlank {
+                "admin_deal_${System.currentTimeMillis()}"
+            }
+            val normalized = deal.copy(syncKey = resolvedSyncKey)
+            repository.saveDeal(normalized)
+            adminPrefs.markDealAdminEdited(resolvedSyncKey)
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Збережено і захищено від автоперезапису! Щоб оновити сайт та інші пристрої — опублікуйте зміни в хмару.",
+                    de = "Gespeichert & vor Überschreiben geschützt! Für andere Geräte bitte in der Cloud veröffentlichen.",
+                    en = "Saved & protected from auto-sync overwrite! Publish to Cloud OTA to update other devices.",
+                    he = "נשמר ומוגן מפני דריסה! פרסמו לענן כדי לעדכן מכשירים אחרים.",
+                    fr = "Enregistré et protégé ! Publiez dans le cloud pour mettre à jour les autres appareils.",
+                    ru = "Сохранено и защищено от перезаписи авто-обновлением! Чтобы обновить другие устройства, опубликуйте в облако."
+                )
+            )
         }
     }
 

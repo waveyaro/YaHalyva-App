@@ -91,12 +91,50 @@
     ).join("")}</div>`;
   }
 
-  function wirePresetChips(root) {
+  function wirePresetChips(root, onPick) {
     root.querySelectorAll("[data-preset-to]").forEach((b) => {
       b.onclick = () => {
         const inp = root.querySelector(`#${b.dataset.presetTo}`);
-        if (inp) inp.value = b.dataset.presetVal;
+        if (inp) {
+          inp.value = b.dataset.presetVal;
+          if (typeof onPick === "function") onPick(b.dataset.presetVal);
+        }
       };
+    });
+  }
+
+  function compressImageFileToDataUrl(file, maxDim, quality) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//i.test(file.type || "")) {
+        reject(new Error("NOT_IMAGE"));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("READ_FAILED"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("DECODE_FAILED"));
+        img.onload = () => {
+          const w = img.naturalWidth || img.width || 1;
+          const h = img.naturalHeight || img.height || 1;
+          const limit = maxDim || 720;
+          const scale = Math.min(1, limit / Math.max(w, h));
+          const tw = Math.max(1, Math.round(w * scale));
+          const th = Math.max(1, Math.round(h * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = tw;
+          canvas.height = th;
+          const g = canvas.getContext("2d");
+          if (!g) { reject(new Error("CANVAS_FAILED")); return; }
+          g.fillStyle = "#ffffff";
+          g.fillRect(0, 0, tw, th);
+          g.drawImage(img, 0, 0, tw, th);
+          const dataUrl = canvas.toDataURL("image/jpeg", quality || 0.72);
+          resolve(dataUrl);
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
     });
   }
 
@@ -267,8 +305,15 @@
       return `${d.title || ""} ${d.brandName || ""} ${d.promoCode || ""} ${d.category || ""}`.toLowerCase().includes(q);
     });
     const hiddenLen = (ctx.state.hiddenDealKeys || []).length;
+    const localCount = (ctx.state.adminDeals || []).length + Object.keys(ctx.state.dealOverrides || {}).length;
 
     panel.innerHTML = `
+      ${localCount ? `
+        <div class="device-guide-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-color:rgba(255,107,53,0.45);">
+          <span style="font-size:0.88em;">✎ Є збережені правки (${localCount}). У цьому браузері вони вже застосовані — щоб оновити сайт для всіх і додаток Android, опублікуйте <code>portal-feed.json</code>.</span>
+          <button class="primary-btn" id="admPublishDealsHintBtn" type="button">☁️ Опублікувати →</button>
+        </div>
+      ` : ""}
       <div class="admin-toolbar">
         <button class="primary-btn" id="admAddDealBtn" type="button">+ Додати акцію</button>
         <input type="search" id="admDealSearch" class="admin-inline-input" placeholder="Пошук акцій (назва, бренд, промокод)..." />
@@ -309,6 +354,17 @@
     };
 
     panel.querySelector("#admAddDealBtn").onclick = () => openDealEditModal(null, ctx, ui);
+    const pubHintBtn = panel.querySelector("#admPublishDealsHintBtn");
+    if (pubHintBtn) {
+      pubHintBtn.onclick = () => {
+        activeTab = "settings";
+        ctx.render({ refreshUser: false, refreshAdmin: true });
+        setTimeout(() => {
+          const sec = document.getElementById("adminSyncSection");
+          if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 40);
+      };
+    }
     const restoreBtn = panel.querySelector("#admRestoreDealsBtn");
     if (restoreBtn) {
       restoreBtn.onclick = () => {
@@ -330,13 +386,17 @@
         const d = find(key);
         if (!d) return;
         const nextPub = d.isPublished === false;
-        if ((ctx.state.adminDeals || []).some((x) => x.syncKey === key)) {
-          ctx.state.adminDeals = ctx.state.adminDeals.map((x) => x.syncKey === key ? Object.assign({}, x, { isPublished: nextPub }) : x);
-          ctx.writeJsonStorage("yahalyava_admin_deals", ctx.state.adminDeals);
-        } else {
-          ctx.state.dealOverrides = Object.assign({}, ctx.state.dealOverrides || {}, {
-            [key]: Object.assign({}, (ctx.state.dealOverrides && ctx.state.dealOverrides[key]) || {}, { isPublished: nextPub })
-          });
+        const promoted = Object.assign({}, d, { syncKey: key, isPublished: nextPub, createdAt: d.createdAt || Date.now() });
+        const list = Array.isArray(ctx.state.adminDeals) ? ctx.state.adminDeals.slice() : [];
+        const idx = list.findIndex((x) => x.syncKey === key);
+        if (idx >= 0) list[idx] = promoted;
+        else list.unshift(promoted);
+        ctx.state.adminDeals = list;
+        ctx.writeJsonStorage("yahalyava_admin_deals", ctx.state.adminDeals);
+        if (ctx.state.dealOverrides && ctx.state.dealOverrides[key]) {
+          const nextOv = Object.assign({}, ctx.state.dealOverrides);
+          delete nextOv[key];
+          ctx.state.dealOverrides = nextOv;
           ctx.writeJsonStorage("yahalyava_deal_overrides", ctx.state.dealOverrides);
         }
         ctx.recomputeDeals();
@@ -366,6 +426,8 @@
   function openDealEditModal(deal, ctx, ui) {
     const st = S();
     const cats = st.getCategoryButtons().filter((c) => c.categoryKey !== "ALL");
+    const defaultImg = "assets/img_hero_promo_1796315687994.jpg";
+    const initialImg = deal ? (deal.imageUri || defaultImg) : defaultImg;
     ui.openModal(deal ? "Редагувати акцію" : "Нова акція", (mBody, close) => {
       mBody.innerHTML = `
         <div class="form-grid">
@@ -388,8 +450,16 @@
           </div>
           <div class="form-field"><label for="edPromo">Промокод</label><input id="edPromo" type="text" value="${st.escapeHtml(deal ? (deal.promoCode || "") : "")}" /></div>
           <div class="form-field"><label for="edExp">Термін дії</label><input id="edExp" type="text" value="${st.escapeHtml(deal ? (deal.expiresAtLabel || "") : "Актуально зараз")}" /></div>
-          <div class="form-field"><label for="edUrl">Посилання (https://...)</label><input id="edUrl" type="url" value="${st.escapeHtml(deal ? (deal.targetUrl || "") : "")}" placeholder="https://..." /></div>
-          <div class="form-field"><label for="edImg">Картинка (URL або банер)</label><input id="edImg" type="text" value="${st.escapeHtml(deal ? (deal.imageUri || "") : "assets/img_hero_promo_1796315687994.jpg")}" /></div>
+          <div class="form-field"><label for="edUrl">Посилання (https://...)</label><input id="edUrl" type="text" inputmode="url" value="${st.escapeHtml(deal ? (deal.targetUrl || "") : "")}" placeholder="https://cb.run/SYPF" /></div>
+          <div class="form-field"><label for="edImg">Картинка (URL, банер або фото з ПК)</label><input id="edImg" type="text" value="${st.escapeHtml(initialImg)}" /></div>
+        </div>
+        <div class="admin-toolbar" style="align-items:center;">
+          <img id="edImgPreview" src="${st.escapeHtml(st.safeImageUrl(initialImg, defaultImg))}" alt="" style="width:96px;height:60px;object-fit:cover;border-radius:10px;border:1px solid var(--border-subtle);" />
+          <label class="secondary-btn" style="cursor:pointer;">
+            📷 Обрати фото з ПК / телефону
+            <input id="edImgFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;" />
+          </label>
+          <small id="edImgHint" style="color:var(--text-muted);">Фото автоматично стискається для швидкої синхронізації сайту й Android.</small>
         </div>
         ${presetChipsHtml("edImg")}
         <div class="form-field"><label for="edSum">Короткий опис</label><textarea id="edSum" rows="2">${st.escapeHtml(deal ? (deal.summary || "") : "")}</textarea></div>
@@ -398,16 +468,49 @@
           <label class="admin-check-line"><input type="checkbox" id="edFeat" ${!deal || deal.isFeatured ? "checked" : ""} /> У «Гарячій шарі»</label>
           <label class="admin-check-line"><input type="checkbox" id="edPub" ${!deal || deal.isPublished !== false ? "checked" : ""} /> Опубліковано</label>
         </div>
+        <small style="color:var(--text-muted);display:block;margin-bottom:8px;">Після збереження правки відразу з'являться у цьому браузері. Щоб оновити сайт для всіх та додаток Android — опублікуйте <code>portal-feed.json</code> у вкладці «⚙️ Налаштування».</small>
         <div class="modal-actions">
           <button class="primary-btn" id="edSave" type="button">Зберегти</button>
           <button class="secondary-btn" data-cm="1" type="button">Скасувати</button>
         </div>
       `;
-      wirePresetChips(mBody);
+      const imgInput = mBody.querySelector("#edImg");
+      const imgPreview = mBody.querySelector("#edImgPreview");
+      const imgHint = mBody.querySelector("#edImgHint");
+      const updatePreview = (raw) => {
+        imgPreview.src = st.safeImageUrl(raw, defaultImg);
+      };
+      imgInput.oninput = () => updatePreview(imgInput.value);
+      wirePresetChips(mBody, (pickedVal) => {
+        updatePreview(pickedVal);
+        imgHint.textContent = "Обрано стандартний банер.";
+      });
+      const fileInput = mBody.querySelector("#edImgFile");
+      fileInput.onchange = async () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        imgHint.textContent = "Стискаємо фото...";
+        try {
+          const dataUrl = await compressImageFileToDataUrl(file, 720, 0.72);
+          imgInput.value = dataUrl;
+          updatePreview(dataUrl);
+          const kb = Math.round((dataUrl.length * 0.75) / 1024);
+          imgHint.textContent = `✓ Фото завантажено (~${kb} КБ). Натисніть «Зберегти».`;
+        } catch (_) {
+          imgHint.textContent = "⚠ Не вдалося прочитати фото. Спробуйте JPG або PNG.";
+          ctx.showToast("Не вдалося завантажити фото");
+        }
+      };
       mBody.querySelector("[data-cm]").onclick = close;
       mBody.querySelector("#edSave").onclick = () => {
         const title = mBody.querySelector("#edTitle").value.trim();
         if (!title) { ctx.showToast("Вкажіть заголовок акції"); return; }
+        const rawUrl = mBody.querySelector("#edUrl").value.trim();
+        const normalizedUrl = rawUrl ? st.normalizeUserUrl(rawUrl) : "https://yahalyva.pp.ua";
+        if (rawUrl && !normalizedUrl) {
+          ctx.showToast("Перевірте посилання — воно має починатися з https:// (наприклад, https://cb.run/SYPF)");
+          return;
+        }
         const sum = mBody.querySelector("#edSum").value.trim();
         const desc = mBody.querySelector("#edDesc").value.trim();
         const payload = {
@@ -417,29 +520,50 @@
           badge: mBody.querySelector("#edBadge").value,
           promoCode: mBody.querySelector("#edPromo").value.trim().toUpperCase(),
           expiresAtLabel: mBody.querySelector("#edExp").value.trim() || "Актуально зараз",
-          targetUrl: st.safeUrl(mBody.querySelector("#edUrl").value) || "https://yahalyva.pp.ua",
-          imageUri: st.safeImageUrl(mBody.querySelector("#edImg").value, "assets/img_hero_promo_1796315687994.jpg"),
+          targetUrl: normalizedUrl,
+          imageUri: st.safeImageUrl(imgInput.value, defaultImg),
           summary: sum || "Спеціальна акція YaHalyava!",
           description: desc || sum || title,
           isFeatured: mBody.querySelector("#edFeat").checked,
           isPublished: mBody.querySelector("#edPub").checked
         };
+        const prevAdminDeals = Array.isArray(ctx.state.adminDeals) ? ctx.state.adminDeals.slice() : [];
+        let nextAdminDeals = prevAdminDeals.slice();
+        let editedKey = "";
         if (deal && deal.syncKey) {
-          const key = deal.syncKey;
-          if ((ctx.state.adminDeals || []).some((x) => x.syncKey === key)) {
-            ctx.state.adminDeals = ctx.state.adminDeals.map((x) => x.syncKey === key ? Object.assign({}, x, payload) : x);
-            ctx.writeJsonStorage("yahalyava_admin_deals", ctx.state.adminDeals);
+          editedKey = deal.syncKey;
+          const promoted = Object.assign({}, deal, payload, {
+            syncKey: editedKey,
+            createdAt: deal.createdAt || Date.now()
+          });
+          const existingIdx = nextAdminDeals.findIndex((x) => x.syncKey === editedKey);
+          if (existingIdx >= 0) {
+            nextAdminDeals[existingIdx] = promoted;
           } else {
-            ctx.state.dealOverrides = Object.assign({}, ctx.state.dealOverrides || {}, { [key]: payload });
-            ctx.writeJsonStorage("yahalyava_deal_overrides", ctx.state.dealOverrides);
+            nextAdminDeals.unshift(promoted);
           }
-          ctx.showToast("Зміни збережено!");
         } else {
-          ctx.state.adminDeals = [Object.assign({ syncKey: `web_admin_${Date.now()}`, createdAt: Date.now() }, payload)].concat(ctx.state.adminDeals || []);
-          ctx.writeJsonStorage("yahalyava_admin_deals", ctx.state.adminDeals);
-          ctx.showToast("Акцію додано!");
+          editedKey = `web_admin_${Date.now()}`;
+          nextAdminDeals.unshift(Object.assign({ syncKey: editedKey, createdAt: Date.now() }, payload));
+        }
+        const savedOk = ctx.writeJsonStorage("yahalyava_admin_deals", nextAdminDeals);
+        if (savedOk === false) {
+          ctx.showToast("Пам'ять браузера переповнена — зменште фото або вкажіть https:// посилання на картинку");
+          return;
+        }
+        ctx.state.adminDeals = nextAdminDeals;
+        if (editedKey && ctx.state.dealOverrides && ctx.state.dealOverrides[editedKey]) {
+          const nextOv = Object.assign({}, ctx.state.dealOverrides);
+          delete nextOv[editedKey];
+          ctx.state.dealOverrides = nextOv;
+          ctx.writeJsonStorage("yahalyava_deal_overrides", nextOv);
         }
         ctx.recomputeDeals();
+        ctx.showToast(
+          deal && deal.syncKey
+            ? "Зміни збережено! Опублікуйте в GitHub, щоб оновити сайт для всіх і додаток."
+            : "Акцію додано! Опублікуйте в GitHub, щоб оновити сайт для всіх і додаток."
+        );
         close();
         ui.rerender();
       };

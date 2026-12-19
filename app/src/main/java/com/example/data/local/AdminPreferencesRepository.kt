@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.PortalLanguage
@@ -53,6 +54,8 @@ class AdminPreferencesRepository(private val context: Context) {
         val DISMISSED_ANNOUNCEMENT_ID = stringPreferencesKey("dismissed_announcement_id")
         val LAST_PROMOTER_SYNC_MILLIS = longPreferencesKey("last_promoter_sync_millis")
         val AUTO_UPDATE_APP_MODE = booleanPreferencesKey("auto_update_app_mode")
+        val ADMIN_EDITED_DEAL_KEYS = stringSetPreferencesKey("admin_edited_deal_keys")
+        val LOCAL_PENDING_DEAL_KEYS = stringSetPreferencesKey("local_pending_deal_keys")
     }
 
     companion object {
@@ -148,6 +151,14 @@ class AdminPreferencesRepository(private val context: Context) {
 
     val autoUpdateAppMode: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
         prefs[Keys.AUTO_UPDATE_APP_MODE] ?: true
+    }
+
+    val adminEditedDealKeys: Flow<Set<String>> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.ADMIN_EDITED_DEAL_KEYS] ?: emptySet()
+    }
+
+    val localPendingDealKeys: Flow<Set<String>> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.LOCAL_PENDING_DEAL_KEYS] ?: emptySet()
     }
 
     suspend fun setLanguage(language: PortalLanguage) {
@@ -255,6 +266,26 @@ class AdminPreferencesRepository(private val context: Context) {
     suspend fun setAutoUpdateAppMode(enabled: Boolean) {
         context.adminDataStore.edit { prefs ->
             prefs[Keys.AUTO_UPDATE_APP_MODE] = enabled
+        }
+    }
+
+    suspend fun markDealAdminEdited(syncKey: String) {
+        val clean = syncKey.trim()
+        if (clean.isBlank()) return
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.ADMIN_EDITED_DEAL_KEYS] = (prefs[Keys.ADMIN_EDITED_DEAL_KEYS] ?: emptySet()) + clean
+            prefs[Keys.LOCAL_PENDING_DEAL_KEYS] = (prefs[Keys.LOCAL_PENDING_DEAL_KEYS] ?: emptySet()) + clean
+        }
+    }
+
+    suspend fun clearLocalPendingDealKeys(keys: Set<String> = emptySet()) {
+        context.adminDataStore.edit { prefs ->
+            if (keys.isEmpty()) {
+                prefs.remove(Keys.LOCAL_PENDING_DEAL_KEYS)
+            } else {
+                val remaining = (prefs[Keys.LOCAL_PENDING_DEAL_KEYS] ?: emptySet()) - keys
+                prefs[Keys.LOCAL_PENDING_DEAL_KEYS] = remaining
+            }
         }
     }
 

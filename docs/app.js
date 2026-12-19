@@ -497,7 +497,7 @@
 
   function resolveLocalDrawableFallbackUrl(uri) {
     const resolved = resolveImageUrl(uri);
-    if (resolved.startsWith("assets/")) {
+    if (resolved.startsWith("assets/") && !resolved.startsWith("assets/live_")) {
       return `../app/src/main/res/drawable/${resolved.slice("assets/".length)}`;
     }
     return "assets/img_deal_samples_1796315687202.jpg";
@@ -505,7 +505,7 @@
 
   function resolveRawFallbackUrl(uri) {
     const resolved = resolveImageUrl(uri);
-    if (resolved.startsWith("assets/")) {
+    if (resolved.startsWith("assets/") && !resolved.startsWith("assets/live_")) {
       return `https://raw.githubusercontent.com/waveyaro/YaHalyva-App/main/app/src/main/res/drawable/${resolved.slice("assets/".length)}`;
     }
     return "https://raw.githubusercontent.com/waveyaro/YaHalyva-App/main/app/src/main/res/drawable/img_deal_samples_1796315687202.jpg";
@@ -2018,10 +2018,15 @@
     const badge = document.getElementById("syncStatusBadge");
     badge.textContent = "● Sync...";
 
-    // 1. Try Netlify serverless live aggregator (Promoter.in.ua + YarPrint + GitHub)
-    try {
-      const res = await fetch(`${LIVE_SYNC_ENDPOINT}?t=${Date.now()}`, { cache: "no-store" });
-      if (res.ok) {
+    // 1. Try GitHub Pages auto-synced live-deals.json (fresh deals + cached images), then Netlify function
+    const liveEndpoints = [
+      `./live-deals.json?t=${Date.now()}`,
+      `${LIVE_SYNC_ENDPOINT}?t=${Date.now()}`
+    ];
+    for (const ep of liveEndpoints) {
+      try {
+        const res = await fetch(ep, { cache: "no-store" });
+        if (!res.ok) continue;
         const data = await res.json();
         window.YaHalyavaStore?.applyRemoteFeed(data);
         if (Array.isArray(data.deals) && data.deals.length > 0) {
@@ -2039,8 +2044,8 @@
           render({ refreshUser: false, refreshAdmin: manual || (state.nav === "admin" && !modalOpen) });
           return;
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
     // 2. Fallback to GitHub raw / local portal-feed.json
     for (const baseUrl of FEED_SOURCES) {

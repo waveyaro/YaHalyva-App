@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - master
+  schedule:
+    - cron: '0 */4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -26,6 +28,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Assemble Multi-Device Web Site
         run: |
           mkdir -p _site/assets
@@ -34,6 +41,9 @@ jobs:
           cp portal-feed.json _site/portal-feed.json || true
           cp app/src/main/res/drawable/*.jpg _site/assets/ || true
           cp app/src/main/res/drawable/*.png _site/assets/ || true
+
+      - name: Sync Fresh Deals and Cover Images
+        run: node scripts/sync-live-deals.js _site
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

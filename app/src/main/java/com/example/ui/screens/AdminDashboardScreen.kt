@@ -1749,9 +1749,6 @@ fun AdminDashboardScreen(
             onSave = { deal ->
                 onSaveDeal(deal)
                 showDealDialog = false
-                onShowMessage(
-                    PortalText.tr(language, "Матеріал збережено", "Material gespeichert", "Deal saved", "המבצע נשמר", "Offre enregistrée", "Материал сохранён")
-                )
             },
             adminAiDraftState = adminAiDraftState,
             onGenerateAiCopy = onGenerateAdminDealCopy,

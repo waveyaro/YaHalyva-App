@@ -377,7 +377,10 @@ class YaHalyavaRepository(
         }
     }
 
-    suspend fun syncFromCloudPortalContent(items: List<PortalContentItem>): CloudContentSyncStats {
+    suspend fun syncFromCloudPortalContent(
+        items: List<PortalContentItem>,
+        protectedLocalKeys: Set<String> = emptySet()
+    ): CloudContentSyncStats {
         var dealsSynced = 0
         var adsSynced = 0
         var giveawaysSynced = 0
@@ -397,6 +400,9 @@ class YaHalyavaRepository(
                 PortalContentType.DEAL -> {
                     activeDealKeys.add(key)
                     val existing = dealDao.findDealBySyncKey(key)
+                    if (existing != null && key in protectedLocalKeys) {
+                        return@forEach
+                    }
                     val category = DealCategory.fromName(item.category.ifBlank { DealCategory.GRATISPROBEN.name }).name
                     val badge = DealBadge.entries.firstOrNull {
                         it.name.equals(item.badge, ignoreCase = true)
@@ -525,7 +531,7 @@ class YaHalyavaRepository(
 
         // Unpublish any cloud-originated records that were removed or unpublished in Firestore
         dealDao.getDealsBySyncPrefix("cloud_%").forEach { existing ->
-            if (existing.isPublished && existing.syncKey !in activeDealKeys) {
+            if (existing.isPublished && existing.syncKey !in activeDealKeys && existing.syncKey !in protectedLocalKeys) {
                 dealDao.updateDeal(existing.copy(isPublished = false))
                 unpublishedCount++
             }

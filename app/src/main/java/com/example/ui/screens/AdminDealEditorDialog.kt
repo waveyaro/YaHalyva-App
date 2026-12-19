@@ -1,6 +1,15 @@
 package com.example.ui.screens
 
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,28 +86,33 @@ fun AdminDealEditorDialog(
     onResetAiDraft: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val dealKey = remember(initialDeal?.id, initialDeal?.syncKey) {
+        "${initialDeal?.id ?: 0L}_${initialDeal?.syncKey.orEmpty()}"
+    }
 
-    var title by remember { mutableStateOf(initialDeal?.title.orEmpty()) }
-    var brandName by remember { mutableStateOf(initialDeal?.brandName.orEmpty()) }
-    var summary by remember { mutableStateOf(initialDeal?.summary.orEmpty()) }
-    var description by remember { mutableStateOf(initialDeal?.description.orEmpty()) }
-    var category by remember {
+    var title by remember(dealKey) { mutableStateOf(initialDeal?.title.orEmpty()) }
+    var brandName by remember(dealKey) { mutableStateOf(initialDeal?.brandName.orEmpty()) }
+    var summary by remember(dealKey) { mutableStateOf(initialDeal?.summary.orEmpty()) }
+    var description by remember(dealKey) { mutableStateOf(initialDeal?.description.orEmpty()) }
+    var category by remember(dealKey) {
         mutableStateOf(
             DealCategory.fromName(initialDeal?.category ?: DealCategory.GRATISPROBEN.name)
                 .let { if (it == DealCategory.ALL) DealCategory.GRATISPROBEN else it }
         )
     }
-    var badge by remember {
+    var badge by remember(dealKey) {
         mutableStateOf(DealBadge.fromName(initialDeal?.badge ?: DealBadge.GRATIS.name))
     }
-    var promoCode by remember { mutableStateOf(initialDeal?.promoCode.orEmpty()) }
-    var targetUrl by remember { mutableStateOf(initialDeal?.targetUrl.orEmpty()) }
-    var expiresAtLabel by remember { mutableStateOf(initialDeal?.expiresAtLabel.orEmpty()) }
-    var imageUri by remember { mutableStateOf(initialDeal?.imageUri ?: "drawable:img_deal_samples") }
-    var isFeatured by remember { mutableStateOf(initialDeal?.isFeatured ?: false) }
-    var isPublished by remember { mutableStateOf(initialDeal?.isPublished ?: true) }
-    var sponsoredRegion by remember { mutableStateOf(SponsoredPartnerRegion.fromDeal(initialDeal)) }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    var promoCode by remember(dealKey) { mutableStateOf(initialDeal?.promoCode.orEmpty()) }
+    var targetUrl by remember(dealKey) { mutableStateOf(initialDeal?.targetUrl.orEmpty()) }
+    var expiresAtLabel by remember(dealKey) { mutableStateOf(initialDeal?.expiresAtLabel.orEmpty()) }
+    var imageUri by remember(dealKey) { mutableStateOf(initialDeal?.imageUri ?: "drawable:img_deal_samples") }
+    var isFeatured by remember(dealKey) { mutableStateOf(initialDeal?.isFeatured ?: false) }
+    var isPublished by remember(dealKey) { mutableStateOf(initialDeal?.isPublished ?: true) }
+    var sponsoredRegion by remember(dealKey) { mutableStateOf(SponsoredPartnerRegion.fromDeal(initialDeal)) }
+    var validationError by remember(dealKey) { mutableStateOf<String?>(null) }
+    var isCopyingImage by remember(dealKey) { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         onResetAiDraft()
@@ -123,7 +138,15 @@ fun AdminDealEditorDialog(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-            imageUri = uri.toString()
+            coroutineScope.launch {
+                isCopyingImage = true
+                try {
+                    val persisted = copyPickedImageToAppStorage(context, uri)
+                    imageUri = persisted ?: uri.toString()
+                } finally {
+                    isCopyingImage = false
+                }
+            }
         }
     }
 
@@ -307,16 +330,19 @@ fun AdminDealEditorDialog(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (imageUri.trim().startsWith("content://", ignoreCase = true)) {
+                val trimmedImg = imageUri.trim()
+                if (trimmedImg.startsWith("content://", ignoreCase = true) ||
+                    trimmedImg.startsWith("file://", ignoreCase = true)
+                ) {
                     Text(
                         text = PortalText.tr(
                             language,
-                            uk = "Фото з галереї видно лише на цьому телефоні. Для сайту та інших пристроїв вставте посилання https://...",
-                            de = "Galerie-Fotos sind nur auf diesem Gerät sichtbar. Für Website & alle Geräte eine https://-URL nutzen.",
-                            en = "Gallery photos only appear on this phone. Use an https:// URL to show on the website and all devices.",
-                            he = "תמונה מהגלריה מופיעה רק במכשיר זה. לאתר ולכל המכשירים השתמשו בקישור https://...",
-                            fr = "Les photos de la galerie ne s'affichent que sur ce téléphone. Utilisez une URL https:// pour le site.",
-                            ru = "Фото из галереи отображается только на этом телефоне. Для сайта и всех устройств вставьте ссылку https://..."
+                            uk = "Фото збережено локально на цьому телефоні. Для сайту та інших пристроїв завантажте фото через веб-адмінку або вставте посилання https://...",
+                            de = "Foto lokal auf diesem Gerät gespeichert. Für Website & alle Geräte über Web-Admin hochladen oder https://-URL nutzen.",
+                            en = "Photo saved locally on this phone. Upload via web admin or use an https:// URL for the website and other devices.",
+                            he = "התמונה נשמרה מקומית במכשיר זה. לאתר ולכל המכשירים העלו דרך ממשק הניהול באתר או השתמשו בקישור https://...",
+                            fr = "Photo enregistrée localement. Utilisez l'admin web ou une URL https:// pour le site et les autres appareils.",
+                            ru = "Фото сохранено локально на этом телефоне. Для сайта и других устройств загрузите фото через веб-админку или вставьте ссылку https://..."
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -601,6 +627,7 @@ fun AdminDealEditorDialog(
                             )
                         )
                     },
+                    enabled = !isCopyingImage,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
                     modifier = Modifier
@@ -609,11 +636,49 @@ fun AdminDealEditorDialog(
                         .testTag("save_deal_button")
                 ) {
                     Text(
-                        text = PortalText.tr(language, "Зберегти матеріал", "Material speichern", "Save Material", "שמור מבצע", "Enregistrer", "Сохранить материал"),
+                        text = if (isCopyingImage) {
+                            PortalText.tr(language, "Збереження фото...", "Foto wird gespeichert...", "Saving photo...", "שומר תמונה...", "Enregistrement de la photo...", "Сохранение фото...")
+                        } else {
+                            PortalText.tr(language, "Зберегти матеріал", "Material speichern", "Save Material", "שמור מבצע", "Enregistrer", "Сохранить материал")
+                        },
                         color = Color.White
                     )
                 }
             }
         }
     }
+}
+
+private suspend fun copyPickedImageToAppStorage(
+    context: Context,
+    sourceUri: Uri
+): String? = withContext(Dispatchers.IO) {
+    runCatching {
+        val dir = File(context.filesDir, "deal_images")
+        if (!dir.exists()) dir.mkdirs()
+        val rawBytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
+            ?: return@runCatching null
+        val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
+            ?: return@runCatching null
+        val maxSide = 1080
+        val largest = maxOf(decoded.width, decoded.height)
+        val scaled = if (largest > maxSide) {
+            val scale = maxSide.toFloat() / largest.toFloat()
+            Bitmap.createScaledBitmap(
+                decoded,
+                (decoded.width * scale).toInt().coerceAtLeast(1),
+                (decoded.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+        } else {
+            decoded
+        }
+        val outFile = File(dir, "deal_${System.currentTimeMillis()}.jpg")
+        FileOutputStream(outFile).use { fos ->
+            scaled.compress(Bitmap.CompressFormat.JPEG, 82, fos)
+        }
+        if (scaled !== decoded) scaled.recycle()
+        decoded.recycle()
+        Uri.fromFile(outFile).toString()
+    }.getOrNull()
 }

@@ -816,7 +816,11 @@ class YaHalyavaViewModel(
 
     fun applyCloudPortalContent(items: List<PortalContentItem>) {
         viewModelScope.launch {
-            val stats = repository.syncFromCloudPortalContent(items)
+            val protectedLocalKeys = adminPrefs.localPendingDealKeys.first()
+            val stats = repository.syncFromCloudPortalContent(
+                items = items,
+                protectedLocalKeys = protectedLocalKeys
+            )
             val dismissedAnnId = adminPrefs.dismissedAnnouncementId.first()
             val cloudAnnouncementItem = items.firstOrNull {
                 PortalContentType.fromWire(it.itemType) == PortalContentType.ANNOUNCEMENT && it.published

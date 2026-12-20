@@ -311,6 +311,7 @@
           brandName: `${s.authorName || "Користувач"} • Заявка`,
           promoCode: s.promoCode || "",
           targetUrl: st.safeUrl(s.targetUrl) || "",
+          isLinkApproved: false,
           imageUri: "assets/img_hero_promo_1796315687994.jpg",
           expiresAtLabel: "На модерації"
         });

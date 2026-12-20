@@ -650,11 +650,13 @@
     const linkApproved = deal.isLinkApproved !== false;
     if (safeTarget && linkApproved) {
       urlBtn.href = safeTarget;
+      urlBtn.onclick = null;
       urlBtn.hidden = false;
       if (lockedBtn) lockedBtn.hidden = true;
       if (reviewNote) reviewNote.hidden = true;
     } else if (safeTarget && !linkApproved) {
       urlBtn.removeAttribute("href");
+      urlBtn.onclick = (ev) => { ev.preventDefault(); return false; };
       urlBtn.hidden = true;
       if (lockedBtn) {
         lockedBtn.hidden = false;
@@ -672,6 +674,7 @@
       }
     } else {
       urlBtn.removeAttribute("href");
+      urlBtn.onclick = (ev) => { ev.preventDefault(); return false; };
       urlBtn.hidden = true;
       if (lockedBtn) lockedBtn.hidden = true;
       if (reviewNote) reviewNote.hidden = true;
@@ -760,12 +763,16 @@
         return;
       }
       if (e.target.closest(".claim-btn")) {
-        const target = safeUrl(deal.targetUrl);
-        if (target) {
-          e.stopPropagation();
-          window.open(target, "_blank", "noopener,noreferrer");
-          return;
+        e.stopPropagation();
+        if (deal.isLinkApproved !== false) {
+          const target = safeUrl(deal.targetUrl);
+          if (target) {
+            window.open(target, "_blank", "noopener,noreferrer");
+            return;
+          }
         }
+        openDealModal(deal);
+        return;
       }
       openDealModal(deal);
     });

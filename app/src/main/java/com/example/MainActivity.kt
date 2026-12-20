@@ -1355,6 +1355,10 @@ fun YaHalyavaApp(
                                         )
                                     }
                                 },
+                                onSaveGitHubToken = viewModel::saveGitHubToken,
+                                onClearGitHubToken = viewModel::clearGitHubToken,
+                                onSetGitHubAutoPublish = viewModel::setGitHubAutoPublishEnabled,
+                                onPublishGitHubNow = { viewModel.publishPortalFeedToGitHubNow(manual = true) },
                                 adminFeedbackState = adminFeedbackState,
                                 localAdminFeedback = allLocalFeedbackAdmin,
                                 onReviewFeedback = { feedbackId, status, adminNote ->

@@ -10,12 +10,20 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.PortalLanguage
 import com.example.data.model.ThemeMode
+import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -56,9 +64,14 @@ class AdminPreferencesRepository(private val context: Context) {
         val AUTO_UPDATE_APP_MODE = booleanPreferencesKey("auto_update_app_mode")
         val ADMIN_EDITED_DEAL_KEYS = stringSetPreferencesKey("admin_edited_deal_keys")
         val LOCAL_PENDING_DEAL_KEYS = stringSetPreferencesKey("local_pending_deal_keys")
+        val GITHUB_PAT_CIPHERTEXT = stringPreferencesKey("github_pat_ciphertext")
+        val GITHUB_PAT_IV = stringPreferencesKey("github_pat_iv")
+        val GITHUB_AUTO_PUBLISH_ENABLED = booleanPreferencesKey("github_auto_publish_enabled")
     }
 
     companion object {
+        private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
+        private const val GITHUB_KEY_ALIAS = "yahalyava_github_pat_key"
         const val DEFAULT_ADMIN_EMAIL = "yarovoycoffe@gmail.com"
         private const val INITIAL_SALT_HEX = "7a91c4e208b53f16d490a2c7e8513b6f"
         private const val INITIAL_HASH_HEX =
@@ -159,6 +172,14 @@ class AdminPreferencesRepository(private val context: Context) {
 
     val localPendingDealKeys: Flow<Set<String>> = context.adminDataStore.data.map { prefs ->
         prefs[Keys.LOCAL_PENDING_DEAL_KEYS] ?: emptySet()
+    }
+
+    val hasGitHubToken: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
+        !prefs[Keys.GITHUB_PAT_CIPHERTEXT].isNullOrBlank() && !prefs[Keys.GITHUB_PAT_IV].isNullOrBlank()
+    }
+
+    val gitHubAutoPublishEnabled: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.GITHUB_AUTO_PUBLISH_ENABLED] ?: true
     }
 
     suspend fun setLanguage(language: PortalLanguage) {
@@ -287,6 +308,69 @@ class AdminPreferencesRepository(private val context: Context) {
                 prefs[Keys.LOCAL_PENDING_DEAL_KEYS] = remaining
             }
         }
+    }
+
+    suspend fun saveGitHubToken(rawToken: String): Boolean {
+        val clean = rawToken.trim()
+        if (clean.isEmpty()) {
+            clearGitHubToken()
+            return true
+        }
+        return runCatching {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateGitHubSecretKey())
+            val encrypted = cipher.doFinal(clean.toByteArray(Charsets.UTF_8))
+            val iv = cipher.iv
+            context.adminDataStore.edit { prefs ->
+                prefs[Keys.GITHUB_PAT_CIPHERTEXT] = Base64.encodeToString(encrypted, Base64.NO_WRAP)
+                prefs[Keys.GITHUB_PAT_IV] = Base64.encodeToString(iv, Base64.NO_WRAP)
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    suspend fun getGitHubToken(): String {
+        val prefs = context.adminDataStore.data.first()
+        val cipherB64 = prefs[Keys.GITHUB_PAT_CIPHERTEXT].orEmpty()
+        val ivB64 = prefs[Keys.GITHUB_PAT_IV].orEmpty()
+        if (cipherB64.isBlank() || ivB64.isBlank()) return ""
+        return runCatching {
+            val encrypted = Base64.decode(cipherB64, Base64.NO_WRAP)
+            val iv = Base64.decode(ivB64, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateGitHubSecretKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        }.getOrDefault("")
+    }
+
+    suspend fun clearGitHubToken() {
+        context.adminDataStore.edit { prefs ->
+            prefs.remove(Keys.GITHUB_PAT_CIPHERTEXT)
+            prefs.remove(Keys.GITHUB_PAT_IV)
+        }
+    }
+
+    suspend fun setGitHubAutoPublishEnabled(enabled: Boolean) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.GITHUB_AUTO_PUBLISH_ENABLED] = enabled
+        }
+    }
+
+    private fun getOrCreateGitHubSecretKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+        val existing = keyStore.getKey(GITHUB_KEY_ALIAS, null)
+        if (existing is SecretKey) return existing
+        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
+        val spec = KeyGenParameterSpec.Builder(
+            GITHUB_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        keyGenerator.init(spec)
+        return keyGenerator.generateKey()
     }
 
     suspend fun verifyCredentials(email: String, password: String): Boolean {

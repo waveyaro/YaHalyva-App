@@ -644,6 +644,18 @@
     return btoa(binary);
   }
 
+  function base64ToUtf8(b64) {
+    try {
+      const clean = String(b64 || "").replace(/\s+/g, "");
+      const binary = atob(clean);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    } catch (_) {
+      return "";
+    }
+  }
+
   async function publishFeedToGitHub(token, payload) {
     const cleanToken = String(token || "").trim();
     if (!cleanToken) return { ok: false, error: "Введіть GitHub Token (з правом Contents: Read and write)." };
@@ -654,41 +666,61 @@
       "X-GitHub-Api-Version": "2022-11-28"
     };
     try {
-      let existingSha;
-      const getRes = await fetch(`${endpoint}?ref=${encodeURIComponent(GITHUB_BRANCH)}&t=${Date.now()}`, { headers, cache: "no-store" });
-      if (getRes.ok) {
-        const meta = await getRes.json();
-        if (meta && meta.sha) existingSha = meta.sha;
-      } else if (getRes.status === 401 || getRes.status === 403) {
-        return { ok: false, error: `GitHub відхилив токен (HTTP ${getRes.status}). Перевірте права Contents: Read and write.` };
-      } else if (getRes.status !== 404) {
-        return { ok: false, error: `Помилка читання GitHub (HTTP ${getRes.status}).` };
-      }
+      for (let attempt = 0; attempt < 2; attempt++) {
+        let existingSha;
+        let remoteVersion = 0;
+        const getRes = await fetch(`${endpoint}?ref=${encodeURIComponent(GITHUB_BRANCH)}&t=${Date.now()}`, { headers, cache: "no-store" });
+        if (getRes.ok) {
+          const meta = await getRes.json();
+          if (meta && meta.sha) existingSha = meta.sha;
+          if (meta && meta.content) {
+            try {
+              const decoded = JSON.parse(base64ToUtf8(meta.content));
+              if (decoded && Number(decoded.feedVersion) > 0) {
+                remoteVersion = Number(decoded.feedVersion);
+              }
+            } catch (_) {}
+          }
+        } else if (getRes.status === 401 || getRes.status === 403) {
+          return { ok: false, error: `GitHub відхилив токен (HTTP ${getRes.status}). Перевірте права Contents: Read and write.` };
+        } else if (getRes.status !== 404) {
+          return { ok: false, error: `Помилка читання GitHub (HTTP ${getRes.status}).` };
+        }
 
-      const jsonText = JSON.stringify(payload, null, 2) + "\n";
-      const body = {
-        message: `chore(feed): update portal-feed.json v${payload.feedVersion} from web admin`,
-        content: utf8ToBase64(jsonText),
-        branch: GITHUB_BRANCH
-      };
-      if (existingSha) body.sha = existingSha;
+        const effectiveVersion = Math.max(Number(payload && payload.feedVersion) || 2, remoteVersion + 1, 2);
+        const effectivePayload = Object.assign({}, payload, {
+          feedVersion: effectiveVersion,
+          updatedAt: new Date().toISOString()
+        });
+        const jsonText = JSON.stringify(effectivePayload, null, 2) + "\n";
+        const body = {
+          message: `chore(feed): update portal-feed.json v${effectiveVersion} from web admin`,
+          content: utf8ToBase64(jsonText),
+          branch: GITHUB_BRANCH
+        };
+        if (existingSha) body.sha = existingSha;
 
-      const putRes = await fetch(endpoint, {
-        method: "PUT",
-        headers: Object.assign({}, headers, { "Content-Type": "application/json" }),
-        body: JSON.stringify(body)
-      });
-      if (!putRes.ok) {
-        let detail = "";
-        try {
-          const errJson = await putRes.json();
-          detail = errJson && errJson.message ? `: ${errJson.message}` : "";
-        } catch (_) {}
-        return { ok: false, error: `Не вдалося зберегти (HTTP ${putRes.status})${detail}` };
+        const putRes = await fetch(endpoint, {
+          method: "PUT",
+          headers: Object.assign({}, headers, { "Content-Type": "application/json" }),
+          body: JSON.stringify(body)
+        });
+        if (putRes.status === 409 && attempt === 0) {
+          continue;
+        }
+        if (!putRes.ok) {
+          let detail = "";
+          try {
+            const errJson = await putRes.json();
+            detail = errJson && errJson.message ? `: ${errJson.message}` : "";
+          } catch (_) {}
+          return { ok: false, error: `Не вдалося зберегти (HTTP ${putRes.status})${detail}` };
+        }
+        const saved = await putRes.json();
+        const commitUrl = saved && saved.commit && saved.commit.html_url ? safeUrl(saved.commit.html_url) : "";
+        return { ok: true, commitUrl, feedVersion: effectiveVersion };
       }
-      const saved = await putRes.json();
-      const commitUrl = saved && saved.commit && saved.commit.html_url ? safeUrl(saved.commit.html_url) : "";
-      return { ok: true, commitUrl };
+      return { ok: false, error: "Конфлікт версій на GitHub — спробуйте ще раз." };
     } catch (err) {
       return { ok: false, error: "Помилка мережі при підключенні до GitHub." };
     }

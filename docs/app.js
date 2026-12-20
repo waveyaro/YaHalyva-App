@@ -334,6 +334,7 @@
     search: "",
     jokeIdx: 0,
     liveDeals: [],
+    feedDeals: [],
     adminDeals: readJsonStorage("yahalyava_admin_deals", []),
     dealOverrides: readJsonStorage("yahalyava_deal_overrides", {}),
     hiddenDealKeys: readJsonStorage("yahalyava_hidden_deals", []),
@@ -341,7 +342,7 @@
     allAdminDeals: [...STARTER_DEALS],
     announcement: readJsonStorage("yahalyava_admin_announcement", null),
     dismissedOtaId: sessionStorage.getItem("yahalyava_dismissed_ota") || "",
-    feedVersion: 2,
+    feedVersion: Number(localStorage.getItem("yahalyava_last_feed_ver")) || 2,
     syncSource: "Starter",
     dismissedHoliday: sessionStorage.getItem("yahalyava_dismissed_holiday") || "",
     savedKeys: readJsonStorage("yahalyava_saved", []),
@@ -392,6 +393,7 @@
       merged.push(d);
     };
     state.adminDeals.forEach((item) => add(item, true));
+    (state.feedDeals || []).forEach((item) => add(item, true));
     state.liveDeals.forEach((item) => add(item, false));
     STARTER_DEALS.forEach((item) => add(item, false));
     state.allAdminDeals = merged;
@@ -2064,11 +2066,54 @@
     if (refreshAdmin) renderAdminCabinet();
   }
 
+  let lastAutoSyncAt = 0;
+
   async function syncDealsFromAllSources(manual = false) {
     const badge = document.getElementById("syncStatusBadge");
-    badge.textContent = "● Sync...";
+    if (badge) badge.textContent = "● Sync...";
+    lastAutoSyncAt = Date.now();
 
-    // 1. Try GitHub Pages auto-synced live-deals.json (fresh deals + cached images), then Netlify function
+    let gotFeed = false;
+    let gotLive = false;
+    let liveSourceLabel = "";
+
+    // 1. Fetch GitHub portal-feed.json (shared admin edits from Web & Android)
+    for (const baseUrl of FEED_SOURCES) {
+      try {
+        const resp = await fetch(`${baseUrl}?t=${Date.now()}`, { cache: "no-store" });
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        if (!data || typeof data !== "object") continue;
+        gotFeed = true;
+        window.YaHalyavaStore?.applyRemoteFeed(data);
+        const remoteVer = Number(data.feedVersion) || 0;
+        const lastSeenVer = Number(localStorage.getItem("yahalyava_last_feed_ver")) || 0;
+        if (Array.isArray(data.deals) && data.deals.length > 0) {
+          state.feedDeals = data.deals;
+          if (remoteVer > lastSeenVer) {
+            const remoteKeys = new Set(data.deals.map((d) => d && d.syncKey).filter(Boolean));
+            const nextLocalAdmin = (state.adminDeals || []).filter((d) => d && !remoteKeys.has(d.syncKey));
+            if (nextLocalAdmin.length !== (state.adminDeals || []).length) {
+              state.adminDeals = nextLocalAdmin;
+              writeJsonStorage("yahalyava_admin_deals", state.adminDeals);
+            }
+          }
+        }
+        if (remoteVer > 0) {
+          state.feedVersion = Math.max(remoteVer, lastSeenVer);
+          if (remoteVer > lastSeenVer) {
+            try { localStorage.setItem("yahalyava_last_feed_ver", String(remoteVer)); } catch (_) {}
+          }
+        }
+        if (data.announcement && (remoteVer > lastSeenVer || !state.announcement?.isActive)) {
+          state.announcement = data.announcement;
+          writeJsonStorage("yahalyava_admin_announcement", state.announcement);
+        }
+        break;
+      } catch (_) {}
+    }
+
+    // 2. Also fetch auto-synced live-deals.json (fresh promoter.in.ua items) and merge underneath portal-feed.json
     const liveEndpoints = [
       `./live-deals.json?t=${Date.now()}`,
       `${LIVE_SYNC_ENDPOINT}?t=${Date.now()}`
@@ -2078,54 +2123,53 @@
         const res = await fetch(ep, { cache: "no-store" });
         if (!res.ok) continue;
         const data = await res.json();
-        window.YaHalyavaStore?.applyRemoteFeed(data);
         if (Array.isArray(data.deals) && data.deals.length > 0) {
+          gotLive = true;
           state.liveDeals = data.deals;
-          if (!state.announcement?.isActive && data.announcement) {
-            state.announcement = data.announcement;
+          if (!gotFeed) {
+            window.YaHalyavaStore?.applyRemoteFeed(data);
+            if (!state.announcement?.isActive && data.announcement) {
+              state.announcement = data.announcement;
+            }
+            if (Number(data.feedVersion) > 0) state.feedVersion = Number(data.feedVersion);
           }
-          state.feedVersion = data.feedVersion || 2;
-          state.syncSource = data.sourceUsed && data.sourceUsed !== "NONE" ? `Live ${data.sourceUsed}` : "Live Cloud";
-          recomputeDeals();
-          badge.textContent = `● ${state.deals.length} акцій`;
-          state.adminStatusMsg = `Оновлено! Завантажено ${data.deals.length} актуальних акцій (${state.syncSource}).`;
-          if (manual) showToast(`Оновлено ${state.deals.length} акцій!`);
-          const modalOpen = !document.getElementById("adminModal")?.hidden;
-          render({ refreshUser: false, refreshAdmin: manual || (state.nav === "admin" && !modalOpen) });
-          return;
-        }
-      } catch (_) {}
-    }
-
-    // 2. Fallback to GitHub raw / local portal-feed.json
-    for (const baseUrl of FEED_SOURCES) {
-      try {
-        const resp = await fetch(`${baseUrl}?t=${Date.now()}`, { cache: "no-store" });
-        if (!resp.ok) continue;
-        const data = await resp.json();
-        window.YaHalyavaStore?.applyRemoteFeed(data);
-        if (Array.isArray(data.deals) && data.deals.length > 0) {
-          state.liveDeals = data.deals;
-          if (!state.announcement?.isActive && data.announcement) {
-            state.announcement = data.announcement;
-          }
-          state.feedVersion = data.feedVersion || 2;
-          state.syncSource = "GitHub Feed";
-          recomputeDeals();
-          badge.textContent = `● Sync v${state.feedVersion}`;
-          if (manual) showToast(`Оновлено ${state.deals.length} акцій!`);
-          const modalOpen = !document.getElementById("adminModal")?.hidden;
-          render({ refreshUser: false, refreshAdmin: manual || (state.nav === "admin" && !modalOpen) });
-          return;
+          liveSourceLabel = data.sourceUsed && data.sourceUsed !== "NONE" ? `Live ${data.sourceUsed}` : "Live Cloud";
+          break;
         }
       } catch (_) {}
     }
 
     recomputeDeals();
-    badge.textContent = "● Offline";
-    if (manual) showToast("Використано локальний кеш акцій");
-    render({ refreshUser: false, refreshAdmin: false });
+    if (gotFeed && gotLive) {
+      state.syncSource = `GitHub v${state.feedVersion} + ${liveSourceLabel}`;
+      if (badge) badge.textContent = `● ${state.deals.length} акцій`;
+      state.adminStatusMsg = `Оновлено! Акцій: ${state.deals.length} (${state.syncSource}).`;
+      if (manual) showToast(`Оновлено ${state.deals.length} акцій!`);
+    } else if (gotLive) {
+      state.syncSource = liveSourceLabel;
+      if (badge) badge.textContent = `● ${state.deals.length} акцій`;
+      state.adminStatusMsg = `Оновлено! Завантажено ${state.deals.length} актуальних акцій (${state.syncSource}).`;
+      if (manual) showToast(`Оновлено ${state.deals.length} акцій!`);
+    } else if (gotFeed) {
+      state.syncSource = `GitHub Feed v${state.feedVersion}`;
+      if (badge) badge.textContent = `● Sync v${state.feedVersion}`;
+      if (manual) showToast(`Оновлено ${state.deals.length} акцій!`);
+    } else {
+      if (badge) badge.textContent = "● Offline";
+      if (manual) showToast("Використано локальний кеш акцій");
+    }
+    const modalOpen = !document.getElementById("adminModal")?.hidden;
+    render({
+      refreshUser: false,
+      refreshAdmin: manual || (gotFeed && state.nav === "admin" && !modalOpen)
+    });
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - lastAutoSyncAt > 60000) {
+      syncDealsFromAllSources(false);
+    }
+  });
 
   // Smart TV & Keyboard Navigation
   document.addEventListener("keydown", (e) => {

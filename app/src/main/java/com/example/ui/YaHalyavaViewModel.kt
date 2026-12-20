@@ -79,6 +79,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface RecoveryUiState {
     data object Idle : RecoveryUiState
@@ -178,6 +180,8 @@ class YaHalyavaViewModel(
 
     private var timerJob: Job? = null
     private var apkDownloadJob: Job? = null
+    private var gitHubAutoPublishJob: Job? = null
+    private val gitHubPublishMutex = Mutex()
     private var pendingInstallAfterPermission = false
     private var previousCloudBookmarkKeys: Set<String> = emptySet()
 
@@ -368,9 +372,13 @@ class YaHalyavaViewModel(
             repository.ensureSeeded()
             val savedFeedVersion = adminPrefs.lastGitHubFeedVersion.first()
             val savedSyncMillis = adminPrefs.lastGitHubSyncMillis.first()
+            val hasToken = adminPrefs.hasGitHubToken.first()
+            val autoPub = adminPrefs.gitHubAutoPublishEnabled.first()
             _gitHubSyncState.value = _gitHubSyncState.value.copy(
                 lastFeedVersion = savedFeedVersion,
-                lastSyncMillis = savedSyncMillis
+                lastSyncMillis = savedSyncMillis,
+                hasGitHubToken = hasToken,
+                gitHubAutoPublishEnabled = autoPub
             )
             val currentLang = adminPrefs.portalLanguage.first()
             repository.syncFromYarPrintSite(currentLang)
@@ -950,56 +958,223 @@ class YaHalyavaViewModel(
         }
     }
 
+    private suspend fun buildPortablePortalFeedJson(feedVersion: Int): String {
+        val appCtx = adminPrefs.appContext
+        val rawDeals = repository.allDeals.first()
+        val deals = rawDeals.map { deal ->
+            val normalized = com.example.util.ImageUrlUtils.normalizeCloudImageUrl(deal.imageUri)
+            val portable = if (normalized.startsWith("file://", ignoreCase = true) ||
+                normalized.startsWith("content://", ignoreCase = true)
+            ) {
+                com.example.util.ImageUrlUtils.encodeLocalImageAsDataUrl(appCtx, normalized)
+                    ?: "drawable:img_deal_samples"
+            } else {
+                normalized
+            }
+            if (portable != deal.imageUri) deal.copy(imageUri = portable) else deal
+        }
+        val rawAds = repository.allAds.first()
+        val ads = rawAds.map { ad ->
+            val normalized = com.example.util.ImageUrlUtils.normalizeCloudImageUrl(ad.imageUri)
+            val portable = if (normalized.startsWith("file://", ignoreCase = true) ||
+                normalized.startsWith("content://", ignoreCase = true)
+            ) {
+                com.example.util.ImageUrlUtils.encodeLocalImageAsDataUrl(appCtx, normalized) ?: ""
+            } else {
+                normalized
+            }
+            if (portable != ad.imageUri) ad.copy(imageUri = portable) else ad
+        }
+        val giveaways = repository.allGiveaways.first()
+        val menuItems = repository.allMenuItems.first().map { item ->
+            val normalized = com.example.util.ImageUrlUtils.normalizeCloudImageUrl(item.imageUri)
+            val portable = if (normalized.startsWith("file://", ignoreCase = true) ||
+                normalized.startsWith("content://", ignoreCase = true)
+            ) {
+                com.example.util.ImageUrlUtils.encodeLocalImageAsDataUrl(appCtx, normalized) ?: ""
+            } else {
+                normalized
+            }
+            if (portable != item.imageUri) item.copy(imageUri = portable) else item
+        }
+        return GitHubAutoSyncManager.buildPortalFeedJson(
+            feedVersion = feedVersion,
+            deals = deals,
+            ads = ads,
+            giveaways = giveaways,
+            menuItems = menuItems,
+            announcement = _gitHubSyncState.value.liveAnnouncement
+        )
+    }
+
     fun exportPortalFeedJson(onReady: (String) -> Unit) {
         viewModelScope.launch {
-            val appCtx = adminPrefs.appContext
-            val rawDeals = repository.allDeals.first()
-            val deals = rawDeals.map { deal ->
-                val normalized = com.example.util.ImageUrlUtils.normalizeCloudImageUrl(deal.imageUri)
-                val portable = if (normalized.startsWith("file://", ignoreCase = true) ||
-                    normalized.startsWith("content://", ignoreCase = true)
-                ) {
-                    com.example.util.ImageUrlUtils.encodeLocalImageAsDataUrl(appCtx, normalized)
-                        ?: "drawable:img_deal_samples"
-                } else {
-                    normalized
-                }
-                if (portable != deal.imageUri) deal.copy(imageUri = portable) else deal
-            }
-            val rawAds = repository.allAds.first()
-            val ads = rawAds.map { ad ->
-                val normalized = com.example.util.ImageUrlUtils.normalizeCloudImageUrl(ad.imageUri)
-                val portable = if (normalized.startsWith("file://", ignoreCase = true) ||
-                    normalized.startsWith("content://", ignoreCase = true)
-                ) {
-                    com.example.util.ImageUrlUtils.encodeLocalImageAsDataUrl(appCtx, normalized) ?: ""
-                } else {
-                    normalized
-                }
-                if (portable != ad.imageUri) ad.copy(imageUri = portable) else ad
-            }
-            val giveaways = repository.allGiveaways.first()
-            val menuItems = repository.allMenuItems.first().map { item ->
-                val normalized = com.example.util.ImageUrlUtils.normalizeCloudImageUrl(item.imageUri)
-                val portable = if (normalized.startsWith("file://", ignoreCase = true) ||
-                    normalized.startsWith("content://", ignoreCase = true)
-                ) {
-                    com.example.util.ImageUrlUtils.encodeLocalImageAsDataUrl(appCtx, normalized) ?: ""
-                } else {
-                    normalized
-                }
-                if (portable != item.imageUri) item.copy(imageUri = portable) else item
-            }
             val nextVersion = (_gitHubSyncState.value.lastFeedVersion + 1).coerceAtLeast(2)
-            val json = GitHubAutoSyncManager.buildPortalFeedJson(
-                feedVersion = nextVersion,
-                deals = deals,
-                ads = ads,
-                giveaways = giveaways,
-                menuItems = menuItems,
-                announcement = _gitHubSyncState.value.liveAnnouncement
+            onReady(buildPortablePortalFeedJson(nextVersion))
+        }
+    }
+
+    fun saveGitHubToken(rawToken: String) {
+        viewModelScope.launch {
+            val clean = rawToken.trim()
+            val saved = adminPrefs.saveGitHubToken(clean)
+            if (!saved) {
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Не вдалося зашифрувати токен на пристрої.",
+                        de = "Token konnte nicht verschlüsselt gespeichert werden.",
+                        en = "Could not encrypt token on this device.",
+                        he = "לא ניתן להצפין את הטוקן במכשיר.",
+                        fr = "Impossible de chiffrer le jeton.",
+                        ru = "Не удалось зашифровать токен на устройстве."
+                    )
+                )
+                return@launch
+            }
+            val hasToken = clean.isNotEmpty()
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                hasGitHubToken = hasToken,
+                gitHubPublishError = null,
+                gitHubPublishMessage = if (hasToken) {
+                    PortalText.tr(
+                        language.value,
+                        uk = "GitHub-токен захищено збережено! Авто-синхронізація готова.",
+                        de = "GitHub-Token sicher gespeichert! Auto-Sync bereit.",
+                        en = "GitHub token saved securely! Auto-sync is ready.",
+                        he = "טוקן GitHub נשמר בצורה מאובטחת!",
+                        fr = "Jeton GitHub enregistré en toute sécurité !",
+                        ru = "GitHub-токен надёжно сохранён! Авто-синхронизация готова."
+                    )
+                } else {
+                    null
+                }
             )
-            onReady(json)
+        }
+    }
+
+    fun clearGitHubToken() {
+        viewModelScope.launch {
+            gitHubAutoPublishJob?.cancel()
+            adminPrefs.clearGitHubToken()
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                hasGitHubToken = false,
+                gitHubPublishMessage = null,
+                gitHubPublishError = null
+            )
+        }
+    }
+
+    fun setGitHubAutoPublishEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            adminPrefs.setGitHubAutoPublishEnabled(enabled)
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                gitHubAutoPublishEnabled = enabled
+            )
+            if (!enabled) {
+                gitHubAutoPublishJob?.cancel()
+            }
+        }
+    }
+
+    private fun scheduleGitHubAutoPublish() {
+        val state = _gitHubSyncState.value
+        if (!state.hasGitHubToken || !state.gitHubAutoPublishEnabled) return
+        gitHubAutoPublishJob?.cancel()
+        gitHubAutoPublishJob = viewModelScope.launch {
+            delay(1500L)
+            publishPortalFeedToGitHubInternal(manual = false)
+        }
+    }
+
+    fun publishPortalFeedToGitHubNow(manual: Boolean = true) {
+        viewModelScope.launch {
+            publishPortalFeedToGitHubInternal(manual = manual)
+        }
+    }
+
+    private suspend fun publishPortalFeedToGitHubInternal(manual: Boolean) {
+        gitHubPublishMutex.withLock {
+            val token = adminPrefs.getGitHubToken()
+            if (token.isBlank()) {
+                if (manual) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Спочатку збережіть GitHub Token у полі нижче.",
+                            de = "Bitte zuerst GitHub-Token speichern.",
+                            en = "Save your GitHub token first.",
+                            he = "שמרו קודם טוקן GitHub.",
+                            fr = "Enregistrez d'abord votre jeton GitHub.",
+                            ru = "Сначала сохраните GitHub-токен."
+                        )
+                    )
+                }
+                return@withLock
+            }
+            _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                isPublishingGitHub = true,
+                gitHubPublishError = null
+            )
+            try {
+                val localVer = maxOf(_gitHubSyncState.value.lastFeedVersion, adminPrefs.lastGitHubFeedVersion.first())
+                val result = GitHubAutoSyncManager.publishPortalFeedToGitHub(
+                    token = token,
+                    minLocalVersion = localVer
+                ) { nextVersion ->
+                    buildPortablePortalFeedJson(nextVersion)
+                }
+                if (result.ok) {
+                    val now = System.currentTimeMillis()
+                    adminPrefs.saveGitHubSyncMetadata(result.feedVersion, now)
+                    adminPrefs.clearLocalPendingDealKeys()
+                    val msg = PortalText.tr(
+                        language.value,
+                        uk = "✓ Опубліковано в GitHub v${result.feedVersion} (сайт + додаток)",
+                        de = "✓ Auf GitHub v${result.feedVersion} veröffentlicht",
+                        en = "✓ Published to GitHub v${result.feedVersion} (web + app)",
+                        he = "✓ פורסם ל-GitHub v${result.feedVersion}",
+                        fr = "✓ Publié sur GitHub v${result.feedVersion}",
+                        ru = "✓ Опубликовано в GitHub v${result.feedVersion} (сайт + приложение)"
+                    )
+                    _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                        lastFeedVersion = result.feedVersion,
+                        lastSyncMillis = now,
+                        gitHubPublishMessage = msg,
+                        gitHubPublishError = null
+                    )
+                    if (manual) postStatusMessage(msg)
+                } else {
+                    val errLabel = when {
+                        result.error?.startsWith("AUTH_HTTP_") == true -> PortalText.tr(
+                            language.value,
+                            uk = "GitHub відхилив токен (${result.error}). Перевірте право Contents: Read and write.",
+                            de = "GitHub lehnt Token ab (${result.error}).",
+                            en = "GitHub rejected token (${result.error}). Check Contents: Read and write.",
+                            he = "GitHub דחה את הטוקן (${result.error}).",
+                            fr = "GitHub a refusé le jeton (${result.error}).",
+                            ru = "GitHub отклонил токен (${result.error}). Проверьте право Contents: Read and write."
+                        )
+                        else -> PortalText.tr(
+                            language.value,
+                            uk = "Не вдалося опублікувати в GitHub (${result.error ?: "мережа"}).",
+                            de = "GitHub-Publish fehlgeschlagen (${result.error ?: "Netzwerk"}).",
+                            en = "GitHub publish failed (${result.error ?: "network"}).",
+                            he = "הפרסום ל-GitHub נכשל (${result.error ?: "רשת"}).",
+                            fr = "Échec GitHub (${result.error ?: "réseau"}).",
+                            ru = "Не удалось опубликовать в GitHub (${result.error ?: "сеть"})."
+                        )
+                    }
+                    _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                        gitHubPublishError = errLabel
+                    )
+                    if (manual) postStatusMessage(errLabel)
+                }
+            } finally {
+                _gitHubSyncState.value = _gitHubSyncState.value.copy(
+                    isPublishingGitHub = false
+                )
+            }
         }
     }
 
@@ -1675,47 +1850,54 @@ class YaHalyavaViewModel(
             val normalized = deal.copy(syncKey = resolvedSyncKey)
             repository.saveDeal(normalized)
             adminPrefs.markDealAdminEdited(resolvedSyncKey)
+            val autoActive = _gitHubSyncState.value.hasGitHubToken && _gitHubSyncState.value.gitHubAutoPublishEnabled
             postStatusMessage(
                 PortalText.tr(
                     language.value,
-                    uk = "Збережено і захищено від автоперезапису! Щоб оновити сайт та інші пристрої — опублікуйте зміни в хмару.",
-                    de = "Gespeichert & vor Überschreiben geschützt! Für andere Geräte bitte in der Cloud veröffentlichen.",
-                    en = "Saved & protected from auto-sync overwrite! Publish to Cloud OTA to update other devices.",
-                    he = "נשמר ומוגן מפני דריסה! פרסמו לענן כדי לעדכן מכשירים אחרים.",
-                    fr = "Enregistré et protégé ! Publiez dans le cloud pour mettre à jour les autres appareils.",
-                    ru = "Сохранено и защищено от перезаписи авто-обновлением! Чтобы обновить другие устройства, опубликуйте в облако."
+                    uk = if (autoActive) "Збережено! Автоматично відправляємо в GitHub та на сайт..." else "Збережено і захищено від автоперезапису! Щоб оновити сайт та інші пристрої — опублікуйте зміни в хмару.",
+                    de = if (autoActive) "Gespeichert! Auto-Sync zu GitHub & Website..." else "Gespeichert & vor Überschreiben geschützt! Für andere Geräte bitte in der Cloud veröffentlichen.",
+                    en = if (autoActive) "Saved! Auto-publishing to GitHub & website..." else "Saved & protected from auto-sync overwrite! Publish to Cloud OTA to update other devices.",
+                    he = if (autoActive) "נשמר! שולח אוטומטית ל-GitHub ולאתר..." else "נשמר ומוגן מפני דריסה! פרסמו לענן כדי לעדכן מכשירים אחרים.",
+                    fr = if (autoActive) "Enregistré ! Publication auto sur GitHub..." else "Enregistré et protégé ! Publiez dans le cloud pour mettre à jour les autres appareils.",
+                    ru = if (autoActive) "Сохранено! Автоматически отправляем в GitHub и на сайт..." else "Сохранено и защищено от перезаписи авто-обновлением! Чтобы обновить другие устройства, опубликуйте в облако."
                 )
             )
+            scheduleGitHubAutoPublish()
         }
     }
 
     fun deleteDeal(id: Long) {
         viewModelScope.launch {
             repository.deleteDeal(id)
+            scheduleGitHubAutoPublish()
         }
     }
 
     fun saveAd(ad: AdPlacementEntity) {
         viewModelScope.launch {
             repository.saveAd(ad)
+            scheduleGitHubAutoPublish()
         }
     }
 
     fun deleteAd(id: Long) {
         viewModelScope.launch {
             repository.deleteAd(id)
+            scheduleGitHubAutoPublish()
         }
     }
 
     fun saveMenuItem(item: MenuItemEntity) {
         viewModelScope.launch {
             repository.saveMenuItem(item)
+            scheduleGitHubAutoPublish()
         }
     }
 
     fun deleteMenuItem(id: Long) {
         viewModelScope.launch {
             repository.deleteMenuItem(id)
+            scheduleGitHubAutoPublish()
         }
     }
 
@@ -2321,12 +2503,14 @@ class YaHalyavaViewModel(
     fun adminSaveGiveaway(giveaway: GiveawayEntity) {
         viewModelScope.launch {
             repository.saveGiveaway(giveaway)
+            scheduleGitHubAutoPublish()
         }
     }
 
     fun adminDeleteGiveaway(id: Long) {
         viewModelScope.launch {
             repository.deleteGiveaway(id)
+            scheduleGitHubAutoPublish()
         }
     }
 

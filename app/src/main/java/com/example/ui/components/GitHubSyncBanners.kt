@@ -29,15 +29,22 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
@@ -566,8 +574,13 @@ fun AdminGitHubAutoSyncCard(
     onInstallUpdateNow: () -> Unit = {},
     onPublishCloudOta: () -> Unit = {},
     onCopyPortalFeedJson: () -> Unit = {},
+    onSaveGitHubToken: (String) -> Unit = {},
+    onClearGitHubToken: () -> Unit = {},
+    onSetGitHubAutoPublish: (Boolean) -> Unit = {},
+    onPublishGitHubNow: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var tokenInput by remember { mutableStateOf("") }
     val formattedSyncTime = if (syncState.lastSyncMillis > 0L) {
         SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(syncState.lastSyncMillis))
     } else {
@@ -861,6 +874,211 @@ fun AdminGitHubAutoSyncCard(
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+
+            Text(
+                text = PortalText.tr(
+                    language,
+                    uk = "Двостороння авто-синхронізація (Додаток ↔ Сайт)",
+                    de = "Zwei-Wege Auto-Sync (App ↔ Website)",
+                    en = "Two-Way Auto-Sync (App ↔ Website)",
+                    he = "סנכרון אוטומטי דו-כיווני (אפליקציה ↔ אתר)",
+                    fr = "Sync auto bidirectionnelle (App ↔ Site)",
+                    ru = "Двусторонняя авто-синхронизация (Приложение ↔ Сайт)"
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = PortalText.tr(
+                    language,
+                    uk = if (syncState.hasGitHubToken) {
+                        "Токен зашифровано збережено на цьому телефоні. Правки автоматично йдуть на GitHub і сайт."
+                    } else {
+                        "Введіть GitHub Token (право Contents: Read and write), щоб правки з додатку самі з'являлися на сайті."
+                    },
+                    de = if (syncState.hasGitHubToken) {
+                        "Token verschlüsselt gespeichert. Änderungen werden automatisch auf GitHub veröffentlicht."
+                    } else {
+                        "GitHub-Token (Contents: Read and write) eingeben für automatische Sync zur Website."
+                    },
+                    en = if (syncState.hasGitHubToken) {
+                        "Token stored encrypted on this device. Edits auto-publish to GitHub & website."
+                    } else {
+                        "Enter a GitHub Token (Contents: Read and write) so app edits appear automatically on the website."
+                    },
+                    he = if (syncState.hasGitHubToken) {
+                        "הטוקן שמור מוצפן במכשיר. העריכות מתפרסמות אוטומטית."
+                    } else {
+                        "הזינו GitHub Token (Contents: Read and write) לסנכרון אוטומטי לאתר."
+                    },
+                    fr = if (syncState.hasGitHubToken) {
+                        "Jeton chiffré enregistré. Les modifications sont publiées automatiquement."
+                    } else {
+                        "Saisissez un jeton GitHub (Contents: Read and write) pour synchroniser le site."
+                    },
+                    ru = if (syncState.hasGitHubToken) {
+                        "Токен зашифрован и сохранён на этом телефоне. Правки автоматически уходят на GitHub и сайт."
+                    } else {
+                        "Введите GitHub Token (право Contents: Read and write), чтобы правки из приложения сами появлялись на сайте."
+                    }
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (syncState.hasGitHubToken) EmeraldSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            OutlinedTextField(
+                value = tokenInput,
+                onValueChange = { tokenInput = it },
+                label = {
+                    Text(
+                        PortalText.tr(
+                            language,
+                            uk = if (syncState.hasGitHubToken) "Новий GitHub Token (за бажанням)" else "GitHub Token",
+                            de = "GitHub-Token",
+                            en = "GitHub Token",
+                            he = "GitHub Token",
+                            fr = "Jeton GitHub",
+                            ru = if (syncState.hasGitHubToken) "Новый GitHub Token (если нужно заменить)" else "GitHub Token"
+                        )
+                    )
+                },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("admin_github_token_input")
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        val cleaned = tokenInput.trim()
+                        if (cleaned.isNotEmpty()) {
+                            onSaveGitHubToken(cleaned)
+                            tokenInput = ""
+                        }
+                    },
+                    enabled = tokenInput.isNotBlank(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("admin_save_github_token_button")
+                ) {
+                    Text(
+                        PortalText.tr(
+                            language,
+                            uk = "Зберегти токен",
+                            de = "Token speichern",
+                            en = "Save Token",
+                            he = "שמור טוקן",
+                            fr = "Enregistrer",
+                            ru = "Сохранить токен"
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (syncState.hasGitHubToken) {
+                    OutlinedButton(
+                        onClick = onClearGitHubToken,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("admin_clear_github_token_button")
+                    ) {
+                        Text(
+                            PortalText.tr(language, "Видалити", "Löschen", "Clear", "נקה", "Effacer", "Удалить"),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            if (syncState.hasGitHubToken) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Автоматично публікувати правки",
+                            de = "Änderungen automatisch veröffentlichen",
+                            en = "Auto-publish edits to GitHub",
+                            he = "פרסום אוטומטי של עריכות",
+                            fr = "Publier automatiquement les modifications",
+                            ru = "Автоматически отправлять правки"
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = syncState.gitHubAutoPublishEnabled,
+                        onCheckedChange = onSetGitHubAutoPublish,
+                        modifier = Modifier.testTag("admin_github_autopublish_switch")
+                    )
+                }
+
+                Button(
+                    onClick = onPublishGitHubNow,
+                    enabled = !syncState.isPublishingGitHub,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldSecondary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("admin_publish_github_now_button")
+                ) {
+                    if (syncState.isPublishingGitHub) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                    } else {
+                        Icon(Icons.Rounded.CloudUpload, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = if (syncState.isPublishingGitHub) "Публікація в GitHub..." else "Опублікувати в GitHub зараз",
+                            de = if (syncState.isPublishingGitHub) "Veröffentliche..." else "Jetzt auf GitHub veröffentlichen",
+                            en = if (syncState.isPublishingGitHub) "Publishing to GitHub..." else "Publish to GitHub Now",
+                            he = if (syncState.isPublishingGitHub) "מפרסם ל-GitHub..." else "פרסם ל-GitHub עכשיו",
+                            fr = if (syncState.isPublishingGitHub) "Publication..." else "Publier sur GitHub maintenant",
+                            ru = if (syncState.isPublishingGitHub) "Публикация в GitHub..." else "Опубликовать в GitHub сейчас"
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            syncState.gitHubPublishMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = EmeraldSecondary
+                )
+            }
+            syncState.gitHubPublishError?.let { err ->
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
         }

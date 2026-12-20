@@ -10,8 +10,124 @@
   let sessionSeconds = 900; // null = unlimited
   let sessionInterval = null;
   let lastCtx = null;
+  const GH_TOKEN_STORAGE_KEY = "yahalyava_gh_token";
+  const GH_REMEMBER_STORAGE_KEY = "yahalyava_gh_remember";
+  const GH_AUTOPUB_STORAGE_KEY = "yahalyava_gh_autopub";
+
+  let rememberGitHubToken = false;
+  let autoPublishEnabled = true;
   let inMemoryGitHubToken = "";
   let publishStatus = "";
+  let autoPublishTimer = null;
+  let publishInFlight = false;
+  let publishQueued = false;
+
+  try {
+    rememberGitHubToken = localStorage.getItem(GH_REMEMBER_STORAGE_KEY) === "1";
+    const autoRaw = localStorage.getItem(GH_AUTOPUB_STORAGE_KEY);
+    autoPublishEnabled = autoRaw !== "0";
+    if (rememberGitHubToken) {
+      inMemoryGitHubToken = String(localStorage.getItem(GH_TOKEN_STORAGE_KEY) || "").trim();
+    }
+  } catch (_) {}
+
+  function setStoredGitHubToken(val) {
+    inMemoryGitHubToken = String(val || "").trim();
+    try {
+      if (rememberGitHubToken && inMemoryGitHubToken) {
+        localStorage.setItem(GH_TOKEN_STORAGE_KEY, inMemoryGitHubToken);
+      } else {
+        localStorage.removeItem(GH_TOKEN_STORAGE_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function setRememberGitHubToken(flag) {
+    rememberGitHubToken = Boolean(flag);
+    try {
+      localStorage.setItem(GH_REMEMBER_STORAGE_KEY, rememberGitHubToken ? "1" : "0");
+      if (rememberGitHubToken && inMemoryGitHubToken) {
+        localStorage.setItem(GH_TOKEN_STORAGE_KEY, inMemoryGitHubToken);
+      } else {
+        localStorage.removeItem(GH_TOKEN_STORAGE_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function setAutoPublishEnabled(flag) {
+    autoPublishEnabled = Boolean(flag);
+    try {
+      localStorage.setItem(GH_AUTOPUB_STORAGE_KEY, autoPublishEnabled ? "1" : "0");
+    } catch (_) {}
+  }
+
+  function updateSyncStatusDom() {
+    const el = document.getElementById("ghPublishStatus");
+    if (el && publishStatus) el.textContent = publishStatus;
+    const bar = document.getElementById("adminLiveSyncBarText");
+    if (bar) {
+      if (publishInFlight) {
+        bar.textContent = "⏳ Авто-синхронізація правок з GitHub та додатком...";
+      } else if (publishStatus) {
+        bar.textContent = publishStatus;
+      } else if (inMemoryGitHubToken && autoPublishEnabled) {
+        bar.textContent = "✓ Авто-публікація увімкнена: правки автоматично підуть на сайт і в додаток Android.";
+      } else {
+        bar.textContent = "Локальна чернетка браузера. Щоб оновити сайт і смартфони — опублікуйте стрічку в GitHub.";
+      }
+    }
+  }
+
+  async function runQueuedGitHubPublish(ctx) {
+    if (!ctx || !inMemoryGitHubToken) return;
+    if (publishInFlight) {
+      publishQueued = true;
+      return;
+    }
+    publishInFlight = true;
+    publishStatus = "⏳ Публікація змін у GitHub...";
+    updateSyncStatusDom();
+    try {
+      const st = S();
+      const payload = st.buildFullFeedPayload({
+        allDealsForExport: ctx.state.allAdminDeals || ctx.state.deals,
+        deals: ctx.state.deals,
+        feedVersion: ctx.state.feedVersion,
+        announcement: ctx.state.announcement
+      });
+      const res = await st.publishFeedToGitHub(inMemoryGitHubToken, payload);
+      if (res.ok) {
+        const ver = Number(res.feedVersion) || payload.feedVersion;
+        ctx.state.feedVersion = ver;
+        try { localStorage.setItem("yahalyava_last_feed_ver", String(ver)); } catch (_) {}
+        publishStatus = `✓ Авто-синхронізовано з GitHub v${ver} (сайт + додаток)`;
+        ctx.showToast(`Авто-опубліковано в GitHub v${ver}!`);
+      } else {
+        publishStatus = `⚠ ${res.error || "Помилка авто-публікації"}`;
+      }
+    } catch (_) {
+      publishStatus = "⚠ Помилка мережі при авто-публікації в GitHub.";
+    } finally {
+      publishInFlight = false;
+      updateSyncStatusDom();
+      if (publishQueued) {
+        publishQueued = false;
+        runQueuedGitHubPublish(lastCtx || ctx);
+      }
+    }
+  }
+
+  function scheduleAutoPublish(ctx) {
+    const targetCtx = ctx || lastCtx;
+    if (!targetCtx || !autoPublishEnabled || !inMemoryGitHubToken) return;
+    if (autoPublishTimer) clearTimeout(autoPublishTimer);
+    publishStatus = "⏳ Підготовка авто-публікації в GitHub...";
+    updateSyncStatusDom();
+    autoPublishTimer = setTimeout(() => {
+      autoPublishTimer = null;
+      runQueuedGitHubPublish(targetCtx);
+    }, 1500);
+  }
 
   function formatTimer(sec) {
     if (sec === null) return "Сесія: ∞";
@@ -50,7 +166,13 @@
       clearInterval(sessionInterval);
       sessionInterval = null;
     }
-    inMemoryGitHubToken = "";
+    if (autoPublishTimer) {
+      clearTimeout(autoPublishTimer);
+      autoPublishTimer = null;
+    }
+    if (!rememberGitHubToken) {
+      inMemoryGitHubToken = "";
+    }
     publishStatus = "";
     sessionSeconds = 900;
   }
@@ -167,9 +289,14 @@
       getFeedbackFilter: () => feedbackFilter,
       setFeedbackFilter: (v) => { feedbackFilter = v; ctx.render({ refreshUser: false, refreshAdmin: true }); },
       getGitHubToken: () => inMemoryGitHubToken,
-      setGitHubToken: (v) => { inMemoryGitHubToken = String(v || "").trim(); },
+      setGitHubToken: setStoredGitHubToken,
+      getRememberGitHubToken: () => rememberGitHubToken,
+      setRememberGitHubToken,
+      getAutoPublishEnabled: () => autoPublishEnabled,
+      setAutoPublishEnabled,
+      scheduleAutoPublish: () => scheduleAutoPublish(ctx),
       getPublishStatus: () => publishStatus,
-      setPublishStatus: (v) => { publishStatus = String(v || ""); },
+      setPublishStatus: (v) => { publishStatus = String(v || ""); updateSyncStatusDom(); },
       openModal: (title, fn) => window.YaHalyavaMenu.openModal(title, fn),
       openPreviewModal,
       copyText: (text, msg) => copyText(text, msg, ctx.showToast),
@@ -230,7 +357,7 @@
       </div>
 
       <div class="admin-sync-note">
-        <span>Локальна чернетка браузера. Щоб оновити сайт і смартфони — опублікуйте стрічку в GitHub.</span>
+        <span id="adminLiveSyncBarText">${st.escapeHtml(publishStatus || (inMemoryGitHubToken && autoPublishEnabled ? "✓ Авто-публікація увімкнена: правки автоматично підуть на сайт і в додаток Android." : "Локальна чернетка браузера. Щоб оновити сайт і смартфони — опублікуйте стрічку в GitHub."))}</span>
         <button class="secondary-btn" id="admJumpSyncBtn" type="button">☁️ Синхронізувати →</button>
       </div>
 
@@ -410,6 +537,7 @@
         const d = find(b.dataset.dTog);
         if (!d) return;
         promoteDealPatch(b.dataset.dTog, { isPublished: d.isPublished === false });
+        ui.scheduleAutoPublish();
         ui.rerender();
       };
     });
@@ -419,7 +547,12 @@
         if (!d) return;
         const nextOk = d.isLinkApproved === false;
         promoteDealPatch(b.dataset.dLinkTog, { isLinkApproved: nextOk });
-        ctx.showToast(nextOk ? "Перехід за посиланням схвалено! Опублікуйте в GitHub для всіх пристроїв." : "Перехід за посиланням тимчасово закрито.");
+        ui.scheduleAutoPublish();
+        ctx.showToast(
+          nextOk
+            ? (inMemoryGitHubToken && autoPublishEnabled ? "Схвалено! Відправляємо в GitHub для всіх пристроїв..." : "Перехід за посиланням схвалено! Опублікуйте в GitHub для всіх пристроїв.")
+            : "Перехід за посиланням тимчасово закрито."
+        );
         ui.rerender();
       };
     });
@@ -431,7 +564,12 @@
           targetUrl: d.previousTargetUrl,
           previousTargetUrl: d.targetUrl || ""
         });
-        ctx.showToast("Попереднє посилання повернено! Опублікуйте в GitHub для всіх пристроїв.");
+        ui.scheduleAutoPublish();
+        ctx.showToast(
+          inMemoryGitHubToken && autoPublishEnabled
+            ? "Попереднє посилання повернено! Відправляємо в GitHub..."
+            : "Попереднє посилання повернено! Опублікуйте в GitHub для всіх пристроїв."
+        );
         ui.rerender();
       };
     });
@@ -449,6 +587,7 @@
           ctx.writeJsonStorage("yahalyava_hidden_deals", ctx.state.hiddenDealKeys);
         }
         ctx.recomputeDeals();
+        ui.scheduleAutoPublish();
         ctx.showToast("Акцію прибрано зі стрічки");
         ui.rerender();
       };
@@ -655,10 +794,12 @@
           ctx.writeJsonStorage("yahalyava_deal_overrides", nextOv);
         }
         ctx.recomputeDeals();
+        ui.scheduleAutoPublish();
+        const autoNote = inMemoryGitHubToken && autoPublishEnabled;
         ctx.showToast(
           deal && deal.syncKey
-            ? "Зміни збережено! Опублікуйте в GitHub, щоб оновити сайт для всіх і додаток."
-            : "Акцію додано! Опублікуйте в GitHub, щоб оновити сайт для всіх і додаток."
+            ? (autoNote ? "Зміни збережено! Авто-відправка в GitHub..." : "Зміни збережено! Опублікуйте в GitHub, щоб оновити сайт для всіх і додаток.")
+            : (autoNote ? "Акцію додано! Авто-відправка в GitHub..." : "Акцію додано! Опублікуйте в GitHub, щоб оновити сайт для всіх і додаток.")
         );
         close();
         ui.rerender();
@@ -747,6 +888,7 @@
     body.querySelectorAll("[data-ad-del]").forEach((b) => {
       b.onclick = () => {
         st.removeFromLocal("ads", "syncKey", b.dataset.adDel, "hiddenAds");
+        ui.scheduleAutoPublish();
         ctx.showToast("Банер видалено");
         ui.rerender();
       };
@@ -807,6 +949,7 @@
           isActive: mBody.querySelector("#adOn").checked,
           createdAt: item ? (item.createdAt || Date.now()) : Date.now()
         }, "hiddenAds");
+        ui.scheduleAutoPublish();
         ctx.showToast("Рекламу збережено");
         close();
         ui.rerender();
@@ -911,6 +1054,7 @@
           sortOrder: Number(mBody.querySelector("#plSort").value) || 0,
           isActive: mBody.querySelector("#plOn").checked
         });
+        ui.scheduleAutoPublish();
         ctx.showToast("Тариф збережено");
         close();
         ui.rerender();
@@ -1078,6 +1222,7 @@
         const key = b.dataset.mDel;
         kidsOf(key).forEach((ch) => st.removeFromLocal("menuItems", "syncKey", ch.syncKey || ch.id, "hiddenMenu"));
         st.removeFromLocal("menuItems", "syncKey", key, "hiddenMenu");
+        ui.scheduleAutoPublish();
         ctx.showToast("Пункт меню видалено");
         ui.rerender();
       };
@@ -1145,6 +1290,7 @@
           isVisible: mBody.querySelector("#miVis").checked,
           isPublished: true
         }, "hiddenMenu");
+        ui.scheduleAutoPublish();
         ctx.showToast("Пункт меню збережено");
         close();
         ui.rerender();
@@ -1243,6 +1389,7 @@
           isVisible: mBody.querySelector("#ctVis").checked,
           isBuiltIn: Boolean(item && item.isBuiltIn)
         });
+        ui.scheduleAutoPublish();
         ctx.showToast("Категорію збережено");
         close();
         ui.rerender();
@@ -1353,6 +1500,7 @@
           sortOrder: Number(mBody.querySelector("#scSort").value) || 0,
           isVisible: mBody.querySelector("#scVis").checked
         });
+        ui.scheduleAutoPublish();
         ctx.showToast("Канал збережено");
         close();
         ui.rerender();

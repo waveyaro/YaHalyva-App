@@ -213,6 +213,10 @@ fun AdminDashboardScreen(
     onInstallGitHubUpdateNow: () -> Unit = {},
     onPublishCloudOta: () -> Unit = {},
     onCopyPortalFeedJson: () -> Unit = {},
+    onSaveGitHubToken: (String) -> Unit = {},
+    onClearGitHubToken: () -> Unit = {},
+    onSetGitHubAutoPublish: (Boolean) -> Unit = {},
+    onPublishGitHubNow: () -> Unit = {},
     adminFeedbackState: CloudStreamState<List<FeedbackEntry>>? = null,
     localAdminFeedback: List<FeedbackEntry> = emptyList(),
     onReviewFeedback: (String, FeedbackStatus, String) -> Unit = { _, _, _ -> },
@@ -1102,7 +1106,11 @@ fun AdminDashboardScreen(
                                 onSyncNow = onSyncGitHubNow,
                                 onInstallUpdateNow = onInstallGitHubUpdateNow,
                                 onPublishCloudOta = onPublishCloudOta,
-                                onCopyPortalFeedJson = onCopyPortalFeedJson
+                                onCopyPortalFeedJson = onCopyPortalFeedJson,
+                                onSaveGitHubToken = onSaveGitHubToken,
+                                onClearGitHubToken = onClearGitHubToken,
+                                onSetGitHubAutoPublish = onSetGitHubAutoPublish,
+                                onPublishGitHubNow = onPublishGitHubNow
                             )
                         }
 

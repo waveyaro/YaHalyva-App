@@ -19,6 +19,7 @@ import com.example.data.model.GiveawayEntity
 import com.example.data.model.MenuActionType
 import com.example.data.model.MenuIconKey
 import com.example.data.model.MenuItemEntity
+import android.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -84,6 +85,13 @@ enum class ApkDownloadStatus {
     FAILED
 }
 
+data class GitHubPublishResult(
+    val ok: Boolean,
+    val feedVersion: Int = 0,
+    val commitUrl: String = "",
+    val error: String? = null
+)
+
 data class GitHubSyncUiState(
     val isSyncing: Boolean = false,
     val lastSyncMillis: Long = 0L,
@@ -95,6 +103,11 @@ data class GitHubSyncUiState(
     val cloudSyncedCount: Int = 0,
     val lastCloudSyncMillis: Long = 0L,
     val isPublishingCloudOta: Boolean = false,
+    val hasGitHubToken: Boolean = false,
+    val gitHubAutoPublishEnabled: Boolean = true,
+    val isPublishingGitHub: Boolean = false,
+    val gitHubPublishMessage: String? = null,
+    val gitHubPublishError: String? = null,
     val liveAnnouncement: GitHubAnnouncement? = null,
     val availableUpdate: GitHubReleaseInfo? = null,
     val latestCheckedVersionName: String? = null,
@@ -618,6 +631,124 @@ object GitHubAutoSyncManager {
             apkUrl = apkDownloadUrl,
             releaseNotes = releaseName.ifBlank { body.take(180) }
         )
+    }
+
+    suspend fun publishPortalFeedToGitHub(
+        token: String,
+        minLocalVersion: Int,
+        repo: String = BuildConfig.GITHUB_REPO,
+        buildPayload: suspend (nextVersion: Int) -> String
+    ): GitHubPublishResult = withContext(Dispatchers.IO) {
+        val cleanToken = token.trim()
+        if (cleanToken.isEmpty()) {
+            return@withContext GitHubPublishResult(ok = false, error = "TOKEN_MISSING")
+        }
+        val endpoint = "https://api.github.com/repos/${BuildConfig.GITHUB_OWNER}/$repo/contents/portal-feed.json"
+        try {
+            for (attempt in 0..1) {
+                var existingSha: String? = null
+                var remoteVersion = 0
+                val getConn = (URL("$endpoint?ref=${BuildConfig.GITHUB_BRANCH}&t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                    requestMethod = "GET"
+                    useCaches = false
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("Authorization", "Bearer $cleanToken")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    setRequestProperty("User-Agent", "YaHalyava-Android/${BuildConfig.VERSION_NAME}")
+                }
+                val getCode = try {
+                    getConn.responseCode
+                } finally {
+                    // stream read below before disconnect
+                }
+                if (getCode in 200..299) {
+                    val bodyText = getConn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    getConn.disconnect()
+                    val meta = SimpleJsonParser.parseObject(bodyText)
+                    existingSha = meta.optString("sha", "").takeIf { it.isNotBlank() }
+                    val contentB64 = meta.optString("content", "").replace(Regex("\\s+"), "")
+                    if (contentB64.isNotBlank()) {
+                        runCatching {
+                            val decoded = String(Base64.decode(contentB64, Base64.DEFAULT), Charsets.UTF_8)
+                            remoteVersion = SimpleJsonParser.parseObject(decoded).optInt("feedVersion", 0)
+                        }
+                    }
+                } else {
+                    runCatching { getConn.errorStream?.close() }
+                    getConn.disconnect()
+                    if (getCode == 401 || getCode == 403) {
+                        return@withContext GitHubPublishResult(ok = false, error = "AUTH_HTTP_$getCode")
+                    }
+                    if (getCode != 404) {
+                        return@withContext GitHubPublishResult(ok = false, error = "READ_HTTP_$getCode")
+                    }
+                }
+
+                val nextVersion = maxOf(remoteVersion + 1, minLocalVersion + 1, 2)
+                val jsonPayload = buildPayload(nextVersion).trimEnd() + "\n"
+                val contentEncoded = Base64.encodeToString(jsonPayload.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                val putBody = JSONObject().apply {
+                    put("message", "chore(feed): update portal-feed.json v$nextVersion from Android admin")
+                    put("content", contentEncoded)
+                    put("branch", BuildConfig.GITHUB_BRANCH)
+                    if (!existingSha.isNullOrBlank()) {
+                        put("sha", existingSha)
+                    }
+                }.toString()
+
+                val putConn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS + 4_000
+                    requestMethod = "PUT"
+                    doOutput = true
+                    useCaches = false
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("Authorization", "Bearer $cleanToken")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("User-Agent", "YaHalyava-Android/${BuildConfig.VERSION_NAME}")
+                }
+                putConn.outputStream.use { it.write(putBody.toByteArray(Charsets.UTF_8)) }
+                val putCode = putConn.responseCode
+                if (putCode == 409 && attempt == 0) {
+                    runCatching { putConn.errorStream?.close() }
+                    putConn.disconnect()
+                    continue
+                }
+                if (putCode in 200..299) {
+                    val savedText = putConn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    putConn.disconnect()
+                    val commitUrl = runCatching {
+                        val savedObj = SimpleJsonParser.parseObject(savedText)
+                        savedObj.optObject("commit")?.optString("html_url", "").orEmpty()
+                    }.getOrDefault("")
+                    return@withContext GitHubPublishResult(
+                        ok = true,
+                        feedVersion = nextVersion,
+                        commitUrl = commitUrl
+                    )
+                } else {
+                    val errText = runCatching {
+                        putConn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    }.getOrDefault("")
+                    putConn.disconnect()
+                    val detail = runCatching {
+                        SimpleJsonParser.parseObject(errText).optString("message", "").take(120)
+                    }.getOrDefault("")
+                    return@withContext GitHubPublishResult(
+                        ok = false,
+                        error = if (detail.isNotBlank()) "HTTP_$putCode: $detail" else "HTTP_$putCode"
+                    )
+                }
+            }
+            GitHubPublishResult(ok = false, error = "HTTP_409_CONFLICT")
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            GitHubPublishResult(ok = false, error = t.message?.take(120) ?: "NETWORK_ERROR")
+        }
     }
 
     private fun httpGet(url: String): String {

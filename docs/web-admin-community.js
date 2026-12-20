@@ -450,6 +450,7 @@
     body.querySelectorAll("[data-g-del]").forEach((b) => {
       b.onclick = () => {
         st.removeFromLocal("giveaways", "syncKey", b.dataset.gDel, "hiddenGiveaways");
+        ui.scheduleAutoPublish();
         ctx.showToast("Розіграш видалено");
         ui.rerender();
       };
@@ -489,6 +490,7 @@
           isActive: mBody.querySelector("#gwActive").checked,
           createdAt: item ? (item.createdAt || Date.now()) : Date.now()
         }, "hiddenGiveaways");
+        ui.scheduleAutoPublish();
         ctx.showToast("Розіграш збережено");
         close();
         ui.rerender();
@@ -525,15 +527,19 @@
         </div>
         <div class="menu-sub-divider"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <strong>Опублікувати в GitHub в 1 клік</strong>
-          ${hasToken ? `<span class="status-pill st-resolved">Токен у пам'яті вкладки</span>` : ""}
+          <strong>Опублікувати в GitHub (сайт ↔ додаток Android)</strong>
+          ${hasToken ? `<span class="status-pill st-resolved">${ui.getRememberGitHubToken() ? "Збережено в цьому браузері" : "Токен у пам'яті вкладки"}</span>` : ""}
         </div>
         <div class="chat-input-row" style="flex-wrap:wrap;">
           <input id="ghTokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="GitHub Token (Contents: Read and write)" style="min-width:220px;" />
           <button class="primary-btn" id="ghPublishBtn" type="button">🚀 Опублікувати в GitHub</button>
           ${hasToken ? `<button class="secondary-btn" id="ghClearTokBtn" type="button">Очистити токен</button>` : ""}
         </div>
-        <small style="color:var(--text-muted);">Токен зберігається лише в пам'яті вкладки та автоматично очищається після виходу або оновлення сторінки.</small>
+        <div class="admin-toolbar" style="gap:14px;flex-wrap:wrap;">
+          <label class="admin-check-line"><input type="checkbox" id="ghRememberChk" ${ui.getRememberGitHubToken() ? "checked" : ""} /> Запам'ятати токен у цьому браузері</label>
+          <label class="admin-check-line"><input type="checkbox" id="ghAutoPubChk" ${ui.getAutoPublishEnabled() ? "checked" : ""} /> Автоматично публікувати правки в GitHub</label>
+        </div>
+        <small style="color:var(--text-muted);">Не вмикайте «Запам'ятати» на чужих комп'ютерах. З увімкненою авто-публікацією зміни одразу відправляються на GitHub, сайт і в додаток Android.</small>
         <div id="ghPublishStatus" style="font-size:0.86em;"></div>
       </div>
 
@@ -605,6 +611,21 @@
     const tokInput = panel.querySelector("#ghTokenInput");
     tokInput.value = ui.getGitHubToken() || "";
     tokInput.oninput = () => ui.setGitHubToken(tokInput.value);
+    const remChk = panel.querySelector("#ghRememberChk");
+    if (remChk) {
+      remChk.onchange = () => {
+        ui.setRememberGitHubToken(remChk.checked);
+        ctx.showToast(remChk.checked ? "Токен збережено у цьому браузері" : "Токен зберігається лише до закриття вкладки");
+        ui.rerender();
+      };
+    }
+    const autoChk = panel.querySelector("#ghAutoPubChk");
+    if (autoChk) {
+      autoChk.onchange = () => {
+        ui.setAutoPublishEnabled(autoChk.checked);
+        ctx.showToast(autoChk.checked ? "Авто-публікацію в GitHub увімкнено" : "Авто-публікацію вимкнено");
+      };
+    }
 
     const statusEl = panel.querySelector("#ghPublishStatus");
     if (pubStatus) statusEl.textContent = pubStatus;
@@ -670,11 +691,13 @@
       const res = await st.publishFeedToGitHub(token, payload);
       btn.disabled = false;
       if (res.ok) {
-        ctx.state.feedVersion = payload.feedVersion;
-        ui.setPublishStatus(`Опубліковано версію v${payload.feedVersion}!`);
+        const finalVer = Number(res.feedVersion) || payload.feedVersion;
+        ctx.state.feedVersion = finalVer;
+        try { localStorage.setItem("yahalyava_last_feed_ver", String(finalVer)); } catch (_) {}
+        ui.setPublishStatus(`✓ Опубліковано версію v${finalVer}!`);
         statusEl.textContent = "";
         const span = document.createElement("span");
-        span.textContent = `✓ Опубліковано v${payload.feedVersion}! `;
+        span.textContent = `✓ Опубліковано v${finalVer}! `;
         statusEl.appendChild(span);
         if (res.commitUrl) {
           const link = document.createElement("a");
@@ -753,6 +776,7 @@
       sessionStorage.removeItem("yahalyava_dismissed_ota");
       ctx.writeJsonStorage("yahalyava_admin_announcement", ctx.state.announcement);
       ctx.renderOtaBanner();
+      ui.scheduleAutoPublish();
       ctx.showToast("Оголошення збережено!");
     };
 

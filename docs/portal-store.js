@@ -500,6 +500,8 @@
         brandName: String(d.brandName || "YaHalyava").trim(),
         promoCode: String(d.promoCode || "").trim(),
         targetUrl: safeUrl(d.targetUrl) || "",
+        previousTargetUrl: safeUrl(d.previousTargetUrl) || "",
+        isLinkApproved: d.isLinkApproved !== false,
         imageUri: toAndroidImageUri(d.imageUri) || "drawable:img_deal_samples",
         expiresAtLabel: String(d.expiresAtLabel || "").trim(),
         isFeatured: Boolean(d.isFeatured),

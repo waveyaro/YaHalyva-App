@@ -363,22 +363,37 @@
   function recomputeDeals() {
     const merged = [];
     const seen = new Set();
+    const replacedUrls = new Set();
     const hiddenSet = new Set(state.hiddenDealKeys || []);
-    const add = (rawDeal) => {
+    const normUrl = (u) => String(u || "").trim().replace(/\/+$/, "").toLowerCase();
+    const add = (rawDeal, isAdminSource) => {
       if (!rawDeal || !rawDeal.title) return;
       const key = rawDeal.syncKey || rawDeal.title;
       if (hiddenSet.has(key) || seen.has(key)) return;
-      seen.add(key);
       const override = state.dealOverrides && state.dealOverrides[key];
       const d = override ? { ...rawDeal, ...override, syncKey: key } : { ...rawDeal, syncKey: key };
+      if (!isAdminSource) {
+        const targetNorm = normUrl(d.targetUrl);
+        if (targetNorm && replacedUrls.has(targetNorm)) return;
+      }
+      seen.add(key);
+      if (isAdminSource) {
+        const prevNorm = normUrl(d.previousTargetUrl);
+        const targetNorm = normUrl(d.targetUrl);
+        if (prevNorm) replacedUrls.add(prevNorm);
+        if (targetNorm) replacedUrls.add(targetNorm);
+      }
+      if (typeof d.isLinkApproved !== "boolean") {
+        d.isLinkApproved = !/promoter\.in\.ua/i.test(String(d.targetUrl || ""));
+      }
       d.title = cleanDisplayText(d.title);
       d.summary = cleanDisplayText(d.summary);
       d.description = cleanDisplayText(d.description);
       merged.push(d);
     };
-    state.adminDeals.forEach(add);
-    state.liveDeals.forEach(add);
-    STARTER_DEALS.forEach(add);
+    state.adminDeals.forEach((item) => add(item, true));
+    state.liveDeals.forEach((item) => add(item, false));
+    STARTER_DEALS.forEach((item) => add(item, false));
     state.allAdminDeals = merged;
     state.deals = merged.filter((d) => d.isPublished !== false);
   }
@@ -629,13 +644,37 @@
     }
 
     const urlBtn = document.getElementById("modalOpenUrlBtn");
+    const lockedBtn = document.getElementById("modalLockedUrlBtn");
+    const reviewNote = document.getElementById("modalLinkReviewNote");
     const safeTarget = safeUrl(deal.targetUrl);
-    if (safeTarget) {
+    const linkApproved = deal.isLinkApproved !== false;
+    if (safeTarget && linkApproved) {
       urlBtn.href = safeTarget;
       urlBtn.hidden = false;
+      if (lockedBtn) lockedBtn.hidden = true;
+      if (reviewNote) reviewNote.hidden = true;
+    } else if (safeTarget && !linkApproved) {
+      urlBtn.removeAttribute("href");
+      urlBtn.hidden = true;
+      if (lockedBtn) {
+        lockedBtn.hidden = false;
+        lockedBtn.textContent = state.lang === "ru"
+          ? "🔒 Ссылка на проверке"
+          : (state.lang === "en" ? "🔒 Link under review" : "🔒 Посилання на перевірці");
+      }
+      if (reviewNote) {
+        reviewNote.hidden = false;
+        reviewNote.textContent = state.lang === "ru"
+          ? "Акция уже доступна для просмотра. Переход по ссылке откроется после проверки администратором."
+          : (state.lang === "en"
+            ? "You can read the offer now. External link opens after admin approval."
+            : "Матеріал доступний для перегляду. Перехід за посиланням відкриється після перевірки адміністратором.");
+      }
     } else {
       urlBtn.removeAttribute("href");
       urlBtn.hidden = true;
+      if (lockedBtn) lockedBtn.hidden = true;
+      if (reviewNote) reviewNote.hidden = true;
     }
     renderAdSlot("modalAdSlot", "DETAIL_BOTTOM");
     modal.hidden = false;
@@ -690,11 +729,12 @@
       <div class="card-body">
         <h3 class="card-title">${escapeHtml(deal.title)}</h3>
         <p class="card-summary">${escapeHtml(deal.summary)}</p>
+        ${deal.isLinkApproved === false ? `<div style="margin-bottom:8px;"><span class="status-pill st-pending" style="font-size:0.74em;">🔒 ${state.lang === "ru" ? "Ссылка на проверке" : (state.lang === "en" ? "Link under review" : "Посилання на перевірці")}</span></div>` : ""}
         <div class="card-footer">
           <span class="expiry-label">${escapeHtml(deal.expiresAtLabel || "")}</span>
           <div style="display:flex;gap:6px;align-items:center;">
             ${promoHtml}
-            <button class="claim-btn focusable" type="button">${escapeHtml(dict.claim)}</button>
+            <button class="claim-btn focusable" type="button">${escapeHtml(deal.isLinkApproved === false ? (state.lang === "ru" ? "Открыть" : (state.lang === "en" ? "View" : "Деталі")) : dict.claim)}</button>
           </div>
         </div>
       </div>

@@ -172,7 +172,7 @@ fun SavedDealsScreen(
                                             target = SocialShareTarget.SYSTEM_CHOOSER,
                                             title = deal.title,
                                             summary = deal.summary,
-                                            url = deal.targetUrl,
+                                            url = if (deal.isLinkApproved) deal.targetUrl else "",
                                             promoCode = deal.promoCode,
                                             language = language,
                                             onShowMessage = onShowMessage

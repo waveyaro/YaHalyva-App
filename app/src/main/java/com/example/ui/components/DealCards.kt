@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
@@ -185,7 +186,7 @@ fun DealFeedCard(
             onBookmarkClick = onBookmarkClick,
             onCopyPromoCode = onCopyPromoCode,
             onClaimOffer = {
-                if (deal.targetUrl.isNotBlank()) {
+                if (deal.isLinkApproved && deal.targetUrl.isNotBlank()) {
                     openExternalUrlSafely(context, deal.targetUrl)
                 } else {
                     onCardClick()
@@ -357,6 +358,40 @@ fun DealFeedCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+
+                if (!deal.isLinkApproved) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = CoralPrimary.copy(alpha = 0.12f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = CoralPrimary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Посилання на перевірці",
+                                    de = "Link in Prüfung",
+                                    en = "Link under review",
+                                    he = "קישור בבדיקה",
+                                    fr = "Lien en vérification",
+                                    ru = "Ссылка на проверке"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CoralPrimary
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(

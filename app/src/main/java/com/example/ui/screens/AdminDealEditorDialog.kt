@@ -30,7 +30,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,6 +61,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -106,7 +111,10 @@ fun AdminDealEditorDialog(
         mutableStateOf(DealBadge.fromName(initialDeal?.badge ?: DealBadge.GRATIS.name))
     }
     var promoCode by remember(dealKey) { mutableStateOf(initialDeal?.promoCode.orEmpty()) }
+    val originalTargetUrl = remember(dealKey) { initialDeal?.targetUrl.orEmpty().trim() }
     var targetUrl by remember(dealKey) { mutableStateOf(initialDeal?.targetUrl.orEmpty()) }
+    var previousTargetUrl by remember(dealKey) { mutableStateOf(initialDeal?.previousTargetUrl.orEmpty()) }
+    var isLinkApproved by remember(dealKey) { mutableStateOf(initialDeal?.isLinkApproved ?: true) }
     var expiresAtLabel by remember(dealKey) { mutableStateOf(initialDeal?.expiresAtLabel.orEmpty()) }
     var imageUri by remember(dealKey) { mutableStateOf(initialDeal?.imageUri ?: "drawable:img_deal_samples") }
     var isFeatured by remember(dealKey) { mutableStateOf(initialDeal?.isFeatured ?: false) }
@@ -506,21 +514,132 @@ fun AdminDealEditorDialog(
                     )
                 }
 
+                val activeUrlTrimmed = targetUrl.trim()
+                val displayedPrevUrl = when {
+                    originalTargetUrl.isNotBlank() &&
+                        !originalTargetUrl.equals(activeUrlTrimmed, ignoreCase = true) &&
+                        !activeUrlTrimmed.equals(previousTargetUrl.trim(), ignoreCase = true) -> originalTargetUrl
+                    previousTargetUrl.isNotBlank() &&
+                        !previousTargetUrl.trim().equals(activeUrlTrimmed, ignoreCase = true) -> previousTargetUrl.trim()
+                    else -> ""
+                }
+
                 OutlinedTextField(
                     value = targetUrl,
-                    onValueChange = { targetUrl = it },
-                    label = { Text("URL (https://...)") },
+                    onValueChange = { next ->
+                        val prevTrim = targetUrl.trim()
+                        if (next.trim() != prevTrim && originalTargetUrl.isNotBlank() && !next.trim().equals(originalTargetUrl, ignoreCase = true)) {
+                            previousTargetUrl = originalTargetUrl
+                            isLinkApproved = true
+                        }
+                        targetUrl = next
+                    },
+                    label = { Text(PortalText.tr(language, "Активне посилання (https://...)", "Aktiver Link (https://...)", "Active URL (https://...)", "קישור פעיל (https://...)", "Lien actif (https://...)", "Активная ссылка (https://...)")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("editor_deal_target_url")
                 )
+
+                if (displayedPrevUrl.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Попереднє посилання",
+                                        de = "Vorheriger Link",
+                                        en = "Previous link",
+                                        he = "קישור קודם",
+                                        fr = "Lien précédent",
+                                        ru = "Предыдущая ссылка"
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                ) {
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "НЕАКТИВНА",
+                                            de = "INAKTIV",
+                                            en = "INACTIVE",
+                                            he = "לא פעיל",
+                                            fr = "INACTIF",
+                                            ru = "НЕАКТИВНА"
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = displayedPrevUrl,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    textDecoration = TextDecoration.LineThrough
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    val oldActive = targetUrl.trim()
+                                    targetUrl = displayedPrevUrl
+                                    previousTargetUrl = oldActive
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("revert_previous_url_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Restore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Повернути це посилання",
+                                        de = "Diesen Link wiederherstellen",
+                                        en = "Revert to this link",
+                                        he = "שחזר קישור זה",
+                                        fr = "Rétablir ce lien",
+                                        ru = "Вернуть эту ссылку"
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -536,6 +655,68 @@ fun AdminDealEditorDialog(
                         ) {
                             Text(PortalText.tr(language, "Закріпити в топі", "Hervorheben", "Featured", "מומלץ", "À la une", "В главные акции"))
                             Switch(checked = isFeatured, onCheckedChange = { isFeatured = it })
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (!isLinkApproved) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = null,
+                                            tint = CoralPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    Text(
+                                        PortalText.tr(
+                                            language,
+                                            uk = "Дозволити перехід за посиланням",
+                                            de = "Link-Weiterleitung erlauben",
+                                            en = "Allow external link click",
+                                            he = "אפשר מעבר לקישור",
+                                            fr = "Autoriser l'ouverture du lien",
+                                            ru = "Разрешить переход по ссылке"
+                                        )
+                                    )
+                                }
+                                Text(
+                                    text = if (isLinkApproved) {
+                                        PortalText.tr(
+                                            language,
+                                            uk = "Посилання перевірено і відкрито користувачам",
+                                            de = "Geprüft & für Nutzer aktiv",
+                                            en = "Reviewed & active for users",
+                                            he = "נבדק ופתוח למשתמשים",
+                                            fr = "Vérifié et actif",
+                                            ru = "Ссылка проверена и открыта пользователям"
+                                        )
+                                    } else {
+                                        PortalText.tr(
+                                            language,
+                                            uk = "Акцію видно, але перехід закрито до перевірки",
+                                            de = "Deal sichtbar, Link bis Prüfung gesperrt",
+                                            en = "Deal visible, link locked until approved",
+                                            he = "המבצע גלוי, הקישור חסום עד אישור",
+                                            fr = "Offre visible, lien bloqué avant validation",
+                                            ru = "Акцию видно, но переход закрыт до проверки"
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isLinkApproved) EmeraldSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = isLinkApproved,
+                                onCheckedChange = { isLinkApproved = it },
+                                modifier = Modifier.testTag("deal_link_approved_switch")
+                            )
                         }
                     }
                 }
@@ -616,6 +797,13 @@ fun AdminDealEditorDialog(
                                 "https://$rawTargetUrl"
                             else -> rawTargetUrl
                         }
+                        val finalPreviousUrl = when {
+                            originalTargetUrl.isNotBlank() &&
+                                !originalTargetUrl.equals(normalizedTargetUrl, ignoreCase = true) -> originalTargetUrl
+                            previousTargetUrl.isNotBlank() &&
+                                !previousTargetUrl.trim().equals(normalizedTargetUrl, ignoreCase = true) -> previousTargetUrl.trim()
+                            else -> ""
+                        }
                         val resolvedSyncKey = SponsoredPartnerRegion.applyToSyncKey(
                             existingSyncKey = initialDeal?.syncKey.orEmpty(),
                             region = sponsoredRegion,
@@ -640,7 +828,9 @@ fun AdminDealEditorDialog(
                                 isBookmarked = initialDeal?.isBookmarked ?: false,
                                 viewsCount = initialDeal?.viewsCount ?: 0,
                                 createdAt = initialDeal?.createdAt ?: now,
-                                syncKey = resolvedSyncKey
+                                syncKey = resolvedSyncKey,
+                                previousTargetUrl = finalPreviousUrl,
+                                isLinkApproved = isLinkApproved
                             )
                         )
                     },

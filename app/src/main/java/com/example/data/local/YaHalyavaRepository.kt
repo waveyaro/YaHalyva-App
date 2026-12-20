@@ -197,10 +197,19 @@ class YaHalyavaRepository(
         var inserted = 0
         var updated = 0
         val now = System.currentTimeMillis()
+        val existingAllDeals = dealDao.getAllDeals().first()
+        val replacedSourceUrls = existingAllDeals
+            .map { it.previousTargetUrl.trim().trimEnd('/').lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
         result.deals.forEachIndexed { idx, incoming ->
             if (incoming.syncKey.isBlank()) return@forEachIndexed
+            val incomingNormUrl = incoming.targetUrl.trim().trimEnd('/').lowercase()
             val existing = dealDao.findDealBySyncKey(incoming.syncKey)
             if (existing == null) {
+                if (incomingNormUrl.isNotEmpty() && incomingNormUrl in replacedSourceUrls) {
+                    return@forEachIndexed
+                }
                 dealDao.insertDeal(incoming.copy(createdAt = now - (idx * 1_000L)))
                 inserted++
             } else if (existing.syncKey !in protectedSyncKeys) {
@@ -210,7 +219,9 @@ class YaHalyavaRepository(
                         isBookmarked = existing.isBookmarked,
                         isFeatured = existing.isFeatured,
                         viewsCount = existing.viewsCount,
-                        createdAt = existing.createdAt
+                        createdAt = existing.createdAt,
+                        previousTargetUrl = existing.previousTargetUrl,
+                        isLinkApproved = existing.isLinkApproved
                     )
                 )
                 updated++
@@ -424,7 +435,9 @@ class YaHalyavaRepository(
                         isBookmarked = existing?.isBookmarked ?: false,
                         viewsCount = existing?.viewsCount ?: 0,
                         createdAt = existing?.createdAt ?: (item.createdAt?.toDate()?.time ?: System.currentTimeMillis()),
-                        syncKey = key
+                        syncKey = key,
+                        previousTargetUrl = existing?.previousTargetUrl.orEmpty(),
+                        isLinkApproved = true
                     )
                     if (existing == null) {
                         dealDao.insertDeal(mapped)

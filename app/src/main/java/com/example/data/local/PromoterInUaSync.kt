@@ -379,7 +379,9 @@ object PromoterInUaSync {
             isFeatured = index == 0,
             isPublished = true,
             viewsCount = 45 + (seedHash % 180),
-            syncKey = syncKey
+            syncKey = syncKey,
+            previousTargetUrl = "",
+            isLinkApproved = false
         )
     }
 

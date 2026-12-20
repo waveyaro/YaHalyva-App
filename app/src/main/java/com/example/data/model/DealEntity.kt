@@ -21,5 +21,7 @@ data class DealEntity(
     val isBookmarked: Boolean = false,
     val viewsCount: Int = 0,
     val createdAt: Long = System.currentTimeMillis(),
-    val syncKey: String = ""
+    val syncKey: String = "",
+    val previousTargetUrl: String = "",
+    val isLinkApproved: Boolean = true
 )

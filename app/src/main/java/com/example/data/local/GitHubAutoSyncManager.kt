@@ -315,6 +315,15 @@ object GitHubAutoSyncManager {
                 it.name.equals(badgeName, ignoreCase = true)
             }?.name ?: DealBadge.NEU.name
 
+            val targetUrl = obj.optString("targetUrl", "").trim()
+            val previousTargetUrl = obj.optString("previousTargetUrl", "").trim()
+            val defaultApproved = !targetUrl.contains("promoter.in.ua", ignoreCase = true)
+            val isLinkApproved = if (obj.containsKey("isLinkApproved")) {
+                obj.optBoolean("isLinkApproved", defaultApproved)
+            } else {
+                defaultApproved
+            }
+
             result += DealEntity(
                 syncKey = syncKey,
                 title = title,
@@ -324,13 +333,15 @@ object GitHubAutoSyncManager {
                 badge = normalizedBadge,
                 brandName = obj.optString("brandName", "YaHalyava").trim(),
                 promoCode = obj.optString("promoCode", "").trim(),
-                targetUrl = obj.optString("targetUrl", "").trim(),
+                targetUrl = targetUrl,
                 imageUri = obj.optString("imageUri", "drawable:img_deal_samples").trim()
                     .ifBlank { "drawable:img_deal_samples" },
                 expiresAtLabel = obj.optString("expiresAtLabel", "").trim(),
                 isFeatured = obj.optBoolean("isFeatured", false),
                 isPublished = obj.optBoolean("isPublished", true),
-                createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                previousTargetUrl = previousTargetUrl,
+                isLinkApproved = isLinkApproved
             )
         }
         return result
@@ -464,6 +475,8 @@ object GitHubAutoSyncManager {
                                 put("brandName", deal.brandName)
                                 put("promoCode", deal.promoCode)
                                 put("targetUrl", deal.targetUrl)
+                                put("previousTargetUrl", deal.previousTargetUrl)
+                                put("isLinkApproved", deal.isLinkApproved)
                                 put("imageUri", deal.imageUri)
                                 put("expiresAtLabel", deal.expiresAtLabel)
                                 put("isFeatured", deal.isFeatured)

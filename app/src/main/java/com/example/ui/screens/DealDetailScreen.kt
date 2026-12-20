@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
@@ -212,7 +213,7 @@ fun DealDetailScreen(
                                             target = SocialShareTarget.SYSTEM_CHOOSER,
                                             title = deal.title,
                                             summary = deal.summary,
-                                            url = deal.targetUrl,
+                                            url = if (deal.isLinkApproved) deal.targetUrl else "",
                                             promoCode = deal.promoCode,
                                             language = language,
                                             onShowMessage = onShowMessage
@@ -633,7 +634,7 @@ fun DealDetailScreen(
                 SocialShareSection(
                     title = deal.title,
                     summary = deal.summary.ifBlank { deal.description.take(180) },
-                    url = deal.targetUrl,
+                    url = if (deal.isLinkApproved) deal.targetUrl else "",
                     promoCode = deal.promoCode,
                     language = language,
                     onShowMessage = onShowMessage,
@@ -644,50 +645,101 @@ fun DealDetailScreen(
 
             if (deal.targetUrl.isNotBlank()) {
                 item(key = "cta_button") {
-                    Button(
-                        onClick = {
-                            val opened = openExternalUrlSafely(context, deal.targetUrl)
-                            if (!opened) {
-                                onShowMessage(
-                                    PortalText.tr(
-                                        language,
-                                        uk = "Некоректне посилання",
-                                        de = "Ungültiger Link",
-                                        en = "Invalid link",
-                                        he = "קישור לא תקין",
-                                        fr = "Lien invalide",
-                                        ru = "Некорректная ссылка"
+                    if (deal.isLinkApproved) {
+                        Button(
+                            onClick = {
+                                val opened = openExternalUrlSafely(context, deal.targetUrl)
+                                if (!opened) {
+                                    onShowMessage(
+                                        PortalText.tr(
+                                            language,
+                                            uk = "Некоректне посилання",
+                                            de = "Ungültiger Link",
+                                            en = "Invalid link",
+                                            he = "קישור לא תקין",
+                                            fr = "Lien invalide",
+                                            ru = "Некорректная ссылка"
+                                        )
                                     )
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .height(54.dp)
+                                .testTag("open_deal_link_button")
+                        ) {
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Забрати шару зараз!",
+                                    de = "Zur Aktion & Mitmachen",
+                                    en = "Claim Offer Now",
+                                    he = "למבצע ולהשתתפות",
+                                    fr = "Profiter de l'offre",
+                                    ru = "Перейти к акции"
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = null,
+                                tint = Color.White
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Button(
+                                onClick = {},
+                                enabled = false,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .testTag("open_deal_link_locked")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Посилання на перевірці",
+                                        de = "Link wird geprüft",
+                                        en = "Link under review",
+                                        he = "הקישור בבדיקה",
+                                        fr = "Lien en vérification",
+                                        ru = "Ссылка на проверке"
+                                    ),
+                                    style = MaterialTheme.typography.titleMedium
                                 )
                             }
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .height(54.dp)
-                            .testTag("open_deal_link_button")
-                    ) {
-                        Text(
-                            text = PortalText.tr(
-                                language,
-                                uk = "Забрати шару зараз!",
-                                de = "Zur Aktion & Mitmachen",
-                                en = "Claim Offer Now",
-                                he = "למבצע ולהשתתפות",
-                                fr = "Profiter de l'offre",
-                                ru = "Перейти к акции"
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Акція вже доступна для перегляду. Перехід за посиланням відкриється після перевірки адміністратором.",
+                                    de = "Der Deal ist lesbar. Der externe Link wird nach Prüfung durch den Admin freigeschaltet.",
+                                    en = "You can read the offer now. External link opens after admin approval.",
+                                    he = "המבצע זמין לצפייה. המעבר לקישור ייפתח לאחר אישור המנהל.",
+                                    fr = "L'offre est consultable. Le lien s'ouvrira après validation par l'administrateur.",
+                                    ru = "Акция уже доступна для просмотра. Переход по ссылке откроется после проверки администратором."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

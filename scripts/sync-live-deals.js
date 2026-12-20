@@ -193,6 +193,8 @@ async function fetchPromoterWpJson() {
       brandName: "YaHalyava • Шара UA",
       promoCode: extractPromoCode(`${titleRaw}\n${contentRaw}`),
       targetUrl: link,
+      previousTargetUrl: "",
+      isLinkApproved: false,
       imageUri,
       expiresAtLabel: "Актуально зараз",
       isFeatured: idx < 3,
@@ -239,6 +241,8 @@ async function fetchPromoterRss() {
       brandName: "YaHalyava • Шара UA",
       promoCode: extractPromoCode(`${titleRaw}\n${bodyRaw}`),
       targetUrl: link,
+      previousTargetUrl: "",
+      isLinkApproved: false,
       imageUri,
       expiresAtLabel: "Актуально зараз",
       isFeatured: idx < 3,
@@ -287,6 +291,8 @@ async function fetchYarPrintHighlight() {
     brandName: "YarPrint Studio UA",
     promoCode: "YARSTYLE",
     targetUrl: "https://yarprint.pp.ua/?lang=uk",
+    previousTargetUrl: "",
+    isLinkApproved: true,
     imageUri: "assets/img_hero_promo_1796315687994.jpg",
     expiresAtLabel: "Постійна пропозиція",
     isFeatured: true,
@@ -316,17 +322,29 @@ async function main() {
   const yarPrintDeal = await fetchYarPrintHighlight();
   const combined = [];
   const seen = new Set();
-  const pushUnique = (deal) => {
+  const normUrl = (u) => String(u || "").trim().replace(/\/+$/, "").toLowerCase();
+  const replacedUrls = new Set();
+  const pushUnique = (deal, isFromBase) => {
     if (!deal || !deal.title) return;
     const key = deal.syncKey || deal.title;
     if (seen.has(key)) return;
+    if (!isFromBase) {
+      const targetNorm = normUrl(deal.targetUrl);
+      if (targetNorm && replacedUrls.has(targetNorm)) return;
+    }
     seen.add(key);
+    if (isFromBase) {
+      const prevNorm = normUrl(deal.previousTargetUrl);
+      const targetNorm = normUrl(deal.targetUrl);
+      if (prevNorm) replacedUrls.add(prevNorm);
+      if (targetNorm) replacedUrls.add(targetNorm);
+    }
     combined.push(deal);
   };
 
-  if (Array.isArray(baseFeed.deals)) baseFeed.deals.forEach(pushUnique);
-  pushUnique(yarPrintDeal);
-  promoterDeals.forEach(pushUnique);
+  if (Array.isArray(baseFeed.deals)) baseFeed.deals.forEach((d) => pushUnique(d, true));
+  pushUnique(yarPrintDeal, true);
+  promoterDeals.forEach((d) => pushUnique(d, false));
 
   const payload = {
     ok: true,

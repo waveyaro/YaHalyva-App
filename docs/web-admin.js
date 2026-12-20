@@ -321,6 +321,8 @@
       </div>
       ${filtered.map((d) => {
         const pub = d.isPublished !== false;
+        const linkOk = d.isLinkApproved !== false;
+        const hasBackup = Boolean(d.previousTargetUrl && String(d.previousTargetUrl).trim().toLowerCase() !== String(d.targetUrl || "").trim().toLowerCase());
         const isLocal = (ctx.state.adminDeals || []).some((x) => x.syncKey === d.syncKey);
         return `
           <div class="admin-row-card">
@@ -329,11 +331,15 @@
                 <strong>${st.escapeHtml(d.title)}</strong>
                 ${d.isFeatured ? `<span class="device-pill">🔥 ТОП</span>` : ""}
                 <span class="status-pill ${pub ? "st-resolved" : "st-rejected"}">${pub ? "Увімк." : "Приховано"}</span>
+                <span class="status-pill ${linkOk ? "st-resolved" : "st-pending"}">${linkOk ? "✓ Посилання відкрито" : "🔒 На перевірці"}</span>
               </div>
               <div class="admin-row-meta">${st.escapeHtml(d.brandName || "YaHalyava")} • ${st.escapeHtml(d.category || "")}${d.promoCode ? " • " + st.escapeHtml(d.promoCode) : ""}</div>
+              ${hasBackup ? `<div class="admin-row-meta" style="opacity:0.75;text-decoration:line-through;">Неактивне: ${st.escapeHtml(d.previousTargetUrl)}</div>` : ""}
             </div>
             <div class="admin-row-actions">
               <button class="secondary-btn" data-d-view="${st.escapeHtml(d.syncKey)}" type="button">Переглянути</button>
+              <button class="secondary-btn" data-d-link-tog="${st.escapeHtml(d.syncKey)}" type="button">${linkOk ? "🔒 Закрити" : "✓ Схвалити"}</button>
+              ${hasBackup ? `<button class="secondary-btn" data-d-link-rev="${st.escapeHtml(d.syncKey)}" type="button">↩ Повернути</button>` : ""}
               <button class="admin-toggle-btn ${pub ? "is-on" : ""}" data-d-tog="${st.escapeHtml(d.syncKey)}" type="button">${pub ? "Увімк." : "Вимк."}</button>
               <button class="secondary-btn" data-d-edit="${st.escapeHtml(d.syncKey)}" type="button">✏️ Ред.</button>
               <button class="danger-btn" data-d-del="${st.escapeHtml(d.syncKey)}" type="button">${isLocal ? "Видалити" : "Приховати"}</button>
@@ -380,26 +386,52 @@
     panel.querySelectorAll("[data-d-view]").forEach((el) => {
       el.onclick = () => { const d = find(el.dataset.dView); if (d) ctx.openDealModal(d); };
     });
+    const promoteDealPatch = (key, patch) => {
+      const d = find(key);
+      if (!d) return false;
+      const promoted = Object.assign({}, d, patch, { syncKey: key, createdAt: d.createdAt || Date.now() });
+      const list = Array.isArray(ctx.state.adminDeals) ? ctx.state.adminDeals.slice() : [];
+      const idx = list.findIndex((x) => x.syncKey === key);
+      if (idx >= 0) list[idx] = promoted;
+      else list.unshift(promoted);
+      ctx.state.adminDeals = list;
+      ctx.writeJsonStorage("yahalyava_admin_deals", ctx.state.adminDeals);
+      if (ctx.state.dealOverrides && ctx.state.dealOverrides[key]) {
+        const nextOv = Object.assign({}, ctx.state.dealOverrides);
+        delete nextOv[key];
+        ctx.state.dealOverrides = nextOv;
+        ctx.writeJsonStorage("yahalyava_deal_overrides", ctx.state.dealOverrides);
+      }
+      ctx.recomputeDeals();
+      return true;
+    };
     panel.querySelectorAll("[data-d-tog]").forEach((b) => {
       b.onclick = () => {
-        const key = b.dataset.dTog;
-        const d = find(key);
+        const d = find(b.dataset.dTog);
         if (!d) return;
-        const nextPub = d.isPublished === false;
-        const promoted = Object.assign({}, d, { syncKey: key, isPublished: nextPub, createdAt: d.createdAt || Date.now() });
-        const list = Array.isArray(ctx.state.adminDeals) ? ctx.state.adminDeals.slice() : [];
-        const idx = list.findIndex((x) => x.syncKey === key);
-        if (idx >= 0) list[idx] = promoted;
-        else list.unshift(promoted);
-        ctx.state.adminDeals = list;
-        ctx.writeJsonStorage("yahalyava_admin_deals", ctx.state.adminDeals);
-        if (ctx.state.dealOverrides && ctx.state.dealOverrides[key]) {
-          const nextOv = Object.assign({}, ctx.state.dealOverrides);
-          delete nextOv[key];
-          ctx.state.dealOverrides = nextOv;
-          ctx.writeJsonStorage("yahalyava_deal_overrides", ctx.state.dealOverrides);
-        }
-        ctx.recomputeDeals();
+        promoteDealPatch(b.dataset.dTog, { isPublished: d.isPublished === false });
+        ui.rerender();
+      };
+    });
+    panel.querySelectorAll("[data-d-link-tog]").forEach((b) => {
+      b.onclick = () => {
+        const d = find(b.dataset.dLinkTog);
+        if (!d) return;
+        const nextOk = d.isLinkApproved === false;
+        promoteDealPatch(b.dataset.dLinkTog, { isLinkApproved: nextOk });
+        ctx.showToast(nextOk ? "Перехід за посиланням схвалено! Опублікуйте в GitHub для всіх пристроїв." : "Перехід за посиланням тимчасово закрито.");
+        ui.rerender();
+      };
+    });
+    panel.querySelectorAll("[data-d-link-rev]").forEach((b) => {
+      b.onclick = () => {
+        const d = find(b.dataset.dLinkRev);
+        if (!d || !d.previousTargetUrl) return;
+        promoteDealPatch(b.dataset.dLinkRev, {
+          targetUrl: d.previousTargetUrl,
+          previousTargetUrl: d.targetUrl || ""
+        });
+        ctx.showToast("Попереднє посилання повернено! Опублікуйте в GitHub для всіх пристроїв.");
         ui.rerender();
       };
     });
@@ -450,8 +482,15 @@
           </div>
           <div class="form-field"><label for="edPromo">Промокод</label><input id="edPromo" type="text" value="${st.escapeHtml(deal ? (deal.promoCode || "") : "")}" /></div>
           <div class="form-field"><label for="edExp">Термін дії</label><input id="edExp" type="text" value="${st.escapeHtml(deal ? (deal.expiresAtLabel || "") : "Актуально зараз")}" /></div>
-          <div class="form-field"><label for="edUrl">Посилання (https://...)</label><input id="edUrl" type="text" inputmode="url" value="${st.escapeHtml(deal ? (deal.targetUrl || "") : "")}" placeholder="https://cb.run/SYPF" /></div>
+          <div class="form-field"><label for="edUrl">Активне посилання (https://...)</label><input id="edUrl" type="text" inputmode="url" value="${st.escapeHtml(deal ? (deal.targetUrl || "") : "")}" placeholder="https://cb.run/SYPF" /></div>
           <div class="form-field"><label for="edImg">Картинка (URL, Google Drive, Dropbox, банер або фото)</label><input id="edImg" type="text" value="${st.escapeHtml(initialImg)}" placeholder="https://..., Google Drive або Dropbox" /></div>
+        </div>
+        <div id="edPrevUrlBox" class="device-guide-box" hidden style="margin:6px 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;opacity:0.9;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:0.78em;font-weight:700;color:var(--text-muted);">Попереднє посилання • <span class="status-pill st-rejected" style="font-size:0.85em;">НЕАКТИВНЕ</span></div>
+            <div id="edPrevUrlText" style="font-size:0.85em;color:var(--text-muted);text-decoration:line-through;word-break:break-all;"></div>
+          </div>
+          <button class="secondary-btn" id="edRevertUrlBtn" type="button">↩ Повернути це посилання</button>
         </div>
         <div class="admin-toolbar" style="align-items:center;">
           <img id="edImgPreview" src="${st.escapeHtml(st.safeImageUrl(initialImg, defaultImg))}" alt="" style="width:96px;height:60px;object-fit:cover;border-radius:10px;border:1px solid var(--border-subtle);" />
@@ -467,6 +506,7 @@
         <div class="admin-toolbar">
           <label class="admin-check-line"><input type="checkbox" id="edFeat" ${!deal || deal.isFeatured ? "checked" : ""} /> У «Гарячій шарі»</label>
           <label class="admin-check-line"><input type="checkbox" id="edPub" ${!deal || deal.isPublished !== false ? "checked" : ""} /> Опубліковано</label>
+          <label class="admin-check-line"><input type="checkbox" id="edLinkApproved" ${!deal || deal.isLinkApproved !== false ? "checked" : ""} /> Дозволити перехід за посиланням (перевірено)</label>
         </div>
         <small style="color:var(--text-muted);display:block;margin-bottom:8px;">Після збереження правки відразу з'являться у цьому браузері. Щоб оновити сайт для всіх та додаток Android — опублікуйте <code>portal-feed.json</code> у вкладці «⚙️ Налаштування».</small>
         <div class="modal-actions">
@@ -507,16 +547,64 @@
           ctx.showToast("Не вдалося завантажити фото");
         }
       };
+      const urlInput = mBody.querySelector("#edUrl");
+      const prevUrlBox = mBody.querySelector("#edPrevUrlBox");
+      const prevUrlText = mBody.querySelector("#edPrevUrlText");
+      const revertUrlBtn = mBody.querySelector("#edRevertUrlBtn");
+      const linkApprovedCheck = mBody.querySelector("#edLinkApproved");
+      const originalTargetUrl = String(deal ? (deal.targetUrl || "") : "").trim();
+      let backupPrevUrl = String(deal ? (deal.previousTargetUrl || "") : "").trim();
+      const getDisplayedPrevUrl = () => {
+        const cur = urlInput.value.trim();
+        if (originalTargetUrl && originalTargetUrl.toLowerCase() !== cur.toLowerCase() && cur.toLowerCase() !== backupPrevUrl.toLowerCase()) {
+          return originalTargetUrl;
+        }
+        if (backupPrevUrl && backupPrevUrl.toLowerCase() !== cur.toLowerCase()) {
+          return backupPrevUrl;
+        }
+        return "";
+      };
+      const syncPrevUrlUi = () => {
+        const prev = getDisplayedPrevUrl();
+        if (prev) {
+          prevUrlText.textContent = prev;
+          prevUrlBox.hidden = false;
+        } else {
+          prevUrlText.textContent = "";
+          prevUrlBox.hidden = true;
+        }
+      };
+      urlInput.oninput = () => {
+        const cur = urlInput.value.trim();
+        if (originalTargetUrl && cur && cur.toLowerCase() !== originalTargetUrl.toLowerCase()) {
+          backupPrevUrl = originalTargetUrl;
+          linkApprovedCheck.checked = true;
+        }
+        syncPrevUrlUi();
+      };
+      revertUrlBtn.onclick = () => {
+        const prev = getDisplayedPrevUrl();
+        if (!prev) return;
+        const oldActive = urlInput.value.trim();
+        urlInput.value = prev;
+        backupPrevUrl = oldActive;
+        syncPrevUrlUi();
+      };
+      syncPrevUrlUi();
+
       mBody.querySelector("[data-cm]").onclick = close;
       mBody.querySelector("#edSave").onclick = () => {
         const title = mBody.querySelector("#edTitle").value.trim();
         if (!title) { ctx.showToast("Вкажіть заголовок акції"); return; }
-        const rawUrl = mBody.querySelector("#edUrl").value.trim();
+        const rawUrl = urlInput.value.trim();
         const normalizedUrl = rawUrl ? st.normalizeUserUrl(rawUrl) : "https://yahalyva.pp.ua";
         if (rawUrl && !normalizedUrl) {
           ctx.showToast("Перевірте посилання — воно має починатися з https:// (наприклад, https://cb.run/SYPF)");
           return;
         }
+        const finalPrevUrl = (originalTargetUrl && originalTargetUrl.toLowerCase() !== normalizedUrl.toLowerCase())
+          ? originalTargetUrl
+          : ((backupPrevUrl && backupPrevUrl.toLowerCase() !== normalizedUrl.toLowerCase()) ? backupPrevUrl : "");
         const sum = mBody.querySelector("#edSum").value.trim();
         const desc = mBody.querySelector("#edDesc").value.trim();
         const payload = {
@@ -527,6 +615,8 @@
           promoCode: mBody.querySelector("#edPromo").value.trim().toUpperCase(),
           expiresAtLabel: mBody.querySelector("#edExp").value.trim() || "Актуально зараз",
           targetUrl: normalizedUrl,
+          previousTargetUrl: finalPrevUrl,
+          isLinkApproved: linkApprovedCheck.checked,
           imageUri: st.safeImageUrl(imgInput.value, defaultImg),
           summary: sum || "Спеціальна акція YaHalyava!",
           description: desc || sum || title,

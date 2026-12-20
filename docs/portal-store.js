@@ -214,6 +214,36 @@
     return safeUrl(val);
   }
 
+  function normalizeCloudImageUrl(raw) {
+    let val = String(raw == null ? "" : raw).trim();
+    if (!val) return "";
+    if (/^drawable:/i.test(val)) return val;
+    if (/^assets\/[a-zA-Z0-9._-]+$/.test(val)) return val;
+    if (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) return val;
+    if (/^data:/i.test(val)) return "";
+    if (!/^https?:\/\//i.test(val) && /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(val)) {
+      val = "https://" + val;
+    }
+    const http = safeUrl(val);
+    if (!http) return "";
+    const driveFile = http.match(/^https?:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+    if (driveFile) {
+      return `https://drive.google.com/thumbnail?id=${driveFile[1]}&sz=w1000`;
+    }
+    if (/^https?:\/\/drive\.google\.com\/(?:open|uc)\b/i.test(http)) {
+      const idMatch = http.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (idMatch) {
+        return `https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w1000`;
+      }
+    }
+    if (/dropbox\.com\//i.test(http)) {
+      if (/[?&]dl=0\b/i.test(http)) return http.replace(/dl=0\b/i, "raw=1");
+      if (/[?&](?:raw|dl)=1\b/i.test(http)) return http;
+      return http.indexOf("?") >= 0 ? `${http}&raw=1` : `${http}?raw=1`;
+    }
+    return http;
+  }
+
   function safeImageUrl(raw, fallback) {
     const fb = fallback || "";
     const val = String(raw == null ? "" : raw).trim();
@@ -227,8 +257,8 @@
     if (drawableMap[val]) return drawableMap[val];
     if (/^assets\/[a-zA-Z0-9._-]+$/.test(val)) return val;
     if (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) return val;
-    const http = safeUrl(val);
-    return http || fb;
+    const normalized = normalizeCloudImageUrl(val);
+    return normalized && !/^drawable:/i.test(normalized) ? normalized : fb;
   }
 
   function makeId(prefix) {
@@ -452,7 +482,7 @@
     if (hit) return hit.drawable;
     if (/^assets\/[a-zA-Z0-9._-]+$/.test(val)) return `https://yahalyva.pp.ua/${val}`;
     if (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) return val;
-    return safeUrl(val) || val;
+    return normalizeCloudImageUrl(val) || safeUrl(val) || val;
   }
 
   function buildFullFeedPayload(coreState) {
@@ -703,6 +733,7 @@
     escapeHtml,
     safeUrl,
     normalizeUserUrl,
+    normalizeCloudImageUrl,
     safeImageUrl,
     makeId,
     menuIconEmoji,

@@ -451,7 +451,7 @@
           <div class="form-field"><label for="edPromo">Промокод</label><input id="edPromo" type="text" value="${st.escapeHtml(deal ? (deal.promoCode || "") : "")}" /></div>
           <div class="form-field"><label for="edExp">Термін дії</label><input id="edExp" type="text" value="${st.escapeHtml(deal ? (deal.expiresAtLabel || "") : "Актуально зараз")}" /></div>
           <div class="form-field"><label for="edUrl">Посилання (https://...)</label><input id="edUrl" type="text" inputmode="url" value="${st.escapeHtml(deal ? (deal.targetUrl || "") : "")}" placeholder="https://cb.run/SYPF" /></div>
-          <div class="form-field"><label for="edImg">Картинка (URL, банер або фото з ПК)</label><input id="edImg" type="text" value="${st.escapeHtml(initialImg)}" /></div>
+          <div class="form-field"><label for="edImg">Картинка (URL, Google Drive, Dropbox, банер або фото)</label><input id="edImg" type="text" value="${st.escapeHtml(initialImg)}" placeholder="https://..., Google Drive або Dropbox" /></div>
         </div>
         <div class="admin-toolbar" style="align-items:center;">
           <img id="edImgPreview" src="${st.escapeHtml(st.safeImageUrl(initialImg, defaultImg))}" alt="" style="width:96px;height:60px;object-fit:cover;border-radius:10px;border:1px solid var(--border-subtle);" />
@@ -459,7 +459,7 @@
             📷 Обрати фото з ПК / телефону
             <input id="edImgFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;" />
           </label>
-          <small id="edImgHint" style="color:var(--text-muted);">Фото автоматично стискається для швидкої синхронізації сайту й Android.</small>
+          <small id="edImgHint" style="color:var(--text-muted);">Підтримуються фото з пристрою, ImgBB/Imgur, Google Drive та Dropbox («Усім за посиланням»).</small>
         </div>
         ${presetChipsHtml("edImg")}
         <div class="form-field"><label for="edSum">Короткий опис</label><textarea id="edSum" rows="2">${st.escapeHtml(deal ? (deal.summary || "") : "")}</textarea></div>
@@ -480,7 +480,13 @@
       const updatePreview = (raw) => {
         imgPreview.src = st.safeImageUrl(raw, defaultImg);
       };
-      imgInput.oninput = () => updatePreview(imgInput.value);
+      imgInput.oninput = () => {
+        const raw = imgInput.value;
+        updatePreview(raw);
+        if (/drive\.google\.com|dropbox\.com/i.test(raw)) {
+          imgHint.textContent = "✓ Хмарне посилання автоматично перетворюється у прямий формат картинки (перевірте доступ «Усім за посиланням»).";
+        }
+      };
       wirePresetChips(mBody, (pickedVal) => {
         updatePreview(pickedVal);
         imgHint.textContent = "Обрано стандартний банер.";

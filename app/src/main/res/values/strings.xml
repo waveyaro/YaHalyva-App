@@ -23,4 +23,6 @@
     <string name="cd_ai_assistant">AI Halyava Assistant</string>
     <string name="cd_open_partner_cabinet">Open partner network website</string>
     <string name="cd_refresh_captcha">Refresh verification question</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-9602366387367665~8076460125</string>
+    <string name="admob_banner_unit_id" translatable="false">ca-app-pub-9602366387367665/3354446012</string>
 </resources>

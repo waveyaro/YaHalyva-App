@@ -8,6 +8,7 @@ import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
 import com.example.data.model.MenuActionType
 import com.example.data.model.MenuItemEntity
+import com.example.util.ImageUrlUtils
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -356,13 +357,13 @@ class PortalCloudContentRepository(
         }
 
         private fun sanitizeCloudImageUri(raw: String): String {
-            val trimmed = raw.trim()
+            val normalized = ImageUrlUtils.normalizeCloudImageUrl(raw)
             return if (
-                trimmed.startsWith("drawable:", ignoreCase = true) ||
-                trimmed.startsWith("https://", ignoreCase = true) ||
-                trimmed.startsWith("http://", ignoreCase = true)
+                normalized.startsWith("drawable:", ignoreCase = true) ||
+                normalized.startsWith("https://", ignoreCase = true) ||
+                normalized.startsWith("http://", ignoreCase = true)
             ) {
-                trimmed.take(500)
+                normalized.take(500)
             } else {
                 ""
             }

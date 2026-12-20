@@ -3,6 +3,7 @@ package com.example
 import android.app.Application
 import android.os.Build
 import android.util.Log
+import com.google.android.gms.ads.MobileAds
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 
@@ -11,6 +12,14 @@ class YaHalyavaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         initializeCrashlytics()
+        initializeMobileAds()
+    }
+
+    private fun initializeMobileAds() {
+        Thread {
+            runCatching { MobileAds.initialize(this) {} }
+                .onFailure { Log.w(TAG, "MobileAds init skipped: ${it.message}") }
+        }.start()
     }
 
     private fun initializeCrashlytics() {

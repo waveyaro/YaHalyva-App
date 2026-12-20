@@ -952,10 +952,44 @@ class YaHalyavaViewModel(
 
     fun exportPortalFeedJson(onReady: (String) -> Unit) {
         viewModelScope.launch {
-            val deals = repository.allDeals.first()
-            val ads = repository.allAds.first()
+            val appCtx = adminPrefs.appContext
+            val rawDeals = repository.allDeals.first()
+            val deals = rawDeals.map { deal ->
+                val normalized = com.example.util.ImageUrlUtils.normalizeCloudImageUrl(deal.imageUri)
+                val portable = if (normalized.startsWith("file://", ignoreCase = true) ||
+                    normalized.startsWith("content://", ignoreCase = true)
+                ) {
+                    com.example.util.ImageUrlUtils.encodeLocalImageAsDataUrl(appCtx, normalized)
+                        ?: "drawable:img_deal_samples"
+                } else {
+                    normalized
+                }
+                if (portable != deal.imageUri) deal.copy(imageUri = portable) else deal
+            }
+            val rawAds = repository.allAds.first()
+            val ads = rawAds.map { ad ->
+                val normalized = com.example.util.ImageUrlUtils.normalizeCloudImageUrl(ad.imageUri)
+                val portable = if (normalized.startsWith("file://", ignoreCase = true) ||
+                    normalized.startsWith("content://", ignoreCase = true)
+                ) {
+                    com.example.util.ImageUrlUtils.encodeLocalImageAsDataUrl(appCtx, normalized) ?: ""
+                } else {
+                    normalized
+                }
+                if (portable != ad.imageUri) ad.copy(imageUri = portable) else ad
+            }
             val giveaways = repository.allGiveaways.first()
-            val menuItems = repository.allMenuItems.first()
+            val menuItems = repository.allMenuItems.first().map { item ->
+                val normalized = com.example.util.ImageUrlUtils.normalizeCloudImageUrl(item.imageUri)
+                val portable = if (normalized.startsWith("file://", ignoreCase = true) ||
+                    normalized.startsWith("content://", ignoreCase = true)
+                ) {
+                    com.example.util.ImageUrlUtils.encodeLocalImageAsDataUrl(appCtx, normalized) ?: ""
+                } else {
+                    normalized
+                }
+                if (portable != item.imageUri) item.copy(imageUri = portable) else item
+            }
             val nextVersion = (_gitHubSyncState.value.lastFeedVersion + 1).coerceAtLeast(2)
             val json = GitHubAutoSyncManager.buildPortalFeedJson(
                 feedVersion = nextVersion,

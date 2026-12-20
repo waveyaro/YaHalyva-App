@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Base64
+import com.example.util.ImageUrlUtils
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -705,28 +706,16 @@ fun DealMediaImage(
         }
         imageUri.isNotBlank() -> {
             val context = LocalContext.current
-            val trimmedUri = imageUri.trim()
-            val decodedDataBytes = remember(trimmedUri) {
-                val lower = trimmedUri.lowercase()
-                val isSafeRasterDataUrl = lower.startsWith("data:image/jpeg;base64,") ||
-                    lower.startsWith("data:image/jpg;base64,") ||
-                    lower.startsWith("data:image/png;base64,") ||
-                    lower.startsWith("data:image/webp;base64,") ||
-                    lower.startsWith("data:image/gif;base64,")
-                if (isSafeRasterDataUrl) {
-                    val b64 = trimmedUri.substringAfter(",", "")
+            val normalizedUri = remember(imageUri) {
+                ImageUrlUtils.normalizeCloudImageUrl(imageUri)
+            }
+            val decodedDataBytes = remember(normalizedUri) {
+                if (ImageUrlUtils.isSafeRasterDataUrl(normalizedUri)) {
+                    val b64 = normalizedUri.substringAfter(",", "")
                     runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
                 } else {
                     null
                 }
-            }
-            val normalizedUri = if (
-                trimmedUri.startsWith("http://promoter.in.ua", ignoreCase = true) ||
-                trimmedUri.startsWith("http://www.promoter.in.ua", ignoreCase = true)
-            ) {
-                "https://" + trimmedUri.removePrefix("http://")
-            } else {
-                trimmedUri
             }
             val imageModel: Any = when {
                 decodedDataBytes != null -> decodedDataBytes

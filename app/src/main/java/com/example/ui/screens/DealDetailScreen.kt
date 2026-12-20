@@ -69,6 +69,7 @@ import com.example.data.model.SponsoredPartnerRegion
 import com.example.ui.DealAiHelperMode
 import com.example.ui.DealAiHelperState
 import com.example.ui.PortalText
+import com.example.ui.components.AdMobBannerCard
 import com.example.ui.components.AdPlacementBlock
 import com.example.ui.components.BadgePill
 import com.example.ui.components.DealMediaImage
@@ -700,6 +701,13 @@ fun DealDetailScreen(
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
+            }
+
+            item(key = "detail_admob_banner") {
+                AdMobBannerCard(
+                    language = language,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
 
             item(key = "detail_footer") {

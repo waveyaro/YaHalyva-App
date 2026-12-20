@@ -72,6 +72,7 @@ import com.example.ui.AdminAiDraftState
 import com.example.ui.PortalText
 import com.example.ui.components.DealMediaImage
 import com.example.ui.components.FeaturedSponsoredDealCard
+import com.example.util.ImageUrlUtils
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 
@@ -325,7 +326,7 @@ fun AdminDealEditorDialog(
                 OutlinedTextField(
                     value = imageUri,
                     onValueChange = { imageUri = it },
-                    label = { Text(PortalText.tr(language, "URL картинки", "Bild-URL", "Image URL", "כתובת תמונה", "URL de l'image", "URL картинки")) },
+                    label = { Text(PortalText.tr(language, "URL картинки (https://, Google Drive, Dropbox)", "Bild-URL (https://, Google Drive, Dropbox)", "Image URL (https://, Google Drive, Dropbox)", "כתובת תמונה (https://, Google Drive, Dropbox)", "URL d'image (https://, Google Drive, Dropbox)", "URL картинки (https://, Google Drive, Dropbox)")) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -337,15 +338,31 @@ fun AdminDealEditorDialog(
                     Text(
                         text = PortalText.tr(
                             language,
-                            uk = "Фото збережено локально на цьому телефоні. Для сайту та інших пристроїв завантажте фото через веб-адмінку або вставте посилання https://...",
-                            de = "Foto lokal auf diesem Gerät gespeichert. Für Website & alle Geräte über Web-Admin hochladen oder https://-URL nutzen.",
-                            en = "Photo saved locally on this phone. Upload via web admin or use an https:// URL for the website and other devices.",
-                            he = "התמונה נשמרה מקומית במכשיר זה. לאתר ולכל המכשירים העלו דרך ממשק הניהול באתר או השתמשו בקישור https://...",
-                            fr = "Photo enregistrée localement. Utilisez l'admin web ou une URL https:// pour le site et les autres appareils.",
-                            ru = "Фото сохранено локально на этом телефоне. Для сайта и других устройств загрузите фото через веб-админку или вставьте ссылку https://..."
+                            uk = "Фото збережено локально на цьому телефоні. Для сайту та всіх пристроїв: експортуйте portal-feed.json (фото стиснеться автоматично) або вставте посилання Google Drive / Dropbox / ImgBB / https://",
+                            de = "Foto lokal gespeichert. Für Website & alle Geräte: portal-feed.json exportieren oder Link von Google Drive / Dropbox / ImgBB einfügen.",
+                            en = "Saved locally on this phone. For website & all devices: export portal-feed.json (auto-embedded) or paste a Google Drive / Dropbox / ImgBB / https:// link.",
+                            he = "נשמר מקומית במכשיר. לאתר ולכל המכשירים: ייצאו portal-feed.json או הדביקו קישור Google Drive / Dropbox / ImgBB.",
+                            fr = "Enregistrée localement. Pour le site et les autres appareils : exportez portal-feed.json ou collez un lien Google Drive / Dropbox / ImgBB.",
+                            ru = "Фото сохранено на этом телефоне. Для сайта и всех устройств: экспортируйте portal-feed.json (фото встроится автоматически) или вставьте ссылку Google Drive / Dropbox / ImgBB / https://"
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (trimmedImg.contains("drive.google.com", ignoreCase = true) ||
+                    trimmedImg.contains("dropbox.com", ignoreCase = true)
+                ) {
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "Посилання з хмари буде автоматично перетворено у прямий формат картинки (переконайтеся, що доступ «Усім за посиланням»).",
+                            de = "Cloud-Link wird automatisch umgewandelt (Freigabe: „Jeder mit dem Link“).",
+                            en = "Cloud link will auto-convert to direct image format (make sure sharing is set to 'Anyone with the link').",
+                            he = "קישור הענן יומר אוטומטית לתצוגת תמונה (וודאו שיתוף ל'כל מי שעם הקישור').",
+                            fr = "Le lien cloud sera converti automatiquement (partage : « Tous les utilisateurs disposant du lien »).",
+                            ru = "Облачная ссылка автоматически преобразуется в прямую картинку (убедитесь, что открыт доступ «Все, у кого есть ссылка»)."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = EmeraldSecondary
                     )
                 }
 
@@ -616,7 +633,7 @@ fun AdminDealEditorDialog(
                                 brandName = brandName.trim().ifBlank { "YaHalyava" },
                                 promoCode = promoCode.trim(),
                                 targetUrl = normalizedTargetUrl,
-                                imageUri = imageUri.trim(),
+                                imageUri = ImageUrlUtils.normalizeCloudImageUrl(imageUri),
                                 expiresAtLabel = expiresAtLabel.trim(),
                                 isFeatured = isFeatured,
                                 isPublished = isPublished,

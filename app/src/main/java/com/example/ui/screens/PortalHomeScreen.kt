@@ -78,6 +78,7 @@ import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SocialChannelEntity
+import com.example.ui.components.AdMobBannerCard
 import com.example.data.model.UserAccountEntity
 import com.example.firebase.HunterBadgeProfile
 import com.example.ui.PortalText
@@ -846,6 +847,13 @@ fun PortalHomeScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "home_admob_banner") {
+                AdMobBannerCard(
+                    language = language,
+                    modifier = Modifier.padding(horizontal = hPad)
+                )
             }
 
             if (socialChannels.isNotEmpty()) {

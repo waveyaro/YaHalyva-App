@@ -71,14 +71,18 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.GitHubSyncUiState
 import com.example.data.model.ActiveHolidayState
+import com.example.data.model.AdFeedConfig
 import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPlacementSlot
 import com.example.data.model.CategoryButtonEntity
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
+import com.example.data.model.FeedAdScheduler
 import com.example.data.model.PortalLanguage
+import com.example.data.model.ScheduledFeedAd
 import com.example.data.model.SocialChannelEntity
 import com.example.ui.components.AdMobBannerCard
+import com.example.ui.components.AdMobNativeCard
 import com.example.data.model.UserAccountEntity
 import com.example.firebase.HunterBadgeProfile
 import com.example.ui.PortalText
@@ -144,7 +148,8 @@ fun PortalHomeScreen(
     onOpenHunterQuiz: () -> Unit = {},
     onOpenAiAssistant: () -> Unit = {},
     isAutoUpdateEnabled: Boolean = true,
-    onToggleAutoUpdate: (Boolean) -> Unit = {}
+    onToggleAutoUpdate: (Boolean) -> Unit = {},
+    adFeedConfig: AdFeedConfig = AdFeedConfig()
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -787,6 +792,15 @@ fun PortalHomeScreen(
                     }
                 }
             } else {
+                val rowAdMap = FeedAdScheduler.buildRowAdMap(
+                    rowSizes = dealRows.map { it.size },
+                    ownAdsCount = feedAds.size,
+                    config = adFeedConfig
+                )
+                val hasInFeedGoogleAd = rowAdMap.values.any {
+                    it is ScheduledFeedAd.GoogleBanner || it is ScheduledFeedAd.GoogleNative
+                }
+
                 itemsIndexed(dealRows, key = { _, row -> "deal_row_${row.first().id}" }) { rowIndex, rowDeals ->
                     Column(
                         modifier = Modifier.padding(horizontal = hPad),
@@ -837,23 +851,62 @@ fun PortalHomeScreen(
                             }
                         }
 
-                        if (feedAds.isNotEmpty() && (rowIndex + 1) % 2 == 0) {
-                            val ad = feedAds[((rowIndex + 1) / 2 - 1) % feedAds.size]
-                            AdPlacementBlock(
-                                ad = ad,
-                                language = language,
-                                onAdClicked = onAdClick
-                            )
+                        when (val slot = rowAdMap[rowIndex]) {
+                            is ScheduledFeedAd.OwnAd -> {
+                                if (feedAds.isNotEmpty()) {
+                                    AdPlacementBlock(
+                                        ad = feedAds[slot.adIndex % feedAds.size],
+                                        language = language,
+                                        onAdClicked = onAdClick
+                                    )
+                                }
+                            }
+                            is ScheduledFeedAd.GoogleBanner -> {
+                                AdMobBannerCard(
+                                    language = language,
+                                    compact = true,
+                                    enabled = adFeedConfig.googleAdsEnabled,
+                                    testTagSuffix = "feed_${slot.googleIndex}",
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                            }
+                            is ScheduledFeedAd.GoogleNative -> {
+                                AdMobNativeCard(
+                                    language = language,
+                                    releaseNativeUnitId = adFeedConfig.androidNativeUnitId,
+                                    enabled = adFeedConfig.googleAdsEnabled,
+                                    testTagSuffix = "feed_${slot.googleIndex}",
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                            }
+                            null -> Unit
                         }
+                    }
+                }
+
+                if (!hasInFeedGoogleAd && adFeedConfig.googleAdsEnabled) {
+                    item(key = "home_admob_banner") {
+                        AdMobBannerCard(
+                            language = language,
+                            compact = true,
+                            enabled = true,
+                            testTagSuffix = "home_bottom",
+                            modifier = Modifier.padding(horizontal = hPad)
+                        )
                     }
                 }
             }
 
-            item(key = "home_admob_banner") {
-                AdMobBannerCard(
-                    language = language,
-                    modifier = Modifier.padding(horizontal = hPad)
-                )
+            if (dealRows.isEmpty() && adFeedConfig.googleAdsEnabled) {
+                item(key = "home_admob_banner_empty") {
+                    AdMobBannerCard(
+                        language = language,
+                        compact = true,
+                        enabled = true,
+                        testTagSuffix = "home_empty",
+                        modifier = Modifier.padding(horizontal = hPad)
+                    )
+                }
             }
 
             if (socialChannels.isNotEmpty()) {

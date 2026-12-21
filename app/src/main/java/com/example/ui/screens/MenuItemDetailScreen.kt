@@ -57,6 +57,8 @@ import com.example.ui.components.YaHalyavaWatermarkBadge
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.openExternalUrlSafely
 import com.example.ui.components.shareToSocialTarget
+import com.example.data.model.AdFeedConfig
+import com.example.ui.components.AdMobBannerCard
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
@@ -71,7 +73,8 @@ fun MenuItemDetailScreen(
     isPreview: Boolean = false,
     onEditFromPreview: (() -> Unit)? = null,
     onPublishFromPreview: (() -> Unit)? = null,
-    socialChannels: List<SocialChannelEntity> = emptyList()
+    socialChannels: List<SocialChannelEntity> = emptyList(),
+    adFeedConfig: AdFeedConfig = AdFeedConfig()
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -406,6 +409,18 @@ fun MenuItemDetailScreen(
                                 tint = Color.White
                             )
                         }
+                    }
+                }
+
+                if (!isPreview && adFeedConfig.googleAdsEnabled) {
+                    item(key = "menu_detail_admob_banner") {
+                        AdMobBannerCard(
+                            language = language,
+                            compact = false,
+                            enabled = true,
+                            testTagSuffix = "menu_info",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
                     }
                 }
 

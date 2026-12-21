@@ -509,6 +509,7 @@
     const cfgEmail = (ctx.state.webAdminConfig && ctx.state.webAdminConfig.email) || "yarovoycoffe@gmail.com";
     const hasToken = Boolean(ui.getGitHubToken());
     const pubStatus = ui.getPublishStatus();
+    const adCfg = st.getAdConfig ? st.getAdConfig() : { googleAdsEnabled: true, feedInterval: 3, mixMode: "ALTERNATE", maxGoogleInFeed: 4, webInFeedSlotId: "", webDetailSlotId: "", androidNativeUnitId: "" };
     const hiddenCount = (ctx.state.hiddenDealKeys || []).length + (st.local.hiddenAds || []).length + (st.local.hiddenMenu || []).length + (st.local.hiddenGiveaways || []).length;
 
     panel.innerHTML = `
@@ -542,6 +543,48 @@
         </div>
         <small style="color:var(--text-muted);">Не вмикайте «Запам'ятати» на чужих комп'ютерах. З увімкненою авто-публікацією зміни одразу відправляються на GitHub, сайт і в додаток Android.</small>
         <div id="ghPublishStatus" style="font-size:0.86em;"></div>
+      </div>
+
+      <div class="device-guide-box stack-sm" id="adminGoogleAdsSection">
+        <h3 style="margin:0;">📢 Реклама Google (AdSense / AdMob)</h3>
+        <label class="admin-check-line"><input type="checkbox" id="gaEnabledChk" ${adCfg.googleAdsEnabled ? "checked" : ""} /> Показувати рекламу Google у стрічці та деталях</label>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="gaIntervalSel">Крок показу (через скільки акцій)</label>
+            <select id="gaIntervalSel">
+              ${[2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${Number(adCfg.feedInterval) === n ? "selected" : ""}>Кожні ${n} акції</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="gaMixSel">Поєднання зі своєю рекламою</label>
+            <select id="gaMixSel">
+              <option value="ALTERNATE" ${adCfg.mixMode === "ALTERNATE" ? "selected" : ""}>Чергувати (своя ↔ Google)</option>
+              <option value="OWN_FIRST" ${adCfg.mixMode === "OWN_FIRST" ? "selected" : ""}>Своя спочатку, потім Google</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="gaMaxSel">Макс. блоків Google у стрічці</label>
+            <select id="gaMaxSel">
+              ${[2, 3, 4, 6].map((n) => `<option value="${n}" ${Number(adCfg.maxGoogleInFeed) === n ? "selected" : ""}>До ${n}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="gaInFeedSlot">AdSense In-Feed Slot ID (необов'язково)</label>
+            <input id="gaInFeedSlot" type="text" inputmode="numeric" value="${st.escapeHtml(adCfg.webInFeedSlotId || "")}" placeholder="1234567890" />
+          </div>
+          <div class="form-field">
+            <label for="gaDetailSlot">AdSense Detail Slot ID (необов'язково)</label>
+            <input id="gaDetailSlot" type="text" inputmode="numeric" value="${st.escapeHtml(adCfg.webDetailSlotId || "")}" placeholder="1234567890" />
+          </div>
+          <div class="form-field">
+            <label for="gaAndroidNative">AdMob Native Unit ID (необов'язково)</label>
+            <input id="gaAndroidNative" type="text" value="${st.escapeHtml(adCfg.androidNativeUnitId || "")}" placeholder="ca-app-pub-.../..." />
+          </div>
+        </div>
+        <small style="color:var(--text-muted);">Поки ручні Slot ID порожні, сайт не малює порожні рамки (працює Auto Ads), а Android використовує ваш поточний банерний ID AdMob.</small>
+        <div>
+          <button class="primary-btn" id="gaSaveBtn" type="button">Зберегти налаштування реклами</button>
+        </div>
       </div>
 
       <div class="install-grid">
@@ -809,6 +852,24 @@
       ctx.showToast("Усі приховані записи відновлено");
       ui.rerender();
     };
+
+    const gaSaveBtn = panel.querySelector("#gaSaveBtn");
+    if (gaSaveBtn && st.saveAdConfig) {
+      gaSaveBtn.onclick = () => {
+        st.saveAdConfig({
+          googleAdsEnabled: panel.querySelector("#gaEnabledChk").checked,
+          feedInterval: Number(panel.querySelector("#gaIntervalSel").value) || 3,
+          mixMode: panel.querySelector("#gaMixSel").value,
+          maxGoogleInFeed: Number(panel.querySelector("#gaMaxSel").value) || 4,
+          webInFeedSlotId: panel.querySelector("#gaInFeedSlot").value,
+          webDetailSlotId: panel.querySelector("#gaDetailSlot").value,
+          androidNativeUnitId: panel.querySelector("#gaAndroidNative").value
+        });
+        ctx.render({ refreshUser: false, refreshAdmin: false });
+        ui.scheduleAutoPublish();
+        ctx.showToast("Налаштування реклами Google збережено!");
+      };
+    }
   }
 
   function openHolidayModal(item, ctx, ui) {

@@ -13,6 +13,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.example.data.model.AdFeedConfig
+import com.example.data.model.AdMixMode
 import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.PortalLanguage
 import com.example.data.model.ThemeMode
@@ -67,6 +69,13 @@ class AdminPreferencesRepository(private val context: Context) {
         val GITHUB_PAT_CIPHERTEXT = stringPreferencesKey("github_pat_ciphertext")
         val GITHUB_PAT_IV = stringPreferencesKey("github_pat_iv")
         val GITHUB_AUTO_PUBLISH_ENABLED = booleanPreferencesKey("github_auto_publish_enabled")
+        val GOOGLE_ADS_ENABLED = booleanPreferencesKey("google_ads_enabled")
+        val AD_FEED_INTERVAL = intPreferencesKey("ad_feed_interval")
+        val AD_MIX_MODE = stringPreferencesKey("ad_mix_mode")
+        val AD_MAX_GOOGLE_IN_FEED = intPreferencesKey("ad_max_google_in_feed")
+        val AD_WEB_IN_FEED_SLOT_ID = stringPreferencesKey("ad_web_in_feed_slot_id")
+        val AD_WEB_DETAIL_SLOT_ID = stringPreferencesKey("ad_web_detail_slot_id")
+        val AD_ANDROID_NATIVE_UNIT_ID = stringPreferencesKey("ad_android_native_unit_id")
     }
 
     companion object {
@@ -180,6 +189,31 @@ class AdminPreferencesRepository(private val context: Context) {
 
     val gitHubAutoPublishEnabled: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
         prefs[Keys.GITHUB_AUTO_PUBLISH_ENABLED] ?: true
+    }
+
+    val adFeedConfig: Flow<AdFeedConfig> = context.adminDataStore.data.map { prefs ->
+        AdFeedConfig(
+            googleAdsEnabled = prefs[Keys.GOOGLE_ADS_ENABLED] ?: true,
+            feedInterval = prefs[Keys.AD_FEED_INTERVAL] ?: 3,
+            mixMode = AdMixMode.fromCode(prefs[Keys.AD_MIX_MODE]),
+            maxGoogleInFeed = prefs[Keys.AD_MAX_GOOGLE_IN_FEED] ?: 4,
+            webInFeedSlotId = prefs[Keys.AD_WEB_IN_FEED_SLOT_ID].orEmpty(),
+            webDetailSlotId = prefs[Keys.AD_WEB_DETAIL_SLOT_ID].orEmpty(),
+            androidNativeUnitId = prefs[Keys.AD_ANDROID_NATIVE_UNIT_ID].orEmpty()
+        ).normalized()
+    }
+
+    suspend fun saveAdFeedConfig(config: AdFeedConfig) {
+        val clean = config.normalized()
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.GOOGLE_ADS_ENABLED] = clean.googleAdsEnabled
+            prefs[Keys.AD_FEED_INTERVAL] = clean.feedInterval
+            prefs[Keys.AD_MIX_MODE] = clean.mixMode.code
+            prefs[Keys.AD_MAX_GOOGLE_IN_FEED] = clean.maxGoogleInFeed
+            prefs[Keys.AD_WEB_IN_FEED_SLOT_ID] = clean.webInFeedSlotId
+            prefs[Keys.AD_WEB_DETAIL_SLOT_ID] = clean.webDetailSlotId
+            prefs[Keys.AD_ANDROID_NATIVE_UNIT_ID] = clean.androidNativeUnitId
+        }
     }
 
     suspend fun setLanguage(language: PortalLanguage) {

@@ -1014,6 +1014,58 @@ html[data-theme="dark"] .tool-alerts {
   border: 1px solid rgba(255, 215, 0, 0.45);
 }
 
+/* Google AdSense In-Feed & Detail Cards */
+.google-ad-card {
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.google-ad-card.is-banner {
+  grid-column: 1 / -1;
+}
+
+.google-ad-card.is-native {
+  grid-column: auto;
+  justify-content: flex-start;
+}
+
+.google-ad-card.is-unfilled {
+  display: none !important;
+}
+
+.google-ad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.google-ad-label {
+  display: inline-block;
+  font-size: 0.72em;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface-variant, rgba(127, 127, 127, 0.12));
+  padding: 2px 7px;
+  border-radius: 6px;
+  letter-spacing: 0.02em;
+}
+
+.google-ad-brand {
+  font-size: 0.72em;
+  color: var(--text-muted);
+  opacity: 0.72;
+}
+
 /* Partners, Menu & Cabinets */
 .partner-card, .install-card, .device-guide-box, .cabinet-card {
   background: var(--surface);

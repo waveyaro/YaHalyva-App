@@ -117,8 +117,10 @@ import com.example.firebase.FeedbackStatus
 import com.example.ui.AdminAiDraftState
 import com.example.ui.CloudStreamState
 import com.example.ui.PortalText
+import com.example.data.model.AdFeedConfig
 import com.example.ui.components.AdminFeedbackReviewTab
 import com.example.ui.components.CustomIconOrEmoji
+import com.example.ui.components.GoogleAdSettingsCard
 import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.formatAdRemainingLabel
@@ -223,7 +225,9 @@ fun AdminDashboardScreen(
     onDeleteFeedback: (String) -> Unit = {},
     adminAiDraftState: AdminAiDraftState = AdminAiDraftState.Idle,
     onGenerateAdminDealCopy: (title: String, brand: String, url: String, promoCode: String) -> Unit = { _, _, _, _ -> },
-    onResetAdminAiDraft: () -> Unit = {}
+    onResetAdminAiDraft: () -> Unit = {},
+    adFeedConfig: AdFeedConfig = AdFeedConfig(),
+    onSaveAdFeedConfig: (AdFeedConfig) -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
@@ -1111,6 +1115,14 @@ fun AdminDashboardScreen(
                                 onClearGitHubToken = onClearGitHubToken,
                                 onSetGitHubAutoPublish = onSetGitHubAutoPublish,
                                 onPublishGitHubNow = onPublishGitHubNow
+                            )
+                        }
+
+                        item(key = "google_ad_settings_card") {
+                            GoogleAdSettingsCard(
+                                config = adFeedConfig,
+                                language = language,
+                                onSaveConfig = onSaveAdFeedConfig
                             )
                         }
 

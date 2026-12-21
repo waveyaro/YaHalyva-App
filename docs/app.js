@@ -1480,6 +1480,10 @@
     el.innerHTML = "";
     const live = window.YaHalyavaStore.getAds().filter((a) => a.slot === slotName && window.YaHalyavaStore.isAdLive(a));
     live.forEach((ad) => el.appendChild(window.YaHalyavaMenu.renderAdBannerElement(ad)));
+    if (slotName === "DETAIL_BOTTOM" && window.YaHalyavaMenu.renderGoogleAdElement) {
+      const gAd = window.YaHalyavaMenu.renderGoogleAdElement("banner", state.lang, null, "detail");
+      if (gAd) el.appendChild(gAd);
+    }
   }
 
   function buildMenuCtx() {
@@ -2023,24 +2027,40 @@
     const inlineAds = window.YaHalyavaStore
       ? window.YaHalyavaStore.getAds().filter((a) => a.slot === "FEED_INLINE" && window.YaHalyavaStore.isAdLive(a))
       : [];
-    let inlineAdCursor = 0;
+    const adCfg = window.YaHalyavaStore && window.YaHalyavaStore.getAdConfig
+      ? window.YaHalyavaStore.getAdConfig()
+      : { googleAdsEnabled: true, feedInterval: 3, mixMode: "ALTERNATE", maxGoogleInFeed: 4, webInFeedSlotId: "" };
+    const adInterval = Math.max(2, Math.min(6, Number(adCfg.feedInterval) || 3));
+    let adBreakIndex = 0;
+
     filtered.forEach((d, idx) => {
       dealsGrid.appendChild(decorateDealCard(d, idx));
-      if ((idx + 1) % 4 === 0) {
-        if (inlineAds.length && window.YaHalyavaMenu) {
-          dealsGrid.appendChild(window.YaHalyavaMenu.renderAdBannerElement(inlineAds[inlineAdCursor % inlineAds.length]));
-          inlineAdCursor += 1;
-        } else {
-          const ad = document.createElement("div");
-          ad.className = "ad-banner-card";
-          ad.innerHTML = `
-            <div>
-              <div style="font-size:0.75em;font-weight:800;color:var(--ua-gold);">РЕКЛАМА • УКРАЇНА</div>
-              <strong style="font-size:1.05em;">Підключайте SalesDoubler / Admitad UA або замовляйте банер у YaHalyava</strong>
-            </div>
-            <a class="claim-btn focusable" href="https://salesdoubler.pro" target="_blank" rel="noopener noreferrer">Детальніше →</a>
-          `;
-          dealsGrid.appendChild(ad);
+      if ((idx + 1) % adInterval === 0) {
+        const slot = window.YaHalyavaStore && window.YaHalyavaStore.computeFeedAdSlot
+          ? window.YaHalyavaStore.computeFeedAdSlot(adBreakIndex, inlineAds.length, adCfg)
+          : null;
+        adBreakIndex += 1;
+        if (slot && slot.type === "OWN_AD" && inlineAds.length && window.YaHalyavaMenu) {
+          dealsGrid.appendChild(window.YaHalyavaMenu.renderAdBannerElement(inlineAds[slot.adIndex % inlineAds.length]));
+        } else if (slot && (slot.type === "GOOGLE_BANNER" || slot.type === "GOOGLE_NATIVE") && window.YaHalyavaMenu && window.YaHalyavaMenu.renderGoogleAdElement) {
+          const styleKind = slot.type === "GOOGLE_NATIVE" ? "native" : "banner";
+          const gEl = window.YaHalyavaMenu.renderGoogleAdElement(styleKind, state.lang, adCfg, "infeed");
+          if (gEl) {
+            dealsGrid.appendChild(gEl);
+          } else if (inlineAds.length) {
+            dealsGrid.appendChild(window.YaHalyavaMenu.renderAdBannerElement(inlineAds[slot.googleIndex % inlineAds.length]));
+          } else if (slot.googleIndex === 0) {
+            const ad = document.createElement("div");
+            ad.className = "ad-banner-card";
+            ad.innerHTML = `
+              <div>
+                <div style="font-size:0.75em;font-weight:800;color:var(--ua-gold);">РЕКЛАМА • УКРАЇНА</div>
+                <strong style="font-size:1.05em;">Підключайте SalesDoubler / Admitad UA або замовляйте банер у YaHalyava</strong>
+              </div>
+              <a class="claim-btn focusable" href="https://salesdoubler.pro" target="_blank" rel="noopener noreferrer">Детальніше →</a>
+            `;
+            dealsGrid.appendChild(ad);
+          }
         }
       }
     });

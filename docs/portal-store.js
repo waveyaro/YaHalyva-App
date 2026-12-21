@@ -19,7 +19,18 @@
     feedbackItems: "yahalyava_web_feedback_items",
     hiddenAds: "yahalyava_web_hidden_ads",
     hiddenMenu: "yahalyava_web_hidden_menu",
-    hiddenGiveaways: "yahalyava_web_hidden_giveaways"
+    hiddenGiveaways: "yahalyava_web_hidden_giveaways",
+    adConfig: "yahalyava_web_ad_config"
+  };
+
+  const DEFAULT_AD_CONFIG = {
+    googleAdsEnabled: true,
+    feedInterval: 3,
+    mixMode: "ALTERNATE",
+    maxGoogleInFeed: 4,
+    webInFeedSlotId: "",
+    webDetailSlotId: "",
+    androidNativeUnitId: ""
   };
 
   const IMAGE_PRESETS = [
@@ -334,7 +345,8 @@
     socialChannels: [],
     categoryButtons: [],
     pricingPlans: [],
-    holidays: []
+    holidays: [],
+    adConfig: null
   };
 
   const local = {
@@ -459,6 +471,63 @@
     }
   }
 
+  function normalizeAdConfig(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    const interval = Number(src.feedInterval);
+    const maxG = Number(src.maxGoogleInFeed);
+    const mode = String(src.mixMode || "ALTERNATE").toUpperCase();
+    return {
+      googleAdsEnabled: src.googleAdsEnabled !== false,
+      feedInterval: Math.max(2, Math.min(6, Number.isFinite(interval) && interval > 0 ? Math.round(interval) : 3)),
+      mixMode: mode === "OWN_FIRST" ? "OWN_FIRST" : "ALTERNATE",
+      maxGoogleInFeed: Math.max(1, Math.min(8, Number.isFinite(maxG) && maxG > 0 ? Math.round(maxG) : 4)),
+      webInFeedSlotId: String(src.webInFeedSlotId || "").replace(/[^0-9]/g, "").slice(0, 24),
+      webDetailSlotId: String(src.webDetailSlotId || "").replace(/[^0-9]/g, "").slice(0, 24),
+      androidNativeUnitId: String(src.androidNativeUnitId || "").trim().slice(0, 80)
+    };
+  }
+
+  function getAdConfig() {
+    const hasLocal = localStorage.getItem(STORAGE_KEYS.adConfig) !== null;
+    if (hasLocal) {
+      return normalizeAdConfig(readStorage(STORAGE_KEYS.adConfig, DEFAULT_AD_CONFIG));
+    }
+    if (remote.adConfig) {
+      return normalizeAdConfig(remote.adConfig);
+    }
+    return normalizeAdConfig(DEFAULT_AD_CONFIG);
+  }
+
+  function saveAdConfig(cfg) {
+    const clean = normalizeAdConfig(cfg);
+    writeStorage(STORAGE_KEYS.adConfig, clean);
+    remote.adConfig = clean;
+    return clean;
+  }
+
+  function computeFeedAdSlot(breakIndex, ownAdsCount, rawCfg) {
+    if (breakIndex < 0) return null;
+    const cfg = normalizeAdConfig(rawCfg || getAdConfig());
+    const hasOwn = ownAdsCount > 0;
+    const pickGoogle = (googleIdx) => {
+      if (!cfg.googleAdsEnabled || googleIdx >= cfg.maxGoogleInFeed) return null;
+      return {
+        type: googleIdx % 2 === 0 ? "GOOGLE_BANNER" : "GOOGLE_NATIVE",
+        googleIndex: googleIdx
+      };
+    };
+    if (!hasOwn) return pickGoogle(breakIndex);
+    if (cfg.mixMode === "OWN_FIRST") {
+      if (breakIndex < ownAdsCount) return { type: "OWN_AD", adIndex: breakIndex };
+      return pickGoogle(breakIndex - ownAdsCount) || { type: "OWN_AD", adIndex: breakIndex % ownAdsCount };
+    }
+    if (breakIndex % 2 === 0) {
+      return { type: "OWN_AD", adIndex: Math.floor(breakIndex / 2) % ownAdsCount };
+    }
+    const gIdx = Math.floor(breakIndex / 2);
+    return pickGoogle(gIdx) || { type: "OWN_AD", adIndex: (gIdx + Math.floor(ownAdsCount / 2)) % ownAdsCount };
+  }
+
   function applyRemoteFeed(data) {
     if (!data || typeof data !== "object") return;
     if (Array.isArray(data.ads)) remote.ads = data.ads;
@@ -468,6 +537,9 @@
     if (Array.isArray(data.categoryButtons)) remote.categoryButtons = data.categoryButtons;
     if (Array.isArray(data.pricingPlans)) remote.pricingPlans = data.pricingPlans;
     if (Array.isArray(data.holidays)) remote.holidays = data.holidays;
+    if (data.adConfig && typeof data.adConfig === "object") {
+      remote.adConfig = normalizeAdConfig(data.adConfig);
+    }
   }
 
   function stripInternal(item) {
@@ -586,7 +658,8 @@
       socialChannels: getSocialChannels().map((s) => Object.assign(stripInternal(s), { url: safeUrl(s.url) || "" })),
       categoryButtons: getCategoryButtons().map(stripInternal),
       pricingPlans: getPricingPlans().map(stripInternal),
-      holidays: getCustomHolidays().map(stripInternal)
+      holidays: getCustomHolidays().map(stripInternal),
+      adConfig: getAdConfig()
     };
   }
 
@@ -631,6 +704,9 @@
     if (Array.isArray(parsed.holidays)) {
       local.customHolidays = parsed.holidays.filter((x) => x && (x.customTitle || x.code));
       save("customHolidays");
+    }
+    if (parsed.adConfig && typeof parsed.adConfig === "object") {
+      saveAdConfig(parsed.adConfig);
     }
   }
 
@@ -785,6 +861,10 @@
     getSocialChannels,
     getPricingPlans,
     getCustomHolidays,
+    getAdConfig,
+    saveAdConfig,
+    normalizeAdConfig,
+    computeFeedAdSlot,
     ensureLocalSeeded,
     upsertInLocal,
     removeFromLocal,

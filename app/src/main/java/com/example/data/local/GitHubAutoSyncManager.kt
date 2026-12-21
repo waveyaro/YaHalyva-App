@@ -9,6 +9,8 @@ import com.example.data.local.SimpleJsonParser.optObject
 import com.example.data.local.SimpleJsonParser.optObjectList
 import com.example.data.local.SimpleJsonParser.optString
 import com.example.data.model.AdDurationUnit
+import com.example.data.model.AdFeedConfig
+import com.example.data.model.AdMixMode
 import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPlacementSlot
 import com.example.data.model.AdType
@@ -47,7 +49,8 @@ data class GitHubFeedPayload(
     val deals: List<DealEntity>,
     val ads: List<AdPlacementEntity>,
     val giveaways: List<GiveawayEntity>,
-    val menuItems: List<MenuItemEntity> = emptyList()
+    val menuItems: List<MenuItemEntity> = emptyList(),
+    val adConfig: AdFeedConfig? = null
 )
 
 data class GitHubReleaseInfo(
@@ -302,6 +305,17 @@ object GitHubAutoSyncManager {
         val adsList = parseAds(root.optObjectList("ads"))
         val giveawaysList = parseGiveaways(root.optObjectList("giveaways"))
         val menuItemsList = parseMenuItems(root.optObjectList("menuItems"))
+        val adConfig = root.optObject("adConfig")?.let { obj ->
+            AdFeedConfig(
+                googleAdsEnabled = obj.optBoolean("googleAdsEnabled", true),
+                feedInterval = obj.optInt("feedInterval", 3),
+                mixMode = AdMixMode.fromCode(obj.optString("mixMode", AdMixMode.ALTERNATE.code)),
+                maxGoogleInFeed = obj.optInt("maxGoogleInFeed", 4),
+                webInFeedSlotId = obj.optString("webInFeedSlotId", ""),
+                webDetailSlotId = obj.optString("webDetailSlotId", ""),
+                androidNativeUnitId = obj.optString("androidNativeUnitId", "")
+            ).normalized()
+        }
 
         return GitHubFeedPayload(
             feedVersion = feedVersion,
@@ -310,7 +324,8 @@ object GitHubAutoSyncManager {
             deals = dealsList,
             ads = adsList,
             giveaways = giveawaysList,
-            menuItems = menuItemsList
+            menuItems = menuItemsList,
+            adConfig = adConfig
         )
     }
 
@@ -451,7 +466,8 @@ object GitHubAutoSyncManager {
         ads: List<AdPlacementEntity>,
         giveaways: List<GiveawayEntity>,
         menuItems: List<MenuItemEntity>,
-        announcement: GitHubAnnouncement? = null
+        announcement: GitHubAnnouncement? = null,
+        adConfig: AdFeedConfig? = null
     ): String {
         val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
@@ -459,6 +475,21 @@ object GitHubAutoSyncManager {
         val root = JSONObject().apply {
             put("feedVersion", feedVersion.coerceAtLeast(1))
             put("updatedAt", isoFormatter.format(Date()))
+            if (adConfig != null) {
+                val cfg = adConfig.normalized()
+                put(
+                    "adConfig",
+                    JSONObject().apply {
+                        put("googleAdsEnabled", cfg.googleAdsEnabled)
+                        put("feedInterval", cfg.feedInterval)
+                        put("mixMode", cfg.mixMode.code)
+                        put("maxGoogleInFeed", cfg.maxGoogleInFeed)
+                        put("webInFeedSlotId", cfg.webInFeedSlotId)
+                        put("webDetailSlotId", cfg.webDetailSlotId)
+                        put("androidNativeUnitId", cfg.androidNativeUnitId)
+                    }
+                )
+            }
             put(
                 "announcement",
                 JSONObject().apply {
@@ -758,7 +789,8 @@ object GitHubAutoSyncManager {
         "socialChannels",
         "categoryButtons",
         "pricingPlans",
-        "holidays"
+        "holidays",
+        "adConfig"
     )
 
     internal fun mergePreservedRemoteKeys(generatedJson: String, remoteRawJson: String?): String {

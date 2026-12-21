@@ -327,6 +327,7 @@ fun YaHalyavaApp(
     val featuredDeals by viewModel.featuredDeals.collectAsStateWithLifecycle()
     val bookmarkedDeals by viewModel.bookmarkedDeals.collectAsStateWithLifecycle()
     val activeAds by viewModel.activeAds.collectAsStateWithLifecycle()
+    val adFeedConfig by viewModel.adFeedConfig.collectAsStateWithLifecycle()
     val activePricingPlans by viewModel.activePricingPlans.collectAsStateWithLifecycle()
     val currentAdvertiser by viewModel.currentAdvertiser.collectAsStateWithLifecycle()
     val advertiserOrders by viewModel.advertiserOrders.collectAsStateWithLifecycle()
@@ -823,7 +824,8 @@ fun YaHalyavaApp(
                             },
                             onOpenAiAssistant = { showAiAssistantDialog = true },
                             isAutoUpdateEnabled = autoUpdateAppMode,
-                            onToggleAutoUpdate = viewModel::setAutoUpdateAppMode
+                            onToggleAutoUpdate = viewModel::setAutoUpdateAppMode,
+                            adFeedConfig = adFeedConfig
                         )
                     }
 
@@ -861,7 +863,8 @@ fun YaHalyavaApp(
                                 YaHalyavaAnalytics.logAiAssistantUsed(appContext, "deal_${mode.name.lowercase()}")
                                 aiAssistantVm.runDealHelper(targetDeal, mode, language)
                             },
-                            onResetDealAiHelper = aiAssistantVm::resetDealHelper
+                            onResetDealAiHelper = aiAssistantVm::resetDealHelper,
+                            adFeedConfig = adFeedConfig
                         )
                     }
 
@@ -877,7 +880,8 @@ fun YaHalyavaApp(
                             language = language,
                             onBack = { navController.popBackStack() },
                             onShowMessage = viewModel::postStatusMessage,
-                            socialChannels = visibleSocialChannels
+                            socialChannels = visibleSocialChannels,
+                            adFeedConfig = adFeedConfig
                         )
                     }
 
@@ -1359,6 +1363,8 @@ fun YaHalyavaApp(
                                 onClearGitHubToken = viewModel::clearGitHubToken,
                                 onSetGitHubAutoPublish = viewModel::setGitHubAutoPublishEnabled,
                                 onPublishGitHubNow = { viewModel.publishPortalFeedToGitHubNow(manual = true) },
+                                adFeedConfig = adFeedConfig,
+                                onSaveAdFeedConfig = viewModel::saveAdFeedConfig,
                                 adminFeedbackState = adminFeedbackState,
                                 localAdminFeedback = allLocalFeedbackAdmin,
                                 onReviewFeedback = { feedbackId, status, adminNote ->

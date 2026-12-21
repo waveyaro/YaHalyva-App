@@ -81,6 +81,87 @@
     return wrap;
   }
 
+  const ADSENSE_CLIENT_ID = "ca-pub-9602366387367665";
+
+  function renderGoogleAdElement(styleKind, lang, rawCfg, slotKind) {
+    const st = S();
+    const cfg = rawCfg || (st && st.getAdConfig ? st.getAdConfig() : null);
+    if (!cfg || !cfg.googleAdsEnabled) return null;
+    const slotId = slotKind === "detail"
+      ? String(cfg.webDetailSlotId || "").trim()
+      : String(cfg.webInFeedSlotId || "").trim();
+    if (!slotId || !/^[0-9]+$/.test(slotId)) return null;
+
+    const isNative = styleKind === "native";
+    const card = document.createElement("aside");
+    card.className = "google-ad-card " + (isNative ? "is-native" : "is-banner");
+    card.setAttribute("aria-label", st.tr(lang, "Реклама Google", "Google Anzeige", "Google Ad", "Реклама Google"));
+
+    const head = document.createElement("div");
+    head.className = "google-ad-head";
+    const badge = document.createElement("span");
+    badge.className = "google-ad-label";
+    badge.textContent = st.tr(lang, "Реклама", "Anzeige", "Ad", "Реклама");
+    const brand = document.createElement("span");
+    brand.className = "google-ad-brand";
+    brand.textContent = "Google";
+    head.appendChild(badge);
+    head.appendChild(brand);
+
+    const ins = document.createElement("ins");
+    ins.className = "adsbygoogle";
+    ins.style.display = "block";
+    ins.setAttribute("data-ad-client", ADSENSE_CLIENT_ID);
+    ins.setAttribute("data-ad-slot", slotId);
+    ins.setAttribute("data-ad-format", isNative ? "fluid" : "auto");
+    ins.setAttribute("data-full-width-responsive", "true");
+
+    card.appendChild(head);
+    card.appendChild(ins);
+
+    if (typeof MutationObserver !== "undefined") {
+      try {
+        const obs = new MutationObserver(() => {
+          const status = ins.getAttribute("data-ad-status");
+          if (status === "unfilled") {
+            card.classList.add("is-unfilled");
+            obs.disconnect();
+          } else if (status === "filled") {
+            card.classList.remove("is-unfilled");
+            card.classList.add("is-filled");
+            obs.disconnect();
+          }
+        });
+        obs.observe(ins, { attributes: true, attributeFilter: ["data-ad-status"] });
+      } catch (_) {}
+    }
+
+    const pushAd = () => {
+      try {
+        if (!card.isConnected) return;
+        window.adsbygoogle = window.adsbygoogle || [];
+        window.adsbygoogle.push({});
+      } catch (_) {
+        card.classList.add("is-unfilled");
+      }
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(pushAd);
+    } else {
+      setTimeout(pushAd, 50);
+    }
+
+    setTimeout(() => {
+      const status = ins.getAttribute("data-ad-status");
+      const h = ins.offsetHeight || 0;
+      if (status === "unfilled" || (!status && h < 12)) {
+        card.classList.add("is-unfilled");
+      }
+    }, 4500);
+
+    return card;
+  }
+
   function openMenuInfoModal(item, lang) {
     const st = S();
     openModal(item.title || "Інформація", (body, close) => {
@@ -100,8 +181,14 @@
           ${link ? `<a class="primary-btn focusable" href="${st.escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${st.escapeHtml(item.ctaLabel || st.tr(lang, "Перейти ↗", "Öffnen ↗", "Open ↗", "Перейти ↗"))}</a>` : ""}
           <button class="secondary-btn focusable" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
         </div>
+        <div class="ad-slot-stack" data-menu-info-ad="1"></div>
       `;
       body.querySelector("[data-close-m]").onclick = close;
+      const infoAdSlot = body.querySelector("[data-menu-info-ad]");
+      if (infoAdSlot) {
+        const gAd = renderGoogleAdElement("banner", lang, null, "detail");
+        if (gAd) infoAdSlot.appendChild(gAd);
+      }
     });
   }
 
@@ -834,6 +921,7 @@
   window.YaHalyavaMenu = {
     openModal,
     renderAdBannerElement,
+    renderGoogleAdElement,
     openMenuInfoModal,
     openFeedbackModal,
     openAdPricingModal,

@@ -62,6 +62,7 @@ import com.example.R
 import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPlacementSlot
 import com.example.data.model.DealBadge
+import com.example.data.model.AdFeedConfig
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
@@ -100,7 +101,8 @@ fun DealDetailScreen(
     socialChannels: List<SocialChannelEntity> = emptyList(),
     dealAiHelperState: DealAiHelperState = DealAiHelperState.Idle,
     onRunDealAiHelper: (DealEntity, DealAiHelperMode) -> Unit = { _, _ -> },
-    onResetDealAiHelper: () -> Unit = {}
+    onResetDealAiHelper: () -> Unit = {},
+    adFeedConfig: AdFeedConfig = AdFeedConfig()
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -755,11 +757,16 @@ fun DealDetailScreen(
                 }
             }
 
-            item(key = "detail_admob_banner") {
-                AdMobBannerCard(
-                    language = language,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+            if (adFeedConfig.googleAdsEnabled) {
+                item(key = "detail_admob_banner") {
+                    AdMobBannerCard(
+                        language = language,
+                        compact = false,
+                        enabled = true,
+                        testTagSuffix = "detail",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
             }
 
             item(key = "detail_footer") {

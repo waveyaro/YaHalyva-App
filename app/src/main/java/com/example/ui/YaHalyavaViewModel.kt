@@ -22,6 +22,7 @@ import com.example.data.model.AccountAccessStatus
 import com.example.data.model.AccountModerationHelper
 import com.example.data.model.ActiveHolidayState
 import com.example.data.model.AdCurrency
+import com.example.data.model.AdFeedConfig
 import com.example.data.model.AdOrderEntity
 import com.example.data.model.AdOrderStatus
 import com.example.data.model.AdPlacementEntity
@@ -174,6 +175,9 @@ class YaHalyavaViewModel(
 
     private val _gitHubSyncState = MutableStateFlow(GitHubSyncUiState())
     val gitHubSyncState: StateFlow<GitHubSyncUiState> = _gitHubSyncState.asStateFlow()
+
+    val adFeedConfig: StateFlow<AdFeedConfig> = adminPrefs.adFeedConfig
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdFeedConfig())
 
     private val _isPromoterSyncing = MutableStateFlow(false)
     val isPromoterSyncing: StateFlow<Boolean> = _isPromoterSyncing.asStateFlow()
@@ -686,6 +690,9 @@ class YaHalyavaViewModel(
                     if (remoteKeys.isNotEmpty()) {
                         adminPrefs.clearLocalPendingDealKeys(remoteKeys)
                     }
+                    feed.adConfig?.let { remoteCfg ->
+                        adminPrefs.saveAdFeedConfig(remoteCfg)
+                    }
                 }
                 dealsCount = stats.dealsUpserted
                 adsCount = stats.adsUpserted
@@ -1003,8 +1010,27 @@ class YaHalyavaViewModel(
             ads = ads,
             giveaways = giveaways,
             menuItems = menuItems,
-            announcement = _gitHubSyncState.value.liveAnnouncement
+            announcement = _gitHubSyncState.value.liveAnnouncement,
+            adConfig = adminPrefs.adFeedConfig.first()
         )
+    }
+
+    fun saveAdFeedConfig(config: AdFeedConfig) {
+        viewModelScope.launch {
+            adminPrefs.saveAdFeedConfig(config.normalized())
+            scheduleGitHubAutoPublish()
+            postStatusMessage(
+                PortalText.tr(
+                    language.value,
+                    uk = "Налаштування реклами Google збережено!",
+                    de = "Google-Anzeigeneinstellungen gespeichert!",
+                    en = "Google ad settings saved!",
+                    he = "הגדרות הפרסום של Google נשמרו!",
+                    fr = "Paramètres publicitaires Google enregistrés !",
+                    ru = "Настройки рекламы Google сохранены!"
+                )
+            )
+        }
     }
 
     fun exportPortalFeedJson(onReady: (String) -> Unit) {

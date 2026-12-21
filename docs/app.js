@@ -1704,6 +1704,8 @@
             window.YaHalyavaAdmin?.onUnlock(buildAdminCtx());
             showToast("Вітаємо в Адмін-панелі!");
             render({ refreshUser: false, refreshAdmin: true });
+          } else if (!window.crypto?.subtle && !(cfg && String(cfg.hashHex || "").startsWith("fb_"))) {
+            showToast("Браузер блокує перевірку на http:// — відкрийте https://yahalyva.pp.ua або вкладку «Встановити пароль»");
           } else {
             showToast("Невірний пароль — спробуйте вкладку «Встановити пароль»");
           }

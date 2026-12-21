@@ -648,6 +648,7 @@ object GitHubAutoSyncManager {
             for (attempt in 0..1) {
                 var existingSha: String? = null
                 var remoteVersion = 0
+                var remoteRawJson: String? = null
                 val getConn = (URL("$endpoint?ref=${BuildConfig.GITHUB_BRANCH}&t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
@@ -672,6 +673,7 @@ object GitHubAutoSyncManager {
                     if (contentB64.isNotBlank()) {
                         runCatching {
                             val decoded = String(Base64.decode(contentB64, Base64.DEFAULT), Charsets.UTF_8)
+                            remoteRawJson = decoded
                             remoteVersion = SimpleJsonParser.parseObject(decoded).optInt("feedVersion", 0)
                         }
                     }
@@ -687,7 +689,8 @@ object GitHubAutoSyncManager {
                 }
 
                 val nextVersion = maxOf(remoteVersion + 1, minLocalVersion + 1, 2)
-                val jsonPayload = buildPayload(nextVersion).trimEnd() + "\n"
+                val rawGenerated = buildPayload(nextVersion)
+                val jsonPayload = mergePreservedRemoteKeys(rawGenerated, remoteRawJson).trimEnd() + "\n"
                 val contentEncoded = Base64.encodeToString(jsonPayload.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
                 val putBody = JSONObject().apply {
                     put("message", "chore(feed): update portal-feed.json v$nextVersion from Android admin")
@@ -749,6 +752,29 @@ object GitHubAutoSyncManager {
         } catch (t: Throwable) {
             GitHubPublishResult(ok = false, error = t.message?.take(120) ?: "NETWORK_ERROR")
         }
+    }
+
+    private val PRESERVED_REMOTE_KEYS = listOf(
+        "socialChannels",
+        "categoryButtons",
+        "pricingPlans",
+        "holidays"
+    )
+
+    internal fun mergePreservedRemoteKeys(generatedJson: String, remoteRawJson: String?): String {
+        if (remoteRawJson.isNullOrBlank()) return generatedJson
+        return runCatching {
+            val outObj = JSONObject(generatedJson)
+            val remoteObj = JSONObject(remoteRawJson)
+            var changed = false
+            for (key in PRESERVED_REMOTE_KEYS) {
+                if (!outObj.has(key) && remoteObj.has(key)) {
+                    outObj.put(key, remoteObj.get(key))
+                    changed = true
+                }
+            }
+            if (changed) outObj.toString(2) else generatedJson
+        }.getOrDefault(generatedJson)
     }
 
     private fun httpGet(url: String): String {

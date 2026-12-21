@@ -16,6 +16,7 @@
      TAB 4: PEOPLE & BUSINESS (Users / Advertisers / Submissions / Giveaways)
      ========================================================= */
   let userSearch = "";
+  let lastPubCommitUrl = "";
 
   function renderAccountsTab(panel, ctx, ui) {
     const st = S();
@@ -628,7 +629,21 @@
     }
 
     const statusEl = panel.querySelector("#ghPublishStatus");
-    if (pubStatus) statusEl.textContent = pubStatus;
+    if (pubStatus) {
+      statusEl.textContent = "";
+      const span = document.createElement("span");
+      span.textContent = pubStatus + (lastPubCommitUrl ? " " : "");
+      statusEl.appendChild(span);
+      if (lastPubCommitUrl) {
+        const link = document.createElement("a");
+        link.href = lastPubCommitUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.style.textDecoration = "underline";
+        link.textContent = "Переглянути коміт ↗";
+        statusEl.appendChild(link);
+      }
+    }
 
     const buildPayload = () => st.buildFullFeedPayload({
       allDealsForExport: ctx.state.allAdminDeals || ctx.state.deals,
@@ -675,6 +690,7 @@
       clearTokBtn.onclick = () => {
         ui.setGitHubToken("");
         ui.setPublishStatus("");
+        lastPubCommitUrl = "";
         tokInput.value = "";
         ctx.showToast("Токен очищено");
         ui.rerender();
@@ -686,6 +702,7 @@
       ui.setGitHubToken(token);
       if (!token) { ctx.showToast("Введіть GitHub Token"); return; }
       btn.disabled = true;
+      lastPubCommitUrl = "";
       statusEl.textContent = "Публікація у GitHub...";
       const payload = buildPayload();
       const res = await st.publishFeedToGitHub(token, payload);
@@ -694,22 +711,12 @@
         const finalVer = Number(res.feedVersion) || payload.feedVersion;
         ctx.state.feedVersion = finalVer;
         try { localStorage.setItem("yahalyava_last_feed_ver", String(finalVer)); } catch (_) {}
-        ui.setPublishStatus(`✓ Опубліковано версію v${finalVer}!`);
-        statusEl.textContent = "";
-        const span = document.createElement("span");
-        span.textContent = `✓ Опубліковано v${finalVer}! `;
-        statusEl.appendChild(span);
-        if (res.commitUrl) {
-          const link = document.createElement("a");
-          link.href = res.commitUrl;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          link.style.textDecoration = "underline";
-          link.textContent = "Переглянути коміт ↗";
-          statusEl.appendChild(link);
-        }
+        lastPubCommitUrl = res.commitUrl ? (st.safeUrl(res.commitUrl) || "") : "";
+        ui.setPublishStatus(`✓ Опубліковано v${finalVer}!`);
         ctx.showToast("portal-feed.json опубліковано в GitHub!");
+        ui.rerender();
       } else {
+        lastPubCommitUrl = "";
         ui.setPublishStatus(res.error || "Помилка публікації");
         statusEl.textContent = "⚠ " + (res.error || "Помилка публікації");
         ctx.showToast(res.error || "Помилка публікації");

@@ -1,14 +1,50 @@
 {
-  "feedVersion": 5,
-  "updatedAt": "2026-12-21T00:55:16Z",
+  "feedVersion": 6,
+  "updatedAt": "2026-12-21T01:31:02Z",
   "announcement": {
-    "id": "ota_live_5",
+    "id": "ota_live_6",
     "title": "🚀 YaHalyava — живі оновлення",
     "message": "Нові публікації, акції та матеріали доставляються автоматично без оновлення APK.",
     "targetUrl": "https:\/\/yarprint.pp.ua\/?lang=uk",
     "isActive": false
   },
   "deals": [
+    {
+      "syncKey": "gh_deal_6",
+      "title": "YarPrint Style: Кастомні худі, футболки та чашки зі знижкою",
+      "summary": "Ваш стиль тут: ексклюзивні принти, патріотичні мотиви та індивідуальний друк без зайвих логотипів.",
+      "description": "ЯрПрінт - Ваш унікальний стиль створення Вашого ексклюзивного образу. 🎨 Тут принти народжуються так голосно, що навіть холодильник просить селфі і лає ваш образ. Футболки мають характер і сперечаються з дзеркалом, гуртки ведуть ранкові новини та прогнозують погоду, а худі читаю\n\nЩо доступно:\n• Футболки, худі, світшоти, лонгсліви та поло\n• Чашки, кепки, шопери та фартухи\n• Індивідуальні принти на замовлення\n• Перехід на сайт одразу з поточною мовою додатку.",
+      "category": "GUTSCHEINE",
+      "badge": "TOP",
+      "brandName": "YaHalyava Partner",
+      "promoCode": "YARSTYLE",
+      "targetUrl": "https:\/\/yarprint.pp.ua\/?lang=uk",
+      "previousTargetUrl": "",
+      "isLinkApproved": true,
+      "imageUri": "drawable:img_hero_promo",
+      "expiresAtLabel": "Постійна пропозиція",
+      "isFeatured": true,
+      "isPublished": true,
+      "createdAt": 1797815458554
+    },
+    {
+      "syncKey": "promoter_a455fed52c652e7b",
+      "title": "🏆 Козацький розіграш YaHalyava: Акція Монстролови АТБ «Вигравай iPhone DUO»",
+      "summary": "Акція Монстролови АТБ «Вигравай iPhone DUO» У період з 1 до 31 грудня 2026 року беріть участь в акції «Монстролови» — Шанси вищі, ніж знайти 50 грн у зимовій куртці! 🧥",
+      "description": "🚀 Увага, рівень економії зашкалює! Наш фірмовий радар халяви зловив чудову нагоду, повз яку не можна пройти без усмішки.\n\n📌 Суть шари:\n￼ Акція Монстролови АТБ «Вигравай iPhone DUO»\nУ період з 1 до 31 грудня 2026 року беріть участь в акції «Монстролови» від АТБ, збирайте колекцію монстрів та вигравайте призи: сертифікати АТБ і головний приз — смартфон iPhone DUO!\nАкція проводиться на території України, крім тимчасово окупованих територій та районів проведення бойових дій.\nПризовий фонд акції: Нагороди за кількість зібраних монстрів:\n2 і 28 монстриків: промокод на безкоштовну доставку;\n7 монстриків: сертифікат АТБ на 100 грн першим 1 000 учасникам;\n11 монстриків: сертифікат АТБ на 100 грн першим 1 000 учасникам;\n17 монстриків: сертифікат АТБ на 100 грн першим 2 000 учасникам;\n21 монстрик: сертифікат АТБ на 1 000 грн першим 370 учасникам;\n23 монстрика: суперзнижка на 15 товарів;\n31 монстрик: участь у розіграші iPhone DUO!\nКоли сертифікати АТБ закінчаться, наступні учасники отримують сертифікати на книжки від Readeat.\nЯк ви\n\n🏪 Партнер добірки: АТБ\n\n🏷️ Офіційне маркування: YaHalyava • made Yarovoy studio 🇺🇦\n💡 Лайфхак від YaHalyava: бери участь одразу й не забудь розказати другу — разом тягнути вдачу вдвічі веселіше!",
+      "category": "GEWINNSPIELE",
+      "badge": "HOT",
+      "brandName": "АТБ • YaHalyava",
+      "promoCode": "",
+      "targetUrl": "https:\/\/promoter.in.ua\/akciya-monstrolovy-atb-vyhravaj-iphone-duo\/",
+      "previousTargetUrl": "",
+      "isLinkApproved": false,
+      "imageUri": "https:\/\/promoter.in.ua\/wp-content\/uploads\/2026\/12\/monstolovy-atb-2026-promoter.jpg",
+      "expiresAtLabel": "Поки триває розіграш 🎁",
+      "isFeatured": true,
+      "isPublished": true,
+      "createdAt": 1797815458541
+    },
     {
       "syncKey": "gh_deal_8",
       "title": "YarPrint Style: Кастомні худі, футболки та чашки зі знижкою",
@@ -28,22 +64,22 @@
       "createdAt": 1797814378104
     },
     {
-      "syncKey": "promoter_a455fed52c652e7b",
-      "title": "🏆 Козацький розіграш YaHalyava: Акція Монстролови АТБ «Вигравай iPhone DUO»",
-      "summary": "Акція Монстролови АТБ «Вигравай iPhone DUO» У період з 1 до 31 грудня 2026 року беріть участь в акції «Монстролови» — Шанси вищі, ніж знайти 50 грн у зимовій куртці! 🧥",
-      "description": "🚀 Увага, рівень економії зашкалює! Наш фірмовий радар халяви зловив чудову нагоду, повз яку не можна пройти без усмішки.\n\n📌 Суть шари:\n￼ Акція Монстролови АТБ «Вигравай iPhone DUO»\nУ період з 1 до 31 грудня 2026 року беріть участь в акції «Монстролови» від АТБ, збирайте колекцію монстрів та вигравайте призи: сертифікати АТБ і головний приз — смартфон iPhone DUO!\nАкція проводиться на території України, крім тимчасово окупованих територій та районів проведення бойових дій.\nПризовий фонд акції: Нагороди за кількість зібраних монстрів:\n2 і 28 монстриків: промокод на безкоштовну доставку;\n7 монстриків: сертифікат АТБ на 100 грн першим 1 000 учасникам;\n11 монстриків: сертифікат АТБ на 100 грн першим 1 000 учасникам;\n17 монстриків: сертифікат АТБ на 100 грн першим 2 000 учасникам;\n21 монстрик: сертифікат АТБ на 1 000 грн першим 370 учасникам;\n23 монстрика: суперзнижка на 15 товарів;\n31 монстрик: участь у розіграші iPhone DUO!\nКоли сертифікати АТБ закінчаться, наступні учасники отримують сертифікати на книжки від Readeat.\nЯк ви\n\n🏪 Партнер добірки: АТБ\n\n🏷️ Офіційне маркування: YaHalyava • made Yarovoy studio 🇺🇦\n💡 Лайфхак від YaHalyava: бери участь одразу й не забудь розказати другу — разом тягнути вдачу вдвічі веселіше!",
-      "category": "GEWINNSPIELE",
-      "badge": "HOT",
-      "brandName": "АТБ • YaHalyava",
-      "promoCode": "",
-      "targetUrl": "https:\/\/promoter.in.ua\/akciya-monstrolovy-atb-vyhravaj-iphone-duo\/",
+      "syncKey": "sponsored_ua_seed_1",
+      "title": "На шару: Еспресо-набір + догляд «Аби сусід позаздрив!»",
+      "summary": "Локальний партнер UA: безкоштовний тест-бокс із кавою та сироваткою поштою!",
+      "description": "1. Тисни кнопку акції.\n2. Заповни форму доставки.\n3. Отримай подарунковий бокс та посмішку дня!",
+      "category": "GRATISPROBEN",
+      "badge": "GRATIS",
+      "brandName": "Aroma & Kozak UA",
+      "promoCode": "SHARA2026",
+      "targetUrl": "https:\/\/salesdoubler.pro\/",
       "previousTargetUrl": "",
-      "isLinkApproved": false,
-      "imageUri": "https:\/\/promoter.in.ua\/wp-content\/uploads\/2026\/12\/monstolovy-atb-2026-promoter.jpg",
-      "expiresAtLabel": "Поки триває розіграш 🎁",
+      "isLinkApproved": true,
+      "imageUri": "drawable:img_deal_samples",
+      "expiresAtLabel": "Поки не розгребли",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797814378052
+      "createdAt": 1797813656867
     },
     {
       "syncKey": "seed_tech_club",
@@ -136,22 +172,22 @@
       "createdAt": 1797812593175
     },
     {
-      "syncKey": "sponsored_ua_seed_1",
-      "title": "На шару: Еспресо-набір + догляд «Аби сусід позаздрив!»",
-      "summary": "Локальний партнер UA: безкоштовний тест-бокс із кавою та сироваткою поштою!",
-      "description": "1. Тисни кнопку акції.\n2. Заповни форму доставки.\n3. Отримай подарунковий бокс та посмішку дня!",
-      "category": "GRATISPROBEN",
-      "badge": "GRATIS",
-      "brandName": "Aroma & Kozak UA",
-      "promoCode": "SHARA2026",
-      "targetUrl": "https:\/\/salesdoubler.pro\/",
+      "syncKey": "gh_deal_2",
+      "title": "Мега-розіграш: 5G-смартфон + навушники «Шумодав від порад»",
+      "summary": "Виграй смартфон і топові навушники, щоб слухати лише улюблений біт, а не чужі поради!",
+      "description": "Умови участі (простіші, ніж зварити вареники):\n1. Вік 18+ та гарний настрій обов'язкові.\n2. Дай відповідь на жартівливе запитання на сторінці акції.\n3. Залиш email для сповіщення про джекпот.\n4. Переможця визначать рандомом наприкінці місяця!",
+      "category": "GEWINNSPIELE",
+      "badge": "HOT",
+      "brandName": "TechClub Kozak",
+      "promoCode": "",
+      "targetUrl": "https:\/\/www.google.com\/search?q=gewinnspiel+technik+deutschland",
       "previousTargetUrl": "",
       "isLinkApproved": true,
-      "imageUri": "drawable:img_deal_samples",
-      "expiresAtLabel": "Поки не розгребли",
+      "imageUri": "drawable:img_deal_prizes",
+      "expiresAtLabel": "До 31.12.2026",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797812576408
+      "createdAt": 1797810056867
     },
     {
       "syncKey": "gh_deal_2",
@@ -187,7 +223,7 @@
       "expiresAtLabel": "До 30.12.2026",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797785576408
+      "createdAt": 1797786656867
     },
     {
       "syncKey": "promoter_5fad01e81d2e8130",
@@ -205,7 +241,7 @@
       "expiresAtLabel": "Лови удачу сьогодні 🍀",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814377052
+      "createdAt": 1797815457541
     },
     {
       "syncKey": "promoter_a06c616b51abf2a9",
@@ -223,7 +259,7 @@
       "expiresAtLabel": "Лови удачу сьогодні 🍀",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814376052
+      "createdAt": 1797815456541
     },
     {
       "syncKey": "promoter_cbf7bc444be9554d",
@@ -241,7 +277,7 @@
       "expiresAtLabel": "Поки триває розіграш 🎁",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814375052
+      "createdAt": 1797815455541
     },
     {
       "syncKey": "promoter_3c8ad65786245e4b",
@@ -259,7 +295,7 @@
       "expiresAtLabel": "Поки триває розіграш 🎁",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814374052
+      "createdAt": 1797815454541
     },
     {
       "syncKey": "promoter_2d3b6bd4373af013",
@@ -277,7 +313,7 @@
       "expiresAtLabel": "Актуально зараз ⚡",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814373052
+      "createdAt": 1797815453541
     },
     {
       "syncKey": "promoter_0445d5832cc81b60",
@@ -295,7 +331,7 @@
       "expiresAtLabel": "Лови удачу сьогодні 🍀",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814372052
+      "createdAt": 1797815452541
     },
     {
       "syncKey": "promoter_b81bac5223489217",
@@ -313,7 +349,7 @@
       "expiresAtLabel": "Лови удачу сьогодні 🍀",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814371052
+      "createdAt": 1797815451541
     },
     {
       "syncKey": "promoter_d7a68dafdc369a69",
@@ -331,7 +367,7 @@
       "expiresAtLabel": "Лови удачу сьогодні 🍀",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814370052
+      "createdAt": 1797815450541
     },
     {
       "syncKey": "promoter_f63e884ea1b1fa17",
@@ -349,7 +385,7 @@
       "expiresAtLabel": "Поки триває розіграш 🎁",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814369052
+      "createdAt": 1797815449541
     },
     {
       "syncKey": "promoter_d07299ed151edf9c",
@@ -367,7 +403,7 @@
       "expiresAtLabel": "Лови удачу сьогодні 🍀",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814368052
+      "createdAt": 1797815448541
     },
     {
       "syncKey": "promoter_b060a05aab540c56",
@@ -385,7 +421,7 @@
       "expiresAtLabel": "Поки триває розіграш 🎁",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797814367052
+      "createdAt": 1797815447541
     },
     {
       "syncKey": "seed_konsumtest",
@@ -655,10 +691,96 @@
       "expiresAtLabel": "Набір до 20.12.2026",
       "isFeatured": false,
       "isPublished": true,
+      "createdAt": 1797801056867
+    },
+    {
+      "syncKey": "gh_deal_3",
+      "title": "Produkttest: Новинки для дому без жодної копійки",
+      "summary": "Тестуй гаджети та побутові штуки безкоштовно — чесно пиши відгук і залишай товар собі!",
+      "description": "Алгоритм для справжнього тестувальника:\n1. Зареєструйся в клубі тестерів.\n2. Обери категорії, що тебе цікавлять.\n3. Отримай посилку на пошту безкоштовно.\n4. Напиши чесний фідбек (можна з козацьким гумором) за 14 днів.",
+      "category": "PRODUKTTESTS",
+      "badge": "NEU",
+      "brandName": "KonsumTest DE",
+      "promoCode": "TESTER100",
+      "targetUrl": "https:\/\/www.google.com\/search?q=produkttest+deutschland",
+      "previousTargetUrl": "",
+      "isLinkApproved": true,
+      "imageUri": "drawable:img_hero_promo",
+      "expiresAtLabel": "Набір до 20.12.2026",
+      "isFeatured": false,
+      "isPublished": true,
       "createdAt": 1797799976408
     }
   ],
   "ads": [
+    {
+      "syncKey": "gh_ad_4",
+      "title": "Стильний друк на одязі (синхр. з сайту)",
+      "adType": "TEXT_AD",
+      "slot": "FEED_INLINE",
+      "imageUri": "",
+      "targetUrl": "https:\/\/yarprint.pp.ua\/?lang=uk",
+      "textHeadline": "Створи свій унікальний принт — худі, футболки, чашки!",
+      "textBody": "Колекції без сторонніх логотипів — обирай стиль і переходь обраною мовою.",
+      "textCtaLabel": "Обрати стиль →",
+      "textAccentColor": "UKRAINE",
+      "heightDp": 120,
+      "isActive": true,
+      "durationValue": 0,
+      "durationUnit": "UNLIMITED",
+      "createdAt": 1797815458554
+    },
+    {
+      "syncKey": "gh_ad_1",
+      "title": "DE Top-Sparangebot Banner (Bild)",
+      "adType": "IMAGE_BANNER",
+      "slot": "HEADER_BANNER",
+      "imageUri": "drawable:img_ad_banner_de",
+      "targetUrl": "https:\/\/www.google.com\/search?q=spar+deals+deutschland",
+      "textHeadline": "",
+      "textBody": "",
+      "textCtaLabel": "",
+      "textAccentColor": "CORAL",
+      "heightDp": 116,
+      "isActive": true,
+      "durationValue": 0,
+      "durationUnit": "UNLIMITED",
+      "createdAt": 1797815456375
+    },
+    {
+      "syncKey": "gh_ad_2",
+      "title": "Текстова реклама: Шалені знижки для своїх",
+      "adType": "TEXT_AD",
+      "slot": "FEED_INLINE",
+      "imageUri": "",
+      "targetUrl": "https:\/\/www.google.com\/search?q=cashback+deals",
+      "textHeadline": "Реклама з перцем: -30 % на каву та смаколики!",
+      "textBody": "Купуй розумно, економ весело — партнерський бонус для читачів YaHalyava.",
+      "textCtaLabel": "Забрати знижку →",
+      "textAccentColor": "UKRAINE",
+      "heightDp": 120,
+      "isActive": true,
+      "durationValue": 0,
+      "durationUnit": "UNLIMITED",
+      "createdAt": 1797815455875
+    },
+    {
+      "syncKey": "gh_ad_3",
+      "title": "Deutscher Partner HTML-Banner (Awin\/AdSense Demo)",
+      "adType": "HTML_CODE",
+      "slot": "DETAIL_BOTTOM",
+      "imageUri": "",
+      "targetUrl": "",
+      "textHeadline": "",
+      "textBody": "",
+      "textCtaLabel": "",
+      "textAccentColor": "CORAL",
+      "heightDp": 112,
+      "isActive": true,
+      "durationValue": 0,
+      "durationUnit": "UNLIMITED",
+      "createdAt": 1797815455375
+    },
     {
       "syncKey": "gh_ad_4",
       "title": "Стильний друк на одязі (синхр. з сайту)",
@@ -737,6 +859,26 @@
       "drawDateLabel": "До Святого Миколая та Нового Року",
       "minPointsRequired": 0,
       "isActive": true,
+      "createdAt": 1797815458045
+    },
+    {
+      "syncKey": "gh_gw_2",
+      "title": "VIP-Розіграш для активних мисливців за шарою 🏆",
+      "prizeDescription": "Чашка YaHalyava з гумором + таємний сюрприз-сертифікат! Заходьте щодня, збирайте бонусні монети та беріть участь.",
+      "emoji": "🎉☕",
+      "drawDateLabel": "Щомісячний розіграш серед підписників",
+      "minPointsRequired": 25,
+      "isActive": true,
+      "createdAt": 1797815458045
+    },
+    {
+      "syncKey": "gh_gw_1",
+      "title": "Святковий Подарунковий Бокс (Доставка поштою 📮)",
+      "prizeDescription": "Фірмове худі або футболка YarPrint + ароматна кава + патріотичний стікерпак! Надсилаємо Новою Поштою або Укрпоштою — вкажіть адресу в профілі.",
+      "emoji": "🎅🎁",
+      "drawDateLabel": "До Святого Миколая та Нового Року",
+      "minPointsRequired": 0,
+      "isActive": true,
       "createdAt": 1797814377591
     },
     {
@@ -751,6 +893,66 @@
     }
   ],
   "menuItems": [
+    {
+      "syncKey": "gh_menu_1",
+      "title": "Шара та Категорії",
+      "subtitle": "Усі розділи подарунків і тестів",
+      "iconKey": "LOCAL_OFFER",
+      "customIconUri": "",
+      "actionType": "SUBMENU_GROUP",
+      "actionValue": "",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 0,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
+      "syncKey": "gh_menu_2",
+      "title": "Пробники на дурняк",
+      "subtitle": "Безкоштовні бокси та зразки",
+      "iconKey": "CARD_GIFT",
+      "customIconUri": "",
+      "actionType": "CATEGORY_FILTER",
+      "actionValue": "GRATISPROBEN",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 0,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
+      "syncKey": "gh_menu_7",
+      "title": "YarPrint — твій стиль",
+      "subtitle": "Футболки, худі та чашки з принтом",
+      "iconKey": "LINK",
+      "customIconUri": "",
+      "actionType": "INFO_PAGE",
+      "actionValue": "https:\/\/yarprint.pp.ua",
+      "imageUri": "drawable:img_hero_promo",
+      "bodyText": "YarPrint your style, here with us!\n\nЗамовляй унікальний друк на футболках, худі, світшотах, чашках, кепках і шоперах.\n• Власні принти або патріотичні колекції\n• Якісні матеріали та швидка доставка\n• Натисни кнопку нижче, щоб перейти на сайт обраною мовою!",
+      "ctaLabel": "Перейти на yarprint.pp.ua →",
+      "sortOrder": 0,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
+      "syncKey": "gh_menu_10",
+      "title": "Кава та бокси",
+      "subtitle": "Знайти кавову шару",
+      "iconKey": "LOCAL_OFFER",
+      "customIconUri": "",
+      "actionType": "SEARCH_QUERY",
+      "actionValue": "кав",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 0,
+      "isVisible": true,
+      "isPublished": true
+    },
     {
       "syncKey": "gh_menu_1",
       "title": "Шара та Категорії",
@@ -872,6 +1074,66 @@
       "isPublished": true
     },
     {
+      "syncKey": "gh_menu_3",
+      "title": "Розіграші призів",
+      "subtitle": "Смартфони, гаджети, джекпоти",
+      "iconKey": "AUTO_AWESOME",
+      "customIconUri": "",
+      "actionType": "CATEGORY_FILTER",
+      "actionValue": "GEWINNSPIELE",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 1,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
+      "syncKey": "gh_menu_6",
+      "title": "Партнерські фішки",
+      "subtitle": "Стильний принт і добірки",
+      "iconKey": "STOREFRONT",
+      "customIconUri": "",
+      "actionType": "SUBMENU_GROUP",
+      "actionValue": "",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 1,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
+      "syncKey": "gh_menu_8",
+      "title": "Промокоди HALYAVA",
+      "subtitle": "Швидкий пошук по кодах",
+      "iconKey": "SEARCH",
+      "customIconUri": "",
+      "actionType": "SEARCH_QUERY",
+      "actionValue": "HALYAVA",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 1,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
+      "syncKey": "gh_menu_11",
+      "title": "Техніка та 5G",
+      "subtitle": "Смартфони та навушники",
+      "iconKey": "AUTO_AWESOME",
+      "customIconUri": "",
+      "actionType": "SEARCH_QUERY",
+      "actionValue": "смартфон",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 1,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
       "syncKey": "gh_menu_4",
       "title": "Тест-драйв товарів",
       "subtitle": "Тестуй новинки безкоштовно",
@@ -898,6 +1160,51 @@
       "bodyText": "",
       "ctaLabel": "",
       "sortOrder": 2,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
+      "syncKey": "gh_menu_4",
+      "title": "Тест-драйв товарів",
+      "subtitle": "Тестуй новинки безкоштовно",
+      "iconKey": "CATEGORY",
+      "customIconUri": "",
+      "actionType": "CATEGORY_FILTER",
+      "actionValue": "PRODUKTTESTS",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 2,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
+      "syncKey": "gh_menu_9",
+      "title": "Популярні пошуки",
+      "subtitle": "Швидкий перехід по тегах",
+      "iconKey": "SEARCH",
+      "customIconUri": "",
+      "actionType": "SUBMENU_GROUP",
+      "actionValue": "",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 2,
+      "isVisible": true,
+      "isPublished": true
+    },
+    {
+      "syncKey": "gh_menu_5",
+      "title": "Секретні промокоди",
+      "subtitle": "Знижки та кешбек",
+      "iconKey": "STAR",
+      "customIconUri": "",
+      "actionType": "CATEGORY_FILTER",
+      "actionValue": "GUTSCHEINE",
+      "imageUri": "",
+      "bodyText": "",
+      "ctaLabel": "",
+      "sortOrder": 3,
       "isVisible": true,
       "isPublished": true
     },

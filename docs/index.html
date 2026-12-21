@@ -21,6 +21,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="content-guard.css" />
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -347,5 +348,25 @@
   <script src="web-admin.js"></script>
   <script src="content-guard.js"></script>
   <script src="app.js"></script>
+  <script>
+    (function () {
+      function initTgMiniApp() {
+        try {
+          var tg = window.Telegram && window.Telegram.WebApp;
+          if (!tg || !tg.initData) return;
+          tg.ready();
+          if (typeof tg.expand === "function") tg.expand();
+          if (!localStorage.getItem("yahalyava_theme") && (tg.colorScheme === "dark" || tg.colorScheme === "light")) {
+            document.documentElement.setAttribute("data-theme", tg.colorScheme);
+          }
+        } catch (e) {}
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initTgMiniApp);
+      } else {
+        initTgMiniApp();
+      }
+    })();
+  </script>
 </body>
 </html>

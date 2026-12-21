@@ -1,6 +1,6 @@
 {
-  "feedVersion": 3,
-  "updatedAt": "2026-12-21T00:23:04.603Z",
+  "feedVersion": 4,
+  "updatedAt": "2026-12-21T00:23:13.656Z",
   "announcement": {
     "id": "ota_live_sync_2026_12",
     "title": "🚀 Автооновлення контенту і матеріалів без переустановки APK",
@@ -25,7 +25,7 @@
       "expiresAtLabel": "Оновлюється автоматично",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797812584129
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_6032bb68b2b0",
@@ -43,7 +43,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797812584129
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_9dfb7acef471",
@@ -61,7 +61,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_a43d976df82f",
@@ -79,7 +79,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_efc2356d9bb9",
@@ -97,7 +97,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_5bd19de18751",
@@ -115,7 +115,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_fb7a37181fd0",
@@ -133,7 +133,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_54c51c6ee743",
@@ -151,7 +151,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_41abfdc58434",
@@ -169,7 +169,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_0ca1c8030331",
@@ -187,7 +187,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_3edeb8f709ee",
@@ -205,7 +205,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_878cf3dca41e",
@@ -223,7 +223,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_d0a9120423c6",
@@ -241,7 +241,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_de13fc3d8d08",
@@ -259,7 +259,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_b0961fc49599",
@@ -277,7 +277,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_b72f9e606b00",
@@ -295,7 +295,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_live_78d8e20a31a7",
@@ -313,7 +313,7 @@
       "expiresAtLabel": "Актуально зараз",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_ua_seed_1",
@@ -331,7 +331,7 @@
       "expiresAtLabel": "Поки не розгребли",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "sponsored_de_seed_1",
@@ -349,7 +349,7 @@
       "expiresAtLabel": "До 30.12.2026",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593175
     },
     {
       "syncKey": "seed_tech_club",
@@ -367,7 +367,7 @@
       "expiresAtLabel": "До 31.12.2026",
       "isFeatured": true,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593176
     },
     {
       "syncKey": "seed_konsumtest",
@@ -385,7 +385,7 @@
       "expiresAtLabel": "Набір до 20.12.2026",
       "isFeatured": false,
       "isPublished": true,
-      "createdAt": 1797812584130
+      "createdAt": 1797812593176
     }
   ],
   "ads": [],

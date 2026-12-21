@@ -599,7 +599,11 @@
   }
 
   function copyPromo(code) {
-    navigator.clipboard?.writeText(code).catch(() => {});
+    if (window.YaHalyavaGuard && window.YaHalyavaGuard.copyPromo) {
+      window.YaHalyavaGuard.copyPromo(code);
+    } else {
+      navigator.clipboard?.writeText(code).catch(() => {});
+    }
     const dict = I18N[state.lang] || I18N.uk;
     showToast(`${dict.copied}${code}`);
   }
@@ -1549,6 +1553,7 @@
     state.isAdminUnlocked = false;
     state.adminEditingKey = null;
     sessionStorage.removeItem("yahalyava_admin_unlocked");
+    window.YaHalyavaGuard?.refresh();
     window.YaHalyavaAdmin?.onLock();
     showToast("Адмінку заблоковано");
     render({ refreshUser: false, refreshAdmin: true });
@@ -1705,6 +1710,7 @@
           if (ok) {
             state.isAdminUnlocked = true;
             sessionStorage.setItem("yahalyava_admin_unlocked", "1");
+            window.YaHalyavaGuard?.refresh();
             window.YaHalyavaAdmin?.onUnlock(buildAdminCtx());
             showToast("Вітаємо в Адмін-панелі!");
             render({ refreshUser: false, refreshAdmin: true });
@@ -1733,6 +1739,7 @@
           writeJsonStorage("yahalyava_web_admin_cfg", state.webAdminConfig);
           state.isAdminUnlocked = true;
           sessionStorage.setItem("yahalyava_admin_unlocked", "1");
+          window.YaHalyavaGuard?.refresh();
           window.YaHalyavaAdmin?.onUnlock(buildAdminCtx());
           showToast("Пароль збережено, вхід виконано!");
           render({ refreshUser: false, refreshAdmin: true });

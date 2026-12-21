@@ -109,6 +109,8 @@ import com.example.ui.SmartSearchViewModel
 import com.example.ui.YaHalyavaViewModel
 import com.example.ui.components.AiAssistantDialog
 import com.example.ui.components.CloudAlertsDialog
+import com.example.ui.components.ContentProtectionFlagEffect
+import com.example.ui.components.ContentProtectionWatermark
 import com.example.ui.components.HolidayVisualOverlay
 import com.example.ui.components.PortalMenuSheet
 import com.example.ui.components.SmartSearchDialog
@@ -1449,12 +1451,19 @@ fun YaHalyavaApp(
             }
         }
 
+        ContentProtectionFlagEffect(isAdminAuthenticated = isAdminAuthenticated)
+
         if (activeHoliday != HolidayTheme.NONE) {
             HolidayVisualOverlay(
                 holiday = activeHoliday,
                 isDarkTheme = isDarkTheme
             )
         }
+
+        ContentProtectionWatermark(
+            visible = !isAdminAuthenticated,
+            isDarkTheme = isDarkTheme
+        )
 
         if (showMenuSheet) {
             PortalMenuSheet(

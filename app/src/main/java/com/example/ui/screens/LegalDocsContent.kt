@@ -440,17 +440,17 @@ fun buildLegalPageContent(type: LegalDocType, lang: PortalLanguage): LegalPageCo
         ),
         heroTitle = t(
             lang,
-            "Хто тут автор і де не працює «Ctrl+C»",
-            "Кто тут автор и где не работает «Ctrl+C»",
-            "Who owns what (and why Ctrl+C needs manners)",
-            "Wem gehört was (und warum Copy-Paste Manieren braucht)"
+            "Хто тут автор і чому Ctrl+C у відпустці ⚡",
+            "Кто тут автор и почему Ctrl+C в отпуске ⚡",
+            "Who owns what (and why Ctrl+C is on vacation) ⚡",
+            "Wem gehört was (und warum Copy-Paste Pause hat) ⚡"
         ),
         heroSubtitle = t(
             lang,
-            "Обожнюємо, коли вами діляться наші знахідки, але не тиху копіпасту під виглядом «це я сам придумав».",
-            "Обожаем, когда нашими находками делятся, но не тихую копипасту под видом «это я сам придумал».",
-            "We love when you share our finds — just skip silent copy-paste pretending it's yours.",
-            "Wir lieben es, wenn du unsere Deals teilst — nur bitte ohne stilles Copy-Paste."
+            "Скріншоти й ручне копіювання закриті для гостей (в адмінці — все відкрито). А якщо сфотографувати чи показати ШІ — водяний знак yahalyva.pp.ua усе одно в кадрі.",
+            "Скриншоты и ручное копирование закрыты для гостей (в админке — всё открыто). А если сфоткать или показать ИИ — водяной знак yahalyva.pp.ua всё равно в кадре.",
+            "Screenshots and manual copy are locked for guests (unlocked for Admin). Even a camera photo or AI scan keeps our yahalyva.pp.ua watermark.",
+            "Screenshots und manuelles Kopieren sind für Gäste gesperrt (im Admin offen). Selbst Fotos behalten das yahalyva.pp.ua-Wasserzeichen."
         ),
         tldrTitle = t(
             lang,
@@ -461,10 +461,10 @@ fun buildLegalPageContent(type: LegalDocType, lang: PortalLanguage): LegalPageCo
         ),
         tldrBody = t(
             lang,
-            "Скинути другу? Хоч двічі! Постити на сайті — лише з активним посиланням на yahalyva.pp.ua та без перекручування. Здирати дизайн чи парсити ботами — ні.",
-            "Скинуть другу? Хоть дважды! Постить на сайте — только с активной ссылкой на yahalyva.pp.ua и без искажений. Сдирать дизайн или парсить ботами — нет.",
-            "Share with friends anytime! Reposting on sites requires an active link to yahalyva.pp.ua and no edits. Scraping or cloning is a hard no.",
-            "Mit Freunden teilen? Immer! Auf Websites nur mit aktivem Link zu yahalyva.pp.ua. Scraping oder Klonen ist nicht erlaubt."
+            "Промокод береться через кнопку (це відкрито всім і чисто!). Поділитися з другом — хоч двічі! А репост на сайтах — лише з активним посиланням https://yahalyva.pp.ua/.",
+            "Промокод берётся кнопкой (открыто всем и чисто!). Скинуть другу — хоть дважды! А репост на сайтах — только с активной ссылкой https://yahalyva.pp.ua/.",
+            "Promo-code buttons work cleanly for everyone. Share with friends anytime! Reposting on sites requires an active link to https://yahalyva.pp.ua/.",
+            "Gutscheincode-Buttons funktionieren für alle. Auf Websites nur mit aktivem Link zu https://yahalyva.pp.ua/."
         ),
         cards = listOf(
             LegalCardData(

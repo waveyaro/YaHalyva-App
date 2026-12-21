@@ -122,6 +122,9 @@ import com.example.ui.screens.FeedbackScreen
 import com.example.ui.screens.HunterQuizScreen
 import com.example.ui.screens.MenuItemDetailScreen
 import com.example.ui.screens.PortalHomeScreen
+import com.example.ui.screens.LegalDocType
+import com.example.ui.screens.LegalInfoScreen
+import com.example.ui.screens.LocalOpenLegalDoc
 import com.example.ui.screens.SavedDealsScreen
 import com.example.ui.screens.UserCabinetScreen
 import com.example.ui.theme.YaHalyavaTheme
@@ -143,9 +146,11 @@ object Routes {
     const val USER_CABINET = "user_cabinet"
     const val FEEDBACK = "feedback"
     const val HUNTER_QUIZ = "hunter_quiz"
+    const val LEGAL = "legal/{docType}"
 
     fun detail(dealId: Long): String = "deal_detail/$dealId"
     fun menuDetail(menuId: Long): String = "menu_detail/$menuId"
+    fun legal(docType: String): String = "legal/$docType"
 }
 
 class MainActivity : ComponentActivity() {
@@ -750,6 +755,13 @@ fun YaHalyavaApp(
                     }
                 }
 
+                CompositionLocalProvider(
+                    LocalOpenLegalDoc provides { doc ->
+                        navController.navigate(Routes.legal(doc.routeKey)) {
+                            launchSingleTop = true
+                        }
+                    }
+                ) {
                 NavHost(
                     navController = navController,
                     startDestination = Routes.HOME,
@@ -1195,6 +1207,18 @@ fun YaHalyavaApp(
                         )
                     }
 
+                    composable(
+                        route = Routes.LEGAL,
+                        arguments = listOf(navArgument("docType") { type = NavType.StringType })
+                    ) { backStackEntry ->
+                        val docType = LegalDocType.fromKey(backStackEntry.arguments?.getString("docType"))
+                        LegalInfoScreen(
+                            initialDocType = docType,
+                            language = language,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
                     composable(Routes.ADMIN) {
                         if (!isAdminAuthenticated) {
                             AdminAuthScreen(
@@ -1420,6 +1444,7 @@ fun YaHalyavaApp(
                             )
                         }
                     }
+                }
                 }
             }
         }

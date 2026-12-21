@@ -19,6 +19,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +89,9 @@ import com.example.R
 import com.example.data.local.YarPrintSiteSync
 import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
+import com.example.ui.screens.LegalDocType
+import com.example.ui.screens.LocalOpenLegalDoc
+import com.example.ui.screens.shortTabLabel
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
@@ -517,6 +523,7 @@ fun UkrainianHumorBanner(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun YarovoyStudioFooter(
     language: PortalLanguage = PortalLanguage.UK,
@@ -524,6 +531,7 @@ fun YarovoyStudioFooter(
 ) {
     val context = LocalContext.current
     val localizedYarPrintUrl = YarPrintSiteSync.localizedSiteUrl(language)
+    val openLegal = LocalOpenLegalDoc.current
 
     Column(
         modifier = modifier
@@ -600,6 +608,42 @@ fun YarovoyStudioFooter(
                     tint = CoralPrimary,
                     modifier = Modifier.size(14.dp)
                 )
+            }
+        }
+
+        if (openLegal != null) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.Center
+            ) {
+                val legalItems = listOf(
+                    LegalDocType.ABOUT,
+                    LegalDocType.TERMS,
+                    LegalDocType.DATA_POLICY,
+                    LegalDocType.PRIVACY
+                )
+                legalItems.forEachIndexed { index, doc ->
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { openLegal(doc) }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .testTag("footer_legal_${doc.routeKey}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (index < legalItems.lastIndex) {
+                                "${doc.shortTabLabel(language)}  •"
+                            } else {
+                                doc.shortTabLabel(language)
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                        )
+                    }
+                }
             }
         }
     }

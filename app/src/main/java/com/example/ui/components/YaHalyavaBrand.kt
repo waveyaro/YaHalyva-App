@@ -621,7 +621,8 @@ fun YarovoyStudioFooter(
                     LegalDocType.ABOUT,
                     LegalDocType.TERMS,
                     LegalDocType.DATA_POLICY,
-                    LegalDocType.PRIVACY
+                    LegalDocType.PRIVACY,
+                    LegalDocType.COPYRIGHT
                 )
                 legalItems.forEachIndexed { index, doc ->
                     Box(

@@ -85,6 +85,7 @@ fun LegalInfoScreen(
             LegalDocType.TERMS -> listOf(Color(0xFF00695C), EmeraldSecondary, EmeraldBright)
             LegalDocType.DATA_POLICY -> listOf(UkraineDayBlueLight, Color(0xFF1976D2), Color(0xFF42A5F5))
             LegalDocType.PRIVACY -> listOf(Color(0xFF37474F), Color(0xFF546E7A), Color(0xFF78909C))
+            LegalDocType.COPYRIGHT -> listOf(Color(0xFF6A1B9A), Color(0xFF8E24AA), Color(0xFFEC407A))
         }
     }
 

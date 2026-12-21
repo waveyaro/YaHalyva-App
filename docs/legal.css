@@ -86,6 +86,11 @@
   box-shadow: 0 12px 28px rgba(0, 87, 183, 0.22);
 }
 
+.legal-hero.is-plum {
+  background: linear-gradient(135deg, #6A1B9A 0%, #8E24AA 55%, #EC407A 100%);
+  box-shadow: 0 12px 28px rgba(142, 36, 170, 0.22);
+}
+
 .legal-badge {
   display: inline-block;
   padding: 5px 12px;

@@ -8,7 +8,8 @@ enum class LegalDocType(val routeKey: String, val webUrl: String, val emoji: Str
     ABOUT("about", "https://yahalyva.pp.ua/about.html", "\uD83C\uDF81"),
     TERMS("terms", "https://yahalyva.pp.ua/terms.html", "\uD83D\uDCDC"),
     DATA_POLICY("data_policy", "https://yahalyva.pp.ua/data-policy.html", "\uD83D\uDEE1\uFE0F"),
-    PRIVACY("privacy", "https://yahalyva.pp.ua/privacy.html", "\uD83D\uDD12");
+    PRIVACY("privacy", "https://yahalyva.pp.ua/privacy.html", "\uD83D\uDD12"),
+    COPYRIGHT("copyright", "https://yahalyva.pp.ua/copyright.html", "\u00A9\uFE0F");
 
     companion object {
         fun fromKey(key: String?): LegalDocType =
@@ -47,6 +48,7 @@ fun LegalDocType.shortTabLabel(lang: PortalLanguage): String = when (this) {
     LegalDocType.TERMS -> t(lang, "Угода", "Соглашение", "Terms", "AGB")
     LegalDocType.DATA_POLICY -> t(lang, "Обробка даних", "Данные", "Data Policy", "Daten")
     LegalDocType.PRIVACY -> t(lang, "Конфіденційність", "Приватность", "Privacy", "Datenschutz")
+    LegalDocType.COPYRIGHT -> t(lang, "Авторські права", "Авторские права", "Copyright", "Urheberrecht")
 }
 
 fun buildLegalPageContent(type: LegalDocType, lang: PortalLanguage): LegalPageContent = when (type) {
@@ -423,6 +425,104 @@ fun buildLegalPageContent(type: LegalDocType, lang: PortalLanguage): LegalPageCo
                     "По всем вопросам приватности пишите на waveyaro@gmail.com — отвечаем без роботов.",
                     "For any privacy request, email waveyaro@gmail.com — real humans reply.",
                     "Bei Datenschutzfragen schreib an waveyaro@gmail.com — echte Menschen antworten."
+                )
+            )
+        )
+    )
+
+    LegalDocType.COPYRIGHT -> LegalPageContent(
+        badge = t(
+            lang,
+            "Авторські права • без засинання",
+            "Авторские права • без засыпания",
+            "Copyright • zero boredom",
+            "Urheberrecht • ohne Gähnen"
+        ),
+        heroTitle = t(
+            lang,
+            "Хто тут автор і де не працює «Ctrl+C»",
+            "Кто тут автор и где не работает «Ctrl+C»",
+            "Who owns what (and why Ctrl+C needs manners)",
+            "Wem gehört was (und warum Copy-Paste Manieren braucht)"
+        ),
+        heroSubtitle = t(
+            lang,
+            "Обожнюємо, коли вами діляться наші знахідки, але не тиху копіпасту під виглядом «це я сам придумав».",
+            "Обожаем, когда нашими находками делятся, но не тихую копипасту под видом «это я сам придумал».",
+            "We love when you share our finds — just skip silent copy-paste pretending it's yours.",
+            "Wir lieben es, wenn du unsere Deals teilst — nur bitte ohne stilles Copy-Paste."
+        ),
+        tldrTitle = t(
+            lang,
+            "Коротко для тих, у кого палець уже на Ctrl+C",
+            "Коротко для тех, кто уже тянется к Ctrl+C",
+            "TL;DR before you hit Ctrl+C",
+            "Kurz gesagt vor dem Kopieren"
+        ),
+        tldrBody = t(
+            lang,
+            "Скинути другу? Хоч двічі! Постити на сайті — лише з активним посиланням на yahalyva.pp.ua та без перекручування. Здирати дизайн чи парсити ботами — ні.",
+            "Скинуть другу? Хоть дважды! Постить на сайте — только с активной ссылкой на yahalyva.pp.ua и без искажений. Сдирать дизайн или парсить ботами — нет.",
+            "Share with friends anytime! Reposting on sites requires an active link to yahalyva.pp.ua and no edits. Scraping or cloning is a hard no.",
+            "Mit Freunden teilen? Immer! Auf Websites nur mit aktivem Link zu yahalyva.pp.ua. Scraping oder Klonen ist nicht erlaubt."
+        ),
+        cards = listOf(
+            LegalCardData(
+                emoji = "\uD83D\uDC51",
+                title = t(lang, "1. Що належить саме нам", "1. Что принадлежит именно нам", "1. What belongs to us", "1. Was uns gehört"),
+                body = t(
+                    lang,
+                    "Дизайн, логотип YaHalyava, жарти в шапці, тексти, добірки та код сайту й додатка належать Yarovoy Studio. Зроблено руками, кавою і легким недосипом.",
+                    "Дизайн, логотип YaHalyava, шутки в шапке, тексты, подборки и код сайта и приложения принадлежат Yarovoy Studio.",
+                    "Design, YaHalyava logo, jokes, copy, collections and code belong to Yarovoy Studio — brewed with coffee and care.",
+                    "Design, Logo, Witze, Texte, Sammlungen und Code gehören Yarovoy Studio."
+                ),
+                quip = t(
+                    lang,
+                    "Надихатися — ок, винести диван разом із наклейкою — не ок.",
+                    "Вдохновляться — ок, вынести диван вместе с наклейкой — не ок.",
+                    "Borrow inspiration — yes. Walk out with the couch — no.",
+                    "Inspiration holen — ja. Das Sofa mitnehmen — nein."
+                )
+            ),
+            LegalCardData(
+                emoji = "\u2702\uFE0F",
+                title = t(lang, "2. Репости по-людськи", "2. Репосты по-человечески", "2. Fair reposting", "2. Faires Teilen"),
+                body = t(
+                    lang,
+                    "При публікації на інших ресурсах зберігайте первинний сенс, згадку YaHalyava та ставте пряме активне посилання на https://yahalyva.pp.ua.",
+                    "При публикации на других ресурсах сохраняйте смысл, упоминание YaHalyava и ставьте прямую активную ссылку на https://yahalyva.pp.ua.",
+                    "When reposting elsewhere, keep the meaning intact, credit YaHalyava and add an active link to https://yahalyva.pp.ua.",
+                    "Beim Teilen auf anderen Seiten bitte unverändert lassen, YaHalyava nennen und aktiv auf https://yahalyva.pp.ua verlinken."
+                )
+            ),
+            LegalCardData(
+                emoji = "\uD83E\uDD16",
+                title = t(lang, "3. Парсерам і клонам", "3. Парсерам и клонам", "3. No scraping bots", "3. Keine Scraping-Bots"),
+                body = t(
+                    lang,
+                    "Автоматичний збір карток, банерів і посилань або створення сайтів-близнюків без письмового дозволу заборонені.",
+                    "Автоматический сбор карточек, баннеров и ссылок или создание клонов без письменного разрешения запрещены.",
+                    "Automated scraping of deals, banners or links and clone apps/sites without written permission are prohibited.",
+                    "Automatisiertes Auslesen von Deals/Bildern und Klon-Seiten sind ohne schriftliche Erlaubnis verboten."
+                ),
+                quip = t(
+                    lang,
+                    "Бот, що стукає швидше за касира на Чорну п’ятницю, йде в бан сам.",
+                    "Бот, который стучится быстрее кассира в Чёрную пятницу, уходит в бан сам.",
+                    "Bots knocking faster than Black Friday shoppers ban themselves.",
+                    "Bots auf Black-Friday-Tempo fliegen automatisch raus."
+                )
+            ),
+            LegalCardData(
+                emoji = "\uD83C\uDFF7\uFE0F",
+                title = t(lang, "4. Чужі бренди та «Ой, це моє!»", "4. Чужие бренды и «Ой, это моё!»", "4. Trademarks & takedowns", "4. Marken & Hinweise"),
+                body = t(
+                    lang,
+                    "Назви брендів і промо-картинки належать їхнім власникам — ми згадуємо їх лише для інформування про акцію. Правовласникам достатньо написати на waveyaro@gmail.com: усе виправимо або приберемо без судів і драм.",
+                    "Названия брендов и промо-картинки принадлежат их владельцам. Правообладателям достаточно написать на waveyaro@gmail.com — оперативно поправим или уберём без драм.",
+                    "Brand names and promo visuals belong to their owners. Rightsholders can email waveyaro@gmail.com for quick updates or removal.",
+                    "Markennamen und Aktionsbilder gehören den jeweiligen Inhabern. Rechteinhaber erreichen uns unter waveyaro@gmail.com."
                 )
             )
         )

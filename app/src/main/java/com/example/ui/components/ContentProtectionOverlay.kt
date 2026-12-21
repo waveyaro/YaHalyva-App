@@ -27,20 +27,48 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+private fun isRunningOnEmulator(): Boolean {
+    val fingerprint = android.os.Build.FINGERPRINT.lowercase()
+    val model = android.os.Build.MODEL.lowercase()
+    val brand = android.os.Build.BRAND.lowercase()
+    val device = android.os.Build.DEVICE.lowercase()
+    val product = android.os.Build.PRODUCT.lowercase()
+    val hardware = android.os.Build.HARDWARE.lowercase()
+    return fingerprint.startsWith("generic") ||
+        fingerprint.contains("emulator") ||
+        model.contains("google_sdk") ||
+        model.contains("emulator") ||
+        model.contains("android sdk built for") ||
+        product.contains("sdk_gphone") ||
+        product.contains("cf_") ||
+        product.contains("emulator") ||
+        product.contains("simulator") ||
+        hardware.contains("goldfish") ||
+        hardware.contains("ranchu") ||
+        hardware.contains("cutf") ||
+        fingerprint.contains("cutf") ||
+        fingerprint.contains("vsoc") ||
+        (brand.startsWith("generic") && device.startsWith("generic"))
+}
+
 /**
  * Blocks OS-level screenshots, screen recording, and capture apps via FLAG_SECURE
- * for regular users while automatically unlocking everything for authenticated Admins.
+ * for regular users on real phones, automatically unlocking for authenticated Admins
+ * and skipping the window flag on emulators so the streaming preview remains visible.
  */
 @Composable
 fun ContentProtectionFlagEffect(isAdminAuthenticated: Boolean) {
     val context = LocalContext.current
-    DisposableEffect(context, isAdminAuthenticated) {
+    val shouldProtect = remember(isAdminAuthenticated) {
+        !isAdminAuthenticated && !isRunningOnEmulator()
+    }
+    DisposableEffect(context, shouldProtect) {
         val window = context.findActivity()?.window
         if (window != null) {
-            if (isAdminAuthenticated) {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            } else {
+            if (shouldProtect) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
         }
         onDispose { }

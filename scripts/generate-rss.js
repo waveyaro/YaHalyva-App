@@ -52,10 +52,36 @@ function toRfc822(msOrIso) {
 
 function main() {
   const data = readJson(LIVE_PATH) || readJson(BASE_PATH) || { deals: [] };
-  const deals = (Array.isArray(data.deals) ? data.deals : [])
+  const fallbackTs = Date.parse(data.updatedAt || "") || Date.now();
+  const normTitle = (t) => String(t || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+  const rawPublished = (Array.isArray(data.deals) ? data.deals : [])
     .filter((d) => d && d.title && d.isPublished !== false)
-    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
-    .slice(0, MAX_ITEMS);
+    .sort((a, b) => {
+      const appDiff = (b.isLinkApproved === true ? 1 : 0) - (a.isLinkApproved === true ? 1 : 0);
+      if (appDiff !== 0) return appDiff;
+      const tsA = Number(a.createdAt) || fallbackTs;
+      const tsB = Number(b.createdAt) || fallbackTs;
+      return tsB - tsA;
+    });
+
+  const seenTitles = new Set();
+  const deals = [];
+  for (const d of rawPublished) {
+    const key = normTitle(d.title);
+    if (key && seenTitles.has(key)) continue;
+    if (key) seenTitles.add(key);
+    deals.push(d);
+    if (deals.length >= MAX_ITEMS) break;
+  }
+  deals.sort((a, b) => {
+    const tsA = Number(a.createdAt) || fallbackTs;
+    const tsB = Number(b.createdAt) || fallbackTs;
+    return tsB - tsA;
+  });
 
   const itemsXml = deals.map((d, idx) => {
     const title = String(d.title || "Акція YaHalyava").trim();

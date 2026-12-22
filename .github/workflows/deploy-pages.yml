@@ -59,3 +59,7 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Ping IndexNow (instant indexing for Bing & partners)
+        if: success()
+        run: node scripts/ping-indexnow.js

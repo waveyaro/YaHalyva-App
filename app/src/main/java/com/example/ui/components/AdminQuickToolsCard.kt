@@ -40,9 +40,12 @@ private data class AdminQuickToolLink(
 
 private val ADMIN_QUICK_TOOLS = listOf(
     AdminQuickToolLink("canva", "\uD83C\uDFA8", "Canva", "https://www.canva.com/"),
+    AdminQuickToolLink("capcut", "\uD83C\uDFAC", "CapCut", "https://www.capcut.com/"),
     AdminQuickToolLink("squoosh", "\u26A1", "Squoosh", "https://squoosh.app/"),
     AdminQuickToolLink("removebg", "\u2702\uFE0F", "Remove.bg", "https://www.remove.bg/"),
+    AdminQuickToolLink("virustotal", "\uD83D\uDEE1\uFE0F", "VirusTotal", "https://www.virustotal.com/"),
     AdminQuickToolLink("search_console", "\uD83D\uDD0E", "Search Console", "https://search.google.com/search-console"),
+    AdminQuickToolLink("bing_webmaster", "\uD83C\uDF10", "Bing Webmaster", "https://www.bing.com/webmasters"),
     AdminQuickToolLink("uptimerobot", "\uD83D\uDFE2", "UptimeRobot", "https://dashboard.uptimerobot.com/monitors"),
     AdminQuickToolLink("telegram", "\u2708\uFE0F", "@yahalyavaua", "https://t.me/yahalyavaua")
 )

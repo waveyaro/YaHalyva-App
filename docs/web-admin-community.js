@@ -550,9 +550,12 @@
         <p style="margin:0;font-size:0.84em;color:var(--text-muted);">Рекомендований розмір банера: <strong>1200×630</strong> (JPG / WebP до 300 КБ). Видно лише адміну.</p>
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.canva.com/" target="_blank" rel="noopener noreferrer">🎨 Canva</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.capcut.com/" target="_blank" rel="noopener noreferrer">🎬 CapCut</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://squoosh.app/" target="_blank" rel="noopener noreferrer">⚡ Squoosh</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.remove.bg/" target="_blank" rel="noopener noreferrer">✂️ Remove.bg</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.virustotal.com/" target="_blank" rel="noopener noreferrer">🛡️ VirusTotal</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">🔎 Search Console</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.bing.com/webmasters" target="_blank" rel="noopener noreferrer">🌐 Bing Webmaster</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://dashboard.uptimerobot.com/monitors" target="_blank" rel="noopener noreferrer">🟢 UptimeRobot</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://t.me/yahalyavaua" target="_blank" rel="noopener noreferrer">✈️ @yahalyavaua</a>
         </div>

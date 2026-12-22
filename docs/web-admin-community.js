@@ -554,6 +554,7 @@
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://squoosh.app/" target="_blank" rel="noopener noreferrer">⚡ Squoosh</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.remove.bg/" target="_blank" rel="noopener noreferrer">✂️ Remove.bg</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.virustotal.com/" target="_blank" rel="noopener noreferrer">🛡️ VirusTotal</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://urlscan.io/" target="_blank" rel="noopener noreferrer">🔍 URLScan.io</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">🔎 Search Console</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.bing.com/webmasters" target="_blank" rel="noopener noreferrer">🌐 Bing Webmaster</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://dashboard.uptimerobot.com/monitors" target="_blank" rel="noopener noreferrer">🟢 UptimeRobot</a>

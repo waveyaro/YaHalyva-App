@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 
 private const val RSS_PREFS_NAME = "yahalyava_rss_admin_prefs"
 private const val KEY_LAST_RSS_URL = "last_rss_url"
+private const val DEFAULT_PROMO_RSS_URL = "https://promoter.in.ua/feed/"
 private const val OUTGOING_RSS_URL = "https://yahalyva.pp.ua/rss.xml"
 
 /**
@@ -62,6 +63,7 @@ fun AdminRssToolsCard(
     language: PortalLanguage,
     existingDeals: List<DealEntity>,
     onSaveDeal: (DealEntity) -> Unit,
+    onDeleteDeal: (Long) -> Unit = {},
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -73,7 +75,14 @@ fun AdminRssToolsCard(
     }
 
     var rssUrl by remember {
-        mutableStateOf(prefs.getString(KEY_LAST_RSS_URL, "") ?: "")
+        val saved = prefs.getString(KEY_LAST_RSS_URL, "").orEmpty()
+        mutableStateOf(
+            if (saved.isBlank() || saved.contains("pravda.com.ua", ignoreCase = true)) {
+                DEFAULT_PROMO_RSS_URL
+            } else {
+                saved
+            }
+        )
     }
     var publishAsLocked by remember { mutableStateOf(false) }
     var isImporting by remember { mutableStateOf(false) }
@@ -210,7 +219,7 @@ fun AdminRssToolsCard(
                         )
                     )
                 },
-                placeholder = { Text("https://example.com/feed.xml") },
+                placeholder = { Text(DEFAULT_PROMO_RSS_URL) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -324,6 +333,48 @@ fun AdminRssToolsCard(
                     ),
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+
+            val draftRssDeals = remember(existingDeals) {
+                existingDeals.filter {
+                    it.id > 0L && it.syncKey.startsWith("rss_") && !it.isPublished && !it.isLinkApproved
+                }
+            }
+            if (draftRssDeals.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = {
+                        draftRssDeals.forEach { onDeleteDeal(it.id) }
+                        val msg = PortalText.tr(
+                            language,
+                            uk = "Видалено чернеток RSS: ${draftRssDeals.size}",
+                            de = "RSS-Entwürfe gelöscht: ${draftRssDeals.size}",
+                            en = "Deleted RSS drafts: ${draftRssDeals.size}",
+                            he = "נמחקו טיוטות RSS: ${draftRssDeals.size}",
+                            fr = "Brouillons RSS supprimés : ${draftRssDeals.size}",
+                            ru = "Удалено черновиков RSS: ${draftRssDeals.size}"
+                        )
+                        statusText = msg
+                        onShowMessage(msg)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("admin_rss_clear_drafts_button"),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = PortalText.tr(
+                            language,
+                            uk = "\uD83D\uDDD1\uFE0F Видалити чернетки RSS (${draftRssDeals.size})",
+                            de = "\uD83D\uDDD1\uFE0F RSS-Entwürfe löschen (${draftRssDeals.size})",
+                            en = "\uD83D\uDDD1\uFE0F Clear RSS drafts (${draftRssDeals.size})",
+                            he = "\uD83D\uDDD1\uFE0F מחק טיוטות RSS (${draftRssDeals.size})",
+                            fr = "\uD83D\uDDD1\uFE0F Effacer brouillons RSS (${draftRssDeals.size})",
+                            ru = "\uD83D\uDDD1\uFE0F Удалить черновики RSS (${draftRssDeals.size})"
+                        ),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
             if (!statusText.isNullOrBlank()) {

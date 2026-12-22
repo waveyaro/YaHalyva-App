@@ -574,7 +574,7 @@
         </div>
         <div class="form-field">
           <label for="rssUrlInput">URL зовнішньої RSS/Atom-стрічки</label>
-          <input id="rssUrlInput" type="url" placeholder="https://example.com/feed.xml" value="${st.escapeHtml((function(){ try { return localStorage.getItem("yahalyava_last_rss_url") || ""; } catch (e) { return ""; } })())}" />
+          <input id="rssUrlInput" type="url" placeholder="https://promoter.in.ua/feed/" value="${st.escapeHtml((function(){ try { const saved = localStorage.getItem("yahalyava_last_rss_url") || ""; return /pravda\.com\.ua/i.test(saved) ? "https://promoter.in.ua/feed/" : (saved || "https://promoter.in.ua/feed/"); } catch (e) { return "https://promoter.in.ua/feed/"; } })())}" />
         </div>
         <div class="form-field">
           <label for="rssRawXmlInput">Або вставте XML-код стрічки вручну (якщо сайт блокує браузер через CORS)</label>
@@ -583,6 +583,8 @@
         <label class="admin-check-line"><input type="checkbox" id="rssPubLockedChk" /> Одразу показувати в стрічці з замком 🔒 (інакше — схована чернетка)</label>
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
           <button class="primary-btn" id="rssImportBtn" type="button">📥 Імпортувати RSS (з замком)</button>
+          <button class="secondary-btn" id="rssPresetPromoterBtn" type="button">🎁 Підставити Promoter.in.ua</button>
+          <button class="secondary-btn" id="rssClearDraftsBtn" type="button">🗑️ Видалити чернетки RSS</button>
         </div>
         <div id="rssImportStatus" style="font-size:0.86em;color:var(--text-muted);"></div>
       </div>
@@ -923,6 +925,39 @@
           navigator.clipboard.writeText(ownUrl).catch(() => {});
         }
         ctx.showToast("Скопійовано: " + ownUrl);
+      };
+    }
+
+    const rssPresetPromoterBtn = panel.querySelector("#rssPresetPromoterBtn");
+    if (rssPresetPromoterBtn) {
+      rssPresetPromoterBtn.onclick = () => {
+        const urlEl = panel.querySelector("#rssUrlInput");
+        if (urlEl) urlEl.value = "https://promoter.in.ua/feed/";
+        try { localStorage.setItem("yahalyava_last_rss_url", "https://promoter.in.ua/feed/"); } catch (e) {}
+        ctx.showToast("Підставлено https://promoter.in.ua/feed/");
+      };
+    }
+
+    const rssClearDraftsBtn = panel.querySelector("#rssClearDraftsBtn");
+    if (rssClearDraftsBtn) {
+      rssClearDraftsBtn.onclick = () => {
+        const existing = Array.isArray(ctx.state.adminDeals) ? ctx.state.adminDeals : [];
+        const kept = existing.filter((d) => !(
+          d && String(d.syncKey || "").indexOf("rss_w_") === 0 &&
+          d.isPublished === false && d.isLinkApproved === false
+        ));
+        const removed = existing.length - kept.length;
+        const statusEl = panel.querySelector("#rssImportStatus");
+        if (removed <= 0) {
+          if (statusEl) statusEl.textContent = "Прихованих чернеток RSS не знайдено.";
+          return;
+        }
+        ctx.writeJsonStorage("yahalyava_admin_deals", kept);
+        ctx.state.adminDeals = kept;
+        ctx.recomputeDeals();
+        const msg = "Видалено чернеток RSS: " + removed + ". Усі схвалені акції на місці.";
+        if (statusEl) statusEl.textContent = msg;
+        ctx.showToast(msg);
       };
     }
 

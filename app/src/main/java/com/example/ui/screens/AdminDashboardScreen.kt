@@ -1137,6 +1137,7 @@ fun AdminDashboardScreen(
                                 language = language,
                                 existingDeals = deals,
                                 onSaveDeal = onSaveDeal,
+                                onDeleteDeal = onDeleteDeal,
                                 onShowMessage = onShowMessage
                             )
                         }

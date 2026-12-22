@@ -50,6 +50,7 @@ private val ADMIN_QUICK_TOOLS = listOf(
     // Microsoft Clarity (rollback 13-52)
     AdminQuickToolLink("clarity_web", "\uD83D\uDCCA", "Clarity Web", "https://clarity.microsoft.com/projects/view/zx1a2awawi/"),
     AdminQuickToolLink("clarity_app", "\uD83D\uDCF1", "Clarity App", "https://clarity.microsoft.com/projects/view/zx1p995pms/"),
+    AdminQuickToolLink("rss", "\uD83D\uDCE1", "RSS", "https://yahalyva.pp.ua/rss.xml"),
     AdminQuickToolLink("telegram", "\u2708\uFE0F", "@yahalyavaua", "https://t.me/yahalyavaua")
 )
 

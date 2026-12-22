@@ -560,8 +560,31 @@
           <!-- Microsoft Clarity admin links (rollback 13-52) -->
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://clarity.microsoft.com/projects/view/zx1a2awawi/" target="_blank" rel="noopener noreferrer">📊 Clarity Web</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://clarity.microsoft.com/projects/view/zx1p995pms/" target="_blank" rel="noopener noreferrer">📱 Clarity App</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://yahalyva.pp.ua/rss.xml" target="_blank" rel="noopener noreferrer">📡 RSS</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://t.me/yahalyavaua" target="_blank" rel="noopener noreferrer">✈️ @yahalyavaua</a>
         </div>
+      </div>
+
+      <div class="device-guide-box stack-sm" id="adminRssToolsSection">
+        <h3 style="margin:0;">📡 RSS-стрічка та імпорт (з замком)</h3>
+        <p style="margin:0;font-size:0.84em;color:var(--text-muted);">🔒 Усі імпортовані акції отримують <strong>заблоковане посилання</strong> — користувачі не зможуть перейти, доки ви не відредагуєте й не схвалите їх. У вихідний <code>rss.xml</code> неперевірені посилання також не потрапляють.</p>
+        <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="rss.xml" target="_blank" rel="noopener noreferrer">📡 Відкрити наш rss.xml</a>
+          <button class="secondary-btn" id="rssCopyOwnBtn" type="button">📋 Копіювати посилання RSS</button>
+        </div>
+        <div class="form-field">
+          <label for="rssUrlInput">URL зовнішньої RSS/Atom-стрічки</label>
+          <input id="rssUrlInput" type="url" placeholder="https://example.com/feed.xml" value="${st.escapeHtml((function(){ try { return localStorage.getItem("yahalyava_last_rss_url") || ""; } catch (e) { return ""; } })())}" />
+        </div>
+        <div class="form-field">
+          <label for="rssRawXmlInput">Або вставте XML-код стрічки вручну (якщо сайт блокує браузер через CORS)</label>
+          <textarea id="rssRawXmlInput" rows="3" placeholder="&lt;rss&gt;...&lt;/rss&gt;"></textarea>
+        </div>
+        <label class="admin-check-line"><input type="checkbox" id="rssPubLockedChk" /> Одразу показувати в стрічці з замком 🔒 (інакше — схована чернетка)</label>
+        <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+          <button class="primary-btn" id="rssImportBtn" type="button">📥 Імпортувати RSS (з замком)</button>
+        </div>
+        <div id="rssImportStatus" style="font-size:0.86em;color:var(--text-muted);"></div>
       </div>
 
       <div class="device-guide-box stack-sm" id="adminGoogleAdsSection">
@@ -887,6 +910,171 @@
         ctx.render({ refreshUser: false, refreshAdmin: false });
         ui.scheduleAutoPublish();
         ctx.showToast("Налаштування реклами Google збережено!");
+      };
+    }
+
+    const rssCopyOwnBtn = panel.querySelector("#rssCopyOwnBtn");
+    if (rssCopyOwnBtn) {
+      rssCopyOwnBtn.onclick = () => {
+        const ownUrl = "https://yahalyva.pp.ua/rss.xml";
+        if (window.YaHalyavaGuard && typeof window.YaHalyavaGuard.copyPromo === "function") {
+          window.YaHalyavaGuard.copyPromo(ownUrl);
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(ownUrl).catch(() => {});
+        }
+        ctx.showToast("Скопійовано: " + ownUrl);
+      };
+    }
+
+    const rssImportBtn = panel.querySelector("#rssImportBtn");
+    if (rssImportBtn) {
+      rssImportBtn.onclick = () => {
+        const urlEl = panel.querySelector("#rssUrlInput");
+        const xmlEl = panel.querySelector("#rssRawXmlInput");
+        const statusEl = panel.querySelector("#rssImportStatus");
+        const pubLocked = Boolean(panel.querySelector("#rssPubLockedChk") && panel.querySelector("#rssPubLockedChk").checked);
+        const feedUrl = String(urlEl ? urlEl.value : "").trim();
+        const rawXml = String(xmlEl ? xmlEl.value : "").trim();
+
+        const setStatus = (msg) => {
+          if (statusEl) statusEl.textContent = msg;
+        };
+        const stripText = (input, maxLen) => {
+          try {
+            const doc = new DOMParser().parseFromString(String(input || ""), "text/html");
+            const txt = String((doc.body && doc.body.textContent) || "").replace(/\s+/g, " ").trim();
+            return txt.length > maxLen ? txt.slice(0, maxLen).trim() : txt;
+          } catch (_) {
+            return String(input || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLen);
+          }
+        };
+        const safeHttp = (raw) => {
+          const s = String(raw || "").trim();
+          return /^https?:\/\//i.test(s) ? st.normalizeUserUrl(s) : "";
+        };
+        const makeKey = (link, title) => {
+          const base = (String(link || "").toLowerCase() + "|" + String(title || "").toLowerCase());
+          let h = 2166136261;
+          for (let i = 0; i < base.length; i++) {
+            h ^= base.charCodeAt(i);
+            h = (h * 16777619) >>> 0;
+          }
+          return "rss_w_" + h.toString(16);
+        };
+        const detectCat = (text) => {
+          const s = String(text || "").toLowerCase();
+          if (/розіграш|вигра|приз|конкурс|giveaway|gewinn/.test(s)) return "GEWINNSPIELE";
+          if (/тест|огляд|product test/.test(s)) return "PRODUKTTESTS";
+          if (/пробник|зразк|безкоштовн|free|даром|0 грн/.test(s)) return "GRATISPROBEN";
+          return "GUTSCHEINE";
+        };
+        const importFromXml = (xmlText, fallbackBrand) => {
+          const cleanedXml = String(xmlText || "")
+            .replace(/<!DOCTYPE[^>]*>/gi, "")
+            .replace(/<!ENTITY[^>]*>/gi, "");
+          const xmlDoc = new DOMParser().parseFromString(cleanedXml, "application/xml");
+          if (xmlDoc.querySelector("parsererror")) {
+            setStatus("Не вдалося розібрати XML. Перевірте формат RSS/Atom.");
+            return;
+          }
+          const nodes = Array.prototype.slice.call(xmlDoc.querySelectorAll("item, entry")).slice(0, 20);
+          if (!nodes.length) {
+            setStatus("У стрічці не знайдено записів <item> або <entry>.");
+            return;
+          }
+          const existing = Array.isArray(ctx.state.adminDeals) ? ctx.state.adminDeals.slice() : [];
+          const seen = new Set();
+          (ctx.state.allDeals || []).forEach((d) => { if (d && d.syncKey) seen.add(d.syncKey); });
+          existing.forEach((d) => { if (d && d.syncKey) seen.add(d.syncKey); });
+
+          let added = 0;
+          let skipped = 0;
+          nodes.forEach((node, idx) => {
+            const titleNode = node.querySelector("title");
+            const title = stripText(titleNode ? titleNode.textContent : "", 140);
+            if (!title) return;
+            let link = "";
+            const linkNode = node.querySelector("link");
+            if (linkNode) {
+              link = (linkNode.getAttribute("href") || linkNode.textContent || "").trim();
+            }
+            const safeLink = safeHttp(link);
+            const key = makeKey(safeLink, title);
+            if (seen.has(key)) { skipped += 1; return; }
+            seen.add(key);
+
+            const descNode = node.querySelector("description, summary, content");
+            const rawDesc = descNode ? descNode.textContent : "";
+            const cleanBody = stripText(rawDesc, 1200);
+            const summary = cleanBody.length > 180 ? (cleanBody.slice(0, 177).trim() + "...") : (cleanBody || "Імпортовано з RSS — очікує редагування адміном.");
+            let imgUrl = "";
+            const mediaNode = node.querySelector("enclosure[url]");
+            if (mediaNode && (!mediaNode.getAttribute("type") || /^image\//i.test(mediaNode.getAttribute("type")))) {
+              imgUrl = safeHttp(mediaNode.getAttribute("url"));
+            }
+            existing.unshift({
+              syncKey: key,
+              title: title,
+              brandName: fallbackBrand || "RSS Source",
+              category: detectCat(title + " " + cleanBody),
+              badge: idx === 0 ? "NEU" : "TOP",
+              promoCode: "",
+              expiresAtLabel: "На перевірці",
+              targetUrl: safeLink || "",
+              previousTargetUrl: "",
+              isLinkApproved: false,
+              imageUri: imgUrl || "drawable:img_deal_samples",
+              summary: summary,
+              description: cleanBody || title,
+              isFeatured: false,
+              isPublished: pubLocked,
+              createdAt: Date.now() - (idx * 1000)
+            });
+            added += 1;
+          });
+          if (added === 0) {
+            setStatus("Нових акцій не знайдено (дублів пропущено: " + skipped + ").");
+            return;
+          }
+          const ok = ctx.writeJsonStorage("yahalyava_admin_deals", existing);
+          if (ok === false) {
+            setStatus("Пам'ять браузера переповнена — очистіть старі чернетки.");
+            return;
+          }
+          ctx.state.adminDeals = existing;
+          ctx.recomputeDeals();
+          if (xmlEl) xmlEl.value = "";
+          const msg = "Готово! Додано " + added + " нових (дублів: " + skipped + "). Усі посилання заблоковано — відредагуйте у вкладці «Матеріали».";
+          setStatus(msg);
+          ctx.showToast(msg);
+        };
+
+        if (rawXml) {
+          importFromXml(rawXml, "RSS Source");
+          return;
+        }
+        const safeFeed = safeHttp(feedUrl);
+        if (!safeFeed) {
+          setStatus("Введіть https:// посилання або вставте XML-код стрічки.");
+          return;
+        }
+        try { localStorage.setItem("yahalyava_last_rss_url", safeFeed); } catch (e) {}
+        let host = "RSS Source";
+        try { host = new URL(safeFeed).hostname.replace(/^www\./i, ""); } catch (e) {}
+        rssImportBtn.disabled = true;
+        setStatus("Завантажую RSS...");
+        fetch(safeFeed)
+          .then((res) => {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.text();
+          })
+          .then((txt) => importFromXml(txt, host))
+          .catch(() => {
+            setStatus("Сайт не дозволив браузеру читати RSS напряму (CORS). Відкрийте посилання, скопіюйте XML і вставте у поле вище — або імпортуйте через Android-додаток!");
+          })
+          .finally(() => {
+            rssImportBtn.disabled = false;
+          });
       };
     }
   }

@@ -120,6 +120,7 @@ import com.example.ui.PortalText
 import com.example.data.model.AdFeedConfig
 import com.example.ui.components.AdminFeedbackReviewTab
 import com.example.ui.components.CustomIconOrEmoji
+import com.example.ui.components.AdminQuickToolsCard
 import com.example.ui.components.GoogleAdSettingsCard
 import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
@@ -1124,6 +1125,10 @@ fun AdminDashboardScreen(
                                 language = language,
                                 onSaveConfig = onSaveAdFeedConfig
                             )
+                        }
+
+                        item(key = "admin_quick_tools_card") {
+                            AdminQuickToolsCard(language = language)
                         }
 
                         item(key = "fcm_realtime_dispatch_card") {

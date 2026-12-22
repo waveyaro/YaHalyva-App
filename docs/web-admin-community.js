@@ -545,6 +545,19 @@
         <div id="ghPublishStatus" style="font-size:0.86em;"></div>
       </div>
 
+      <div class="device-guide-box stack-sm" id="adminQuickToolsSection">
+        <h3 style="margin:0;">🧰 Інструменти адміна</h3>
+        <p style="margin:0;font-size:0.84em;color:var(--text-muted);">Рекомендований розмір банера: <strong>1200×630</strong> (JPG / WebP до 300 КБ). Видно лише адміну.</p>
+        <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.canva.com/" target="_blank" rel="noopener noreferrer">🎨 Canva</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://squoosh.app/" target="_blank" rel="noopener noreferrer">⚡ Squoosh</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.remove.bg/" target="_blank" rel="noopener noreferrer">✂️ Remove.bg</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">🔎 Search Console</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://dashboard.uptimerobot.com/monitors" target="_blank" rel="noopener noreferrer">🟢 UptimeRobot</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://t.me/yahalyavaua" target="_blank" rel="noopener noreferrer">✈️ @yahalyavaua</a>
+        </div>
+      </div>
+
       <div class="device-guide-box stack-sm" id="adminGoogleAdsSection">
         <h3 style="margin:0;">📢 Реклама Google (AdSense / AdMob)</h3>
         <label class="admin-check-line"><input type="checkbox" id="gaEnabledChk" ${adCfg.googleAdsEnabled ? "checked" : ""} /> Показувати рекламу Google у стрічці та деталях</label>

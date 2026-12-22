@@ -52,25 +52,15 @@ private fun isRunningOnEmulator(): Boolean {
 }
 
 /**
- * Blocks OS-level screenshots, screen recording, and capture apps via FLAG_SECURE
- * for regular users on real phones, automatically unlocking for authenticated Admins
- * and skipping the window flag on emulators so the streaming preview remains visible.
+ * Keeps FLAG_SECURE cleared so Microsoft Clarity session replays work cleanly and
+ * users can share screenshots stamped with the diagonal yahalyva.pp.ua watermark.
+ * (FLAG_SECURE disabled for Clarity — rollback 13-52)
  */
 @Composable
 fun ContentProtectionFlagEffect(isAdminAuthenticated: Boolean) {
     val context = LocalContext.current
-    val shouldProtect = remember(isAdminAuthenticated) {
-        !isAdminAuthenticated && !isRunningOnEmulator()
-    }
-    DisposableEffect(context, shouldProtect) {
-        val window = context.findActivity()?.window
-        if (window != null) {
-            if (shouldProtect) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            }
-        }
+    DisposableEffect(context, isAdminAuthenticated) {
+        context.findActivity()?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { }
     }
 }

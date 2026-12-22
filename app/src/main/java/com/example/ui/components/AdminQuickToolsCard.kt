@@ -47,6 +47,9 @@ private val ADMIN_QUICK_TOOLS = listOf(
     AdminQuickToolLink("search_console", "\uD83D\uDD0E", "Search Console", "https://search.google.com/search-console"),
     AdminQuickToolLink("bing_webmaster", "\uD83C\uDF10", "Bing Webmaster", "https://www.bing.com/webmasters"),
     AdminQuickToolLink("uptimerobot", "\uD83D\uDFE2", "UptimeRobot", "https://dashboard.uptimerobot.com/monitors"),
+    // Microsoft Clarity (rollback 13-52)
+    AdminQuickToolLink("clarity_web", "\uD83D\uDCCA", "Clarity Web", "https://clarity.microsoft.com/projects/view/zx1a2awawi/"),
+    AdminQuickToolLink("clarity_app", "\uD83D\uDCF1", "Clarity App", "https://clarity.microsoft.com/projects/view/zx1p995pms/"),
     AdminQuickToolLink("telegram", "\u2708\uFE0F", "@yahalyavaua", "https://t.me/yahalyavaua")
 )
 

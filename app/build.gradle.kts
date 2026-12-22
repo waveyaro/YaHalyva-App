@@ -129,6 +129,8 @@ dependencies {
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
   implementation(libs.play.services.ads)
+  // Microsoft Clarity Android (rollback 13-52)
+  implementation(libs.microsoft.clarity.compose)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)

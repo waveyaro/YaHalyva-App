@@ -132,6 +132,9 @@ import com.example.ui.screens.UserCabinetScreen
 import com.example.ui.theme.YaHalyavaTheme
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.microsoft.clarity.Clarity
+import com.microsoft.clarity.ClarityConfig
+import com.microsoft.clarity.models.LogLevel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
@@ -167,6 +170,14 @@ class MainActivity : ComponentActivity() {
         YaHalyavaApplication.logStartupStage("app_check_done")
         runCatching { YaHalyavaNotificationHelper.ensureNotificationChannels(this) }
             .onFailure { YaHalyavaApplication.recordNonFatal("ensureNotificationChannels", it) }
+        // Microsoft Clarity Android (rollback 13-52)
+        runCatching {
+            val clarityConfig = ClarityConfig(
+                projectId = "zx1p995pms",
+                logLevel = LogLevel.None
+            )
+            Clarity.initialize(applicationContext, clarityConfig)
+        }.onFailure { YaHalyavaApplication.recordNonFatal("clarityInit", it) }
         runCatching { enableEdgeToEdge() }
             .onFailure { YaHalyavaApplication.recordNonFatal("enableEdgeToEdge", it) }
         handleNotificationIntent(intent)

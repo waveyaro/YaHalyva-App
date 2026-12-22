@@ -405,9 +405,21 @@ fun buildLegalPageContent(type: LegalDocType, lang: PortalLanguage): LegalPageCo
                     "Google nutzt Werbe-Cookies. Personalisierung kannst du jederzeit unter adssettings.google.com abschalten."
                 )
             ),
+            // Microsoft Clarity disclosure (rollback 13-52)
+            LegalCardData(
+                emoji = "\uD83D\uDCCA",
+                title = t(lang, "3. Аналітика зручності (Microsoft Clarity)", "3. Аналитика удобства (Microsoft Clarity)", "3. UX Analytics (Microsoft Clarity)", "3. Nutzungsanalyse (Microsoft Clarity)"),
+                body = t(
+                    lang,
+                    "На сайті та в додатку використовується Microsoft Clarity для теплових карт і знеособленої аналітики взаємодій. Поля введення та конфіденційні дані автоматично маскуються.",
+                    "На сайте и в приложении используется Microsoft Clarity для тепловых карт и обезличенной аналитики взаимодействий. Поля ввода и личные данные автоматически маскируются.",
+                    "Both the website and app use Microsoft Clarity for heatmaps and anonymized interaction analytics. Input fields and sensitive content are masked automatically.",
+                    "Website und App nutzen Microsoft Clarity für Heatmaps und anonymisierte Interaktionsanalysen. Eingabefelder und sensible Inhalte werden automatisch maskiert."
+                )
+            ),
             LegalCardData(
                 emoji = "\uD83D\uDD17",
-                title = t(lang, "3. Партнерські переходи", "3. Партнёрские переходы", "3. Affiliate links", "3. Partnerlinks"),
+                title = t(lang, "4. Партнерські переходи", "4. Партнёрские переходы", "4. Affiliate links", "4. Partnerlinks"),
                 body = t(
                     lang,
                     "Деякі посилання ведуть на магазини та CPA-мережі. На їхніх сторінках діють власні політики конфіденційності.",
@@ -418,7 +430,7 @@ fun buildLegalPageContent(type: LegalDocType, lang: PortalLanguage): LegalPageCo
             ),
             LegalCardData(
                 emoji = "\uD83D\uDCE7",
-                title = t(lang, "4. Контакт і видалення", "4. Контакт и удаление", "4. Contact & deletion", "4. Kontakt & Löschung"),
+                title = t(lang, "5. Контакт і видалення", "5. Контакт и удаление", "5. Contact & deletion", "5. Kontakt & Löschung"),
                 body = t(
                     lang,
                     "З усіх питань приватності пишіть на waveyaro@gmail.com — відповідаємо без роботів.",

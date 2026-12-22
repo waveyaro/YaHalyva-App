@@ -1063,14 +1063,113 @@
         try { host = new URL(safeFeed).hostname.replace(/^www\./i, ""); } catch (e) {}
         rssImportBtn.disabled = true;
         setStatus("Завантажую RSS...");
-        fetch(safeFeed)
+        const saveImportedEntries = (entries, fallbackBrand) => {
+          const existing = Array.isArray(ctx.state.adminDeals) ? ctx.state.adminDeals.slice() : [];
+          const seen = new Set();
+          (ctx.state.allDeals || []).forEach((d) => { if (d && d.syncKey) seen.add(d.syncKey); });
+          existing.forEach((d) => { if (d && d.syncKey) seen.add(d.syncKey); });
+
+          let added = 0;
+          let skipped = 0;
+          entries.slice(0, 20).forEach((e, idx) => {
+            const title = stripText(e.title, 140);
+            if (!title) return;
+            const safeLink = safeHttp(e.link);
+            const key = makeKey(safeLink, title);
+            if (seen.has(key)) { skipped += 1; return; }
+            seen.add(key);
+
+            const cleanBody = stripText(e.description, 1200);
+            const summary = cleanBody.length > 180 ? (cleanBody.slice(0, 177).trim() + "...") : (cleanBody || "Імпортовано з RSS — очікує редагування адміном.");
+            const imgUrl = safeHttp(e.imageUrl);
+            existing.unshift({
+              syncKey: key,
+              title: title,
+              brandName: fallbackBrand || "RSS Source",
+              category: detectCat(title + " " + cleanBody),
+              badge: idx === 0 ? "NEU" : "TOP",
+              promoCode: "",
+              expiresAtLabel: "На перевірці",
+              targetUrl: safeLink || "",
+              previousTargetUrl: "",
+              isLinkApproved: false,
+              imageUri: imgUrl || "drawable:img_deal_samples",
+              summary: summary,
+              description: cleanBody || title,
+              isFeatured: false,
+              isPublished: pubLocked,
+              createdAt: Date.now() - (idx * 1000)
+            });
+            added += 1;
+          });
+          if (added === 0) {
+            setStatus("Нових акцій не знайдено (дублів пропущено: " + skipped + ").");
+            return true;
+          }
+          const ok = ctx.writeJsonStorage("yahalyava_admin_deals", existing);
+          if (ok === false) {
+            setStatus("Пам'ять браузера переповнена — очистіть старі чернетки.");
+            return false;
+          }
+          ctx.state.adminDeals = existing;
+          ctx.recomputeDeals();
+          if (xmlEl) xmlEl.value = "";
+          const msg = "Готово! Додано " + added + " нових (дублів: " + skipped + "). Усі посилання заблоковано — відредагуйте у вкладці «Матеріали».";
+          setStatus(msg);
+          ctx.showToast(msg);
+          return true;
+        };
+
+        const importFromRssJson = (payload, fallbackBrand) => {
+          if (!payload || !Array.isArray(payload.items) || !payload.items.length) {
+            return false;
+          }
+          const mapped = payload.items.map((it) => ({
+            title: it && it.title,
+            link: it && it.link,
+            description: (it && (it.description || it.content)) || "",
+            imageUrl: (it && (it.thumbnail || (it.enclosure && it.enclosure.link))) || ""
+          }));
+          saveImportedEntries(mapped, fallbackBrand);
+          return true;
+        };
+
+        fetch(safeFeed, { credentials: "omit" })
           .then((res) => {
             if (!res.ok) throw new Error("HTTP " + res.status);
             return res.text();
           })
-          .then((txt) => importFromXml(txt, host))
+          .then((txt) => {
+            if (!/<(?:item|entry)\b/i.test(txt)) throw new Error("Not XML");
+            importFromXml(txt, host);
+          })
           .catch(() => {
-            setStatus("Сайт не дозволив браузеру читати RSS напряму (CORS). Відкрийте посилання, скопіюйте XML і вставте у поле вище — або імпортуйте через Android-додаток!");
+            setStatus("Браузер обмежений CORS — пробую безпечний RSS-міст...");
+            const encoded = encodeURIComponent(safeFeed);
+            return fetch("https://api.allorigins.win/raw?url=" + encoded, { credentials: "omit" })
+              .then((res) => {
+                if (!res.ok) throw new Error("Proxy HTTP " + res.status);
+                return res.text();
+              })
+              .then((txt) => {
+                if (!/<(?:item|entry)\b/i.test(txt)) throw new Error("Proxy non-XML");
+                importFromXml(txt, host);
+              })
+              .catch(() => {
+                return fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encoded, { credentials: "omit" })
+                  .then((res) => {
+                    if (!res.ok) throw new Error("JSON proxy HTTP " + res.status);
+                    return res.json();
+                  })
+                  .then((data) => {
+                    if (!importFromRssJson(data, host)) {
+                      throw new Error("Empty feed");
+                    }
+                  });
+              });
+          })
+          .catch(() => {
+            setStatus("Не вдалося завантажити стрічку автоматично. Відкрийте посилання, скопіюйте XML і вставте у поле вище — або імпортуйте через Android-додаток!");
           })
           .finally(() => {
             rssImportBtn.disabled = false;

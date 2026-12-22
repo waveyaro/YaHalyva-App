@@ -560,6 +560,7 @@
           <!-- Microsoft Clarity admin links (rollback 13-52) -->
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://clarity.microsoft.com/projects/view/zx1a2awawi/" target="_blank" rel="noopener noreferrer">📊 Clarity Web</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://clarity.microsoft.com/projects/view/zx1p995pms/" target="_blank" rel="noopener noreferrer">📱 Clarity App</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener noreferrer">☁️ Cloudflare</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://yahalyva.pp.ua/rss.xml" target="_blank" rel="noopener noreferrer">📡 RSS</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://t.me/yahalyavaua" target="_blank" rel="noopener noreferrer">✈️ @yahalyavaua</a>
         </div>

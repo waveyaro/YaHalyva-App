@@ -1,0 +1,434 @@
+package com.example.data.local
+
+import android.content.Context
+import com.example.data.model.YaTechAvailability
+import com.example.data.model.YaTechBrand
+import com.example.data.model.YaTechBrandGuard
+import com.example.data.model.YaTechCatalogSnapshot
+import com.example.data.model.YaTechCategory
+import com.example.data.model.YaTechProduct
+import com.example.data.model.YaTechSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class YaTechSyncResult(
+    val ok: Boolean,
+    val addedCount: Int,
+    val message: String
+)
+
+/**
+ * Fully isolated JSON-file repository for the YaTech partner catalog.
+ * Does NOT touch Room DB schema, deals feed, or Humanitarian Aid data,
+ * guaranteeing safe operation and instant rollback if ever needed.
+ */
+class YaTechRepository(private val context: Context) {
+    private val catalogFile = File(context.filesDir, "yatech_catalog_local.json")
+    private val settingsFile = File(context.filesDir, "yatech_settings_local.json")
+
+    private val _catalog = MutableStateFlow(YaTechCatalogSnapshot())
+    val catalog: StateFlow<YaTechCatalogSnapshot> = _catalog.asStateFlow()
+
+    private val _settings = MutableStateFlow(YaTechSettings())
+    val settings: StateFlow<YaTechSettings> = _settings.asStateFlow()
+
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+
+    init {
+        _settings.value = loadSettingsFromDisk()
+        val disk = loadCatalogFromDisk()
+        if (disk.products.isNotEmpty() || disk.categories.isNotEmpty()) {
+            _catalog.value = disk
+        } else {
+            val bundled = loadBundledAssetCatalog()
+            _catalog.value = bundled
+            saveCatalogToDisk(bundled)
+        }
+    }
+
+    suspend fun syncFromRemote(): YaTechSyncResult = withContext(Dispatchers.IO) {
+        if (_isSyncing.value) {
+            return@withContext YaTechSyncResult(false, 0, "Оновлення вже виконується...")
+        }
+        _isSyncing.value = true
+        try {
+            val url = "$REMOTE_CATALOG_URL?t=${System.currentTimeMillis()}"
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "YaHalyava-Android/2.0")
+                setRequestProperty("Accept", "application/json")
+            }
+            val body = try {
+                if (conn.responseCode !in 200..299) {
+                    throw IllegalStateException("HTTP ${conn.responseCode}")
+                }
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+            val remote = parseCatalogJson(body)
+            val (merged, added) = mergeCatalog(_catalog.value, remote, _settings.value)
+            _catalog.value = merged
+            saveCatalogToDisk(merged)
+            val msg = if (added > 0) {
+                "YaTech оновлено: додано $added нових позицій"
+            } else {
+                "Каталог YaTech актуальний (${merged.products.size} товарів)"
+            }
+            YaTechSyncResult(true, added, msg)
+        } catch (err: Throwable) {
+            val count = _catalog.value.products.size
+            val msg = if (count > 0) {
+                "Офлайн-режим: показано локальний каталог ($count товарів)"
+            } else {
+                "Не вдалося оновити каталог: ${err.message ?: "мережа недоступна"}"
+            }
+            YaTechSyncResult(false, 0, msg)
+        } finally {
+            _isSyncing.value = false
+        }
+    }
+
+    suspend fun saveSettings(next: YaTechSettings) = withContext(Dispatchers.IO) {
+        val clean = next.copy(
+            markupPercent = next.markupPercent.coerceIn(-50, 300),
+            orderTelegram = next.orderTelegram.trim().trimStart('@'),
+            orderPhone = next.orderPhone.trim(),
+            orderNote = YaTechBrandGuard.scrub(next.orderNote)
+        )
+        _settings.value = clean
+        saveSettingsToDisk(clean)
+    }
+
+    suspend fun upsertProduct(product: YaTechProduct) = withContext(Dispatchers.IO) {
+        val cleaned = product.copy(
+            id = product.id.ifBlank { "yt_man_${System.currentTimeMillis()}" },
+            sku = YaTechBrandGuard.scrub(product.sku),
+            title = YaTechBrandGuard.scrub(product.title),
+            brandName = YaTechBrandGuard.scrub(product.brandName).ifBlank { "YaTech" },
+            summary = YaTechBrandGuard.scrub(product.summary),
+            description = YaTechBrandGuard.scrub(product.description),
+            imageUrl = YaTechBrandGuard.safeImageUrl(product.imageUrl)
+        )
+        val cur = _catalog.value
+        val existingIdx = cur.products.indexOfFirst { it.id == cleaned.id }
+        val updatedList = cur.products.toMutableList().apply {
+            if (existingIdx >= 0) this[existingIdx] = cleaned else add(0, cleaned)
+        }
+        val next = cur.copy(products = updatedList)
+        _catalog.value = next
+        saveCatalogToDisk(next)
+    }
+
+    suspend fun deleteProduct(productId: String) = withContext(Dispatchers.IO) {
+        val cur = _catalog.value
+        val next = cur.copy(products = cur.products.filterNot { it.id == productId })
+        _catalog.value = next
+        saveCatalogToDisk(next)
+    }
+
+    suspend fun approveAllProducts() = withContext(Dispatchers.IO) {
+        val cur = _catalog.value
+        val next = cur.copy(
+            products = cur.products.map { it.copy(isPublished = true, isLinkApproved = true) }
+        )
+        _catalog.value = next
+        saveCatalogToDisk(next)
+    }
+
+    suspend fun upsertCategory(category: YaTechCategory) = withContext(Dispatchers.IO) {
+        val clean = category.copy(
+            id = category.id.ifBlank { "cat_${System.currentTimeMillis()}" },
+            nameUk = YaTechBrandGuard.scrub(category.nameUk),
+            nameRu = YaTechBrandGuard.scrub(category.nameRu),
+            nameEn = YaTechBrandGuard.scrub(category.nameEn),
+            taglineUk = YaTechBrandGuard.scrub(category.taglineUk),
+            emoji = category.emoji.trim().ifBlank { "⚡" }
+        )
+        val cur = _catalog.value
+        val idx = cur.categories.indexOfFirst { it.id == clean.id }
+        val list = cur.categories.toMutableList().apply {
+            if (idx >= 0) this[idx] = clean else add(clean)
+        }.sortedBy { it.sortOrder }
+        val next = cur.copy(categories = list)
+        _catalog.value = next
+        saveCatalogToDisk(next)
+    }
+
+    suspend fun deleteCategory(categoryId: String) = withContext(Dispatchers.IO) {
+        val cur = _catalog.value
+        val next = cur.copy(categories = cur.categories.filterNot { it.id == categoryId })
+        _catalog.value = next
+        saveCatalogToDisk(next)
+    }
+
+    suspend fun upsertBrand(brand: YaTechBrand) = withContext(Dispatchers.IO) {
+        val clean = brand.copy(
+            id = brand.id.ifBlank { "br_${System.currentTimeMillis()}" },
+            name = YaTechBrandGuard.scrub(brand.name),
+            noteUk = YaTechBrandGuard.scrub(brand.noteUk)
+        )
+        val cur = _catalog.value
+        val idx = cur.brands.indexOfFirst { it.id == clean.id }
+        val list = cur.brands.toMutableList().apply {
+            if (idx >= 0) this[idx] = clean else add(clean)
+        }
+        val next = cur.copy(brands = list)
+        _catalog.value = next
+        saveCatalogToDisk(next)
+    }
+
+    suspend fun deleteBrand(brandId: String) = withContext(Dispatchers.IO) {
+        val cur = _catalog.value
+        val next = cur.copy(brands = cur.brands.filterNot { it.id == brandId })
+        _catalog.value = next
+        saveCatalogToDisk(next)
+    }
+
+    private fun mergeCatalog(
+        current: YaTechCatalogSnapshot,
+        remote: YaTechCatalogSnapshot,
+        settings: YaTechSettings
+    ): Pair<YaTechCatalogSnapshot, Int> {
+        val catMap = linkedMapOf<String, YaTechCategory>()
+        current.categories.forEach { catMap[it.id] = it }
+        remote.categories.forEach { if (!catMap.containsKey(it.id)) catMap[it.id] = it }
+
+        val brandMap = linkedMapOf<String, YaTechBrand>()
+        current.brands.forEach { brandMap[it.id] = it }
+        remote.brands.forEach { if (!brandMap.containsKey(it.id)) brandMap[it.id] = it }
+
+        val prodMap = linkedMapOf<String, YaTechProduct>()
+        current.products.forEach { prodMap[it.id] = it }
+        var added = 0
+        remote.products.forEach { rp ->
+            if (!prodMap.containsKey(rp.id)) {
+                added++
+                val isAuto = rp.origin.equals("AUTO", ignoreCase = true)
+                prodMap[rp.id] = rp.copy(
+                    isPublished = if (isAuto && settings.draftUntilApproved) false else rp.isPublished,
+                    isLinkApproved = if (isAuto) false else rp.isLinkApproved
+                )
+            }
+        }
+
+        val merged = YaTechCatalogSnapshot(
+            storeName = "YaTech",
+            sellerLabel = "YaTech • Партнер YaHalyava",
+            updatedAt = remote.updatedAt.ifBlank { current.updatedAt },
+            syncMode = remote.syncMode.ifBlank { "SYNCED" },
+            categories = catMap.values.sortedBy { it.sortOrder },
+            brands = brandMap.values.toList(),
+            products = prodMap.values.toList()
+        )
+        return merged to added
+    }
+
+    private fun loadBundledAssetCatalog(): YaTechCatalogSnapshot = runCatching {
+        context.assets.open(ASSET_FILE_NAME).bufferedReader(Charsets.UTF_8).use { parseCatalogJson(it.readText()) }
+    }.getOrDefault(YaTechCatalogSnapshot())
+
+    private fun loadCatalogFromDisk(): YaTechCatalogSnapshot = runCatching {
+        if (!catalogFile.exists()) return YaTechCatalogSnapshot()
+        parseCatalogJson(catalogFile.readText(Charsets.UTF_8))
+    }.getOrDefault(YaTechCatalogSnapshot())
+
+    private fun saveCatalogToDisk(snapshot: YaTechCatalogSnapshot) {
+        runCatching {
+            val tmp = File(context.filesDir, "${catalogFile.name}.tmp")
+            tmp.writeText(serializeCatalog(snapshot), Charsets.UTF_8)
+            tmp.renameTo(catalogFile)
+        }
+    }
+
+    private fun loadSettingsFromDisk(): YaTechSettings = runCatching {
+        if (!settingsFile.exists()) return YaTechSettings()
+        val obj = JSONObject(settingsFile.readText(Charsets.UTF_8))
+        YaTechSettings(
+            isEnabled = obj.optBoolean("isEnabled", true),
+            showPrices = obj.optBoolean("showPrices", true),
+            markupPercent = obj.optInt("markupPercent", 0).coerceIn(-50, 300),
+            orderTelegram = obj.optString("orderTelegram", "yahalyavaua").trimStart('@'),
+            orderPhone = obj.optString("orderPhone", ""),
+            orderNote = YaTechBrandGuard.scrub(
+                obj.optString("orderNote", "Офіційний партнерський підбір YaTech • гарантія та консультація")
+            ),
+            draftUntilApproved = obj.optBoolean("draftUntilApproved", true)
+        )
+    }.getOrDefault(YaTechSettings())
+
+    private fun saveSettingsToDisk(s: YaTechSettings) {
+        runCatching {
+            val obj = JSONObject().apply {
+                put("isEnabled", s.isEnabled)
+                put("showPrices", s.showPrices)
+                put("markupPercent", s.markupPercent)
+                put("orderTelegram", s.orderTelegram)
+                put("orderPhone", s.orderPhone)
+                put("orderNote", s.orderNote)
+                put("draftUntilApproved", s.draftUntilApproved)
+            }
+            val tmp = File(context.filesDir, "${settingsFile.name}.tmp")
+            tmp.writeText(obj.toString(2), Charsets.UTF_8)
+            tmp.renameTo(settingsFile)
+        }
+    }
+
+    private fun parseCatalogJson(raw: String): YaTechCatalogSnapshot {
+        val root = JSONObject(raw)
+        val cats = mutableListOf<YaTechCategory>()
+        val catArr = root.optJSONArray("categories") ?: JSONArray()
+        for (i in 0 until catArr.length()) {
+            val c = catArr.optJSONObject(i) ?: continue
+            val id = c.optString("id", "").trim()
+            if (id.isBlank()) continue
+            cats += YaTechCategory(
+                id = id,
+                nameUk = YaTechBrandGuard.scrub(c.optString("nameUk", c.optString("nameRu", id))),
+                nameRu = YaTechBrandGuard.scrub(c.optString("nameRu", "")),
+                nameEn = YaTechBrandGuard.scrub(c.optString("nameEn", "")),
+                emoji = c.optString("emoji", "⚡").ifBlank { "⚡" },
+                taglineUk = YaTechBrandGuard.scrub(c.optString("taglineUk", "")),
+                sortOrder = c.optInt("sortOrder", i + 1),
+                visible = c.optBoolean("visible", true)
+            )
+        }
+
+        val brands = mutableListOf<YaTechBrand>()
+        val brandArr = root.optJSONArray("brands") ?: JSONArray()
+        for (i in 0 until brandArr.length()) {
+            val b = brandArr.optJSONObject(i) ?: continue
+            val id = b.optString("id", "").trim()
+            if (id.isBlank()) continue
+            val catIds = mutableListOf<String>()
+            val cArr = b.optJSONArray("categories") ?: JSONArray()
+            for (j in 0 until cArr.length()) {
+                val cid = cArr.optString(j, "").trim()
+                if (cid.isNotBlank()) catIds += cid
+            }
+            brands += YaTechBrand(
+                id = id,
+                name = YaTechBrandGuard.scrub(b.optString("name", id)),
+                categories = catIds,
+                noteUk = YaTechBrandGuard.scrub(b.optString("noteUk", "")),
+                visible = b.optBoolean("visible", true)
+            )
+        }
+
+        val products = mutableListOf<YaTechProduct>()
+        val prodArr = root.optJSONArray("products") ?: JSONArray()
+        for (i in 0 until prodArr.length()) {
+            val p = prodArr.optJSONObject(i) ?: continue
+            val title = YaTechBrandGuard.scrub(p.optString("title", ""))
+            if (title.isBlank()) continue
+            val rawPrice = if (p.has("priceUah") && !p.isNull("priceUah")) p.optInt("priceUah", 0) else 0
+            products += YaTechProduct(
+                id = p.optString("id", "yt_${title.hashCode()}").ifBlank { "yt_${title.hashCode()}" },
+                sku = YaTechBrandGuard.scrub(p.optString("sku", "")),
+                title = title,
+                categoryId = p.optString("categoryId", "video").ifBlank { "video" },
+                brandId = p.optString("brandId", "partner").ifBlank { "partner" },
+                brandName = YaTechBrandGuard.scrub(p.optString("brandName", "YaTech")).ifBlank { "YaTech" },
+                priceUah = rawPrice.takeIf { it > 0 },
+                currency = "UAH",
+                availability = YaTechAvailability.fromCode(p.optString("availability", "ASK")),
+                summary = YaTechBrandGuard.scrub(p.optString("summary", "")),
+                description = YaTechBrandGuard.scrub(p.optString("description", "")),
+                imageUrl = YaTechBrandGuard.safeImageUrl(p.optString("imageUrl", "")),
+                origin = p.optString("origin", "CURATED"),
+                isPublished = p.optBoolean("isPublished", true),
+                isLinkApproved = p.optBoolean("isLinkApproved", false),
+                isFeatured = p.optBoolean("isFeatured", false)
+            )
+        }
+
+        return YaTechCatalogSnapshot(
+            storeName = "YaTech",
+            sellerLabel = "YaTech • Партнер YaHalyava",
+            updatedAt = root.optString("updatedAt", ""),
+            syncMode = root.optString("syncMode", "LOCAL"),
+            categories = cats.sortedBy { it.sortOrder },
+            brands = brands,
+            products = products
+        )
+    }
+
+    private fun serializeCatalog(s: YaTechCatalogSnapshot): String {
+        val root = JSONObject()
+        root.put("schemaVersion", 1)
+        root.put("storeName", "YaTech")
+        root.put("sellerLabel", "YaTech • Партнер YaHalyava")
+        root.put("updatedAt", s.updatedAt)
+        root.put("syncMode", s.syncMode)
+
+        val cats = JSONArray()
+        s.categories.forEach { c ->
+            cats.put(JSONObject().apply {
+                put("id", c.id)
+                put("nameUk", c.nameUk)
+                put("nameRu", c.nameRu)
+                put("nameEn", c.nameEn)
+                put("emoji", c.emoji)
+                put("taglineUk", c.taglineUk)
+                put("sortOrder", c.sortOrder)
+                put("visible", c.visible)
+            })
+        }
+        root.put("categories", cats)
+
+        val brands = JSONArray()
+        s.brands.forEach { b ->
+            val bCats = JSONArray()
+            b.categories.forEach { bCats.put(it) }
+            brands.put(JSONObject().apply {
+                put("id", b.id)
+                put("name", b.name)
+                put("categories", bCats)
+                put("noteUk", b.noteUk)
+                put("visible", b.visible)
+            })
+        }
+        root.put("brands", brands)
+
+        val prods = JSONArray()
+        s.products.forEach { p ->
+            prods.put(JSONObject().apply {
+                put("id", p.id)
+                put("sku", p.sku)
+                put("title", p.title)
+                put("categoryId", p.categoryId)
+                put("brandId", p.brandId)
+                put("brandName", p.brandName)
+                put("priceUah", p.priceUah ?: JSONObject.NULL)
+                put("currency", "UAH")
+                put("availability", p.availability.code)
+                put("summary", p.summary)
+                put("description", p.description)
+                put("imageUrl", p.imageUrl)
+                put("origin", p.origin)
+                put("isPublished", p.isPublished)
+                put("isLinkApproved", p.isLinkApproved)
+                put("isFeatured", p.isFeatured)
+            })
+        }
+        root.put("products", prods)
+        return YaTechBrandGuard.scrub(root.toString(2))
+    }
+
+    companion object {
+        private const val ASSET_FILE_NAME = "yatech-catalog.json"
+        private const val REMOTE_CATALOG_URL = "https://yahalyva.pp.ua/yatech-catalog.json"
+    }
+}

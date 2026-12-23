@@ -148,6 +148,8 @@ fun PortalHomeScreen(
     onOpenHunterQuiz: () -> Unit = {},
     onOpenAiAssistant: () -> Unit = {},
     onOpenHumanitarianAid: () -> Unit = {},
+    showYaTechButton: Boolean = true,
+    onOpenYaTech: () -> Unit = {},
     isAutoUpdateEnabled: Boolean = true,
     onToggleAutoUpdate: (Boolean) -> Unit = {},
     adFeedConfig: AdFeedConfig = AdFeedConfig()
@@ -464,6 +466,45 @@ fun PortalHomeScreen(
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             maxLines = 1
                         )
+                    }
+                }
+            }
+
+            if (showYaTechButton) {
+                item(key = "yatech_home_button") {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = hPad)
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenYaTech)
+                            .testTag("open_yatech_home_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "⚡ YaTech • каталог техніки та бренди",
+                                    de = "⚡ YaTech • Technik-Katalog & Marken",
+                                    en = "⚡ YaTech • tech catalog & brands",
+                                    he = "⚡ YaTech • קטלוג טכנולוגיה",
+                                    fr = "⚡ YaTech • catalogue tech",
+                                    ru = "⚡ YaTech • каталог техники и бренды"
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }

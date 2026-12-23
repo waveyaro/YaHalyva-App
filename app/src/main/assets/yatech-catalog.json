@@ -1,0 +1,667 @@
+{
+  "schemaVersion": 1,
+  "storeName": "YaTech",
+  "sellerLabel": "YaTech • Партнер YaHalyava",
+  "updatedAt": "2026-12-23T17:44:40.004Z",
+  "syncMode": "CURATED_FALLBACK",
+  "autoCollectedCount": 0,
+  "categories": [
+    {
+      "id": "video",
+      "nameUk": "Відеоспостереження",
+      "nameRu": "Видеонаблюдение",
+      "nameEn": "Video Surveillance",
+      "emoji": "📹",
+      "taglineUk": "Щоб навіть кіт сусіда не прослизнув непоміченим",
+      "sortOrder": 1,
+      "visible": true
+    },
+    {
+      "id": "energy",
+      "nameUk": "Енергетика та автономність",
+      "nameRu": "Энергетика и питание",
+      "nameEn": "Energy & Backup",
+      "emoji": "⚡",
+      "taglineUk": "Інвертори, акумулятори й сонце — блэкаути відпочивають",
+      "sortOrder": 2,
+      "visible": true
+    },
+    {
+      "id": "alarm",
+      "nameUk": "Охоронна сигналізація",
+      "nameRu": "Охранная сигнализация",
+      "nameEn": "Alarm Systems",
+      "emoji": "🚨",
+      "taglineUk": "Розумний захист, який спить чуткіше за тещу",
+      "sortOrder": 3,
+      "visible": true
+    },
+    {
+      "id": "access",
+      "nameUk": "Домофонія та СКУД",
+      "nameRu": "Домофония и СКУД",
+      "nameEn": "Intercoms & Access",
+      "emoji": "🚪",
+      "taglineUk": "Знайте, хто дзвонить, ще до того як підійдете до дверей",
+      "sortOrder": 4,
+      "visible": true
+    },
+    {
+      "id": "network",
+      "nameUk": "Мережеве обладнання",
+      "nameRu": "Сетевое оборудование",
+      "nameEn": "Networking",
+      "emoji": "📡",
+      "taglineUk": "Wi-Fi та PoE, що пробивають навіть бетонний оптимізм",
+      "sortOrder": 5,
+      "visible": true
+    },
+    {
+      "id": "fire",
+      "nameUk": "Протипожежні системи",
+      "nameRu": "Пожарная безопасность",
+      "nameEn": "Fire Safety",
+      "emoji": "🔥",
+      "taglineUk": "Чутливіші за кухонний тостер у понеділок зранку",
+      "sortOrder": 6,
+      "visible": true
+    }
+  ],
+  "brands": [
+    {
+      "id": "hikvision",
+      "name": "Hikvision",
+      "categories": [
+        "video",
+        "access"
+      ],
+      "noteUk": "Світовий лідер IP-камер і реєстраторів",
+      "visible": true
+    },
+    {
+      "id": "dahua",
+      "name": "Dahua",
+      "categories": [
+        "video",
+        "access",
+        "network"
+      ],
+      "noteUk": "Камери, NVR та домофонія з розумною аналітикою",
+      "visible": true
+    },
+    {
+      "id": "ajax",
+      "name": "Ajax",
+      "categories": [
+        "alarm",
+        "fire",
+        "video"
+      ],
+      "noteUk": "Українська легенда розумного захисту",
+      "visible": true
+    },
+    {
+      "id": "u-prox",
+      "name": "U-Prox",
+      "categories": [
+        "alarm",
+        "access"
+      ],
+      "noteUk": "Українські бездротові системи охорони та СКУД",
+      "visible": true
+    },
+    {
+      "id": "ezviz",
+      "name": "Ezviz",
+      "categories": [
+        "video"
+      ],
+      "noteUk": "Стильні камери для дому, квартири та двору",
+      "visible": true
+    },
+    {
+      "id": "imou",
+      "name": "IMOU",
+      "categories": [
+        "video"
+      ],
+      "noteUk": "Домашнє відеоспостереження без складнощів",
+      "visible": true
+    },
+    {
+      "id": "bas-ip",
+      "name": "BAS-IP",
+      "categories": [
+        "access"
+      ],
+      "noteUk": "Преміум IP-домофони та панелі виклику",
+      "visible": true
+    },
+    {
+      "id": "arny",
+      "name": "ARNY",
+      "categories": [
+        "access"
+      ],
+      "noteUk": "Доступні відеодомофони та електрозамки",
+      "visible": true
+    },
+    {
+      "id": "atis",
+      "name": "Atis",
+      "categories": [
+        "access",
+        "video"
+      ],
+      "noteUk": "Практична домофонія та аксесуари СКУД",
+      "visible": true
+    },
+    {
+      "id": "commax",
+      "name": "Commax",
+      "categories": [
+        "access"
+      ],
+      "noteUk": "Класика перевіреної часом домофонії",
+      "visible": true
+    },
+    {
+      "id": "tiso",
+      "name": "TiSO",
+      "categories": [
+        "access"
+      ],
+      "noteUk": "Турнікети й рішення контролю доступу",
+      "visible": true
+    },
+    {
+      "id": "seven-systems",
+      "name": "SEVEN Systems",
+      "categories": [
+        "access",
+        "alarm"
+      ],
+      "noteUk": "Блоки живлення, контролери та замки",
+      "visible": true
+    },
+    {
+      "id": "dsc",
+      "name": "DSC",
+      "categories": [
+        "alarm"
+      ],
+      "noteUk": "Надійна провідна й гібридна сигналізація",
+      "visible": true
+    },
+    {
+      "id": "jablotron",
+      "name": "Jablotron",
+      "categories": [
+        "alarm"
+      ],
+      "noteUk": "Європейська система безпеки для дому та офісу",
+      "visible": true
+    },
+    {
+      "id": "deye",
+      "name": "Deye",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "Гібридні інвертори для резервного живлення",
+      "visible": true
+    },
+    {
+      "id": "dyness",
+      "name": "Dyness",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "LiFePO4 акумулятори для дому й бізнесу",
+      "visible": true
+    },
+    {
+      "id": "ecoflow",
+      "name": "EcoFlow",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "Портативні зарядні станції та сонячні комплекти",
+      "visible": true
+    },
+    {
+      "id": "victron",
+      "name": "Victron Energy",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "Професійна енергетика для автономних об'єктів",
+      "visible": true
+    },
+    {
+      "id": "pylontech",
+      "name": "Pylontech",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "Еталонні літієві модулі накопичення енергії",
+      "visible": true
+    },
+    {
+      "id": "aiko-solar",
+      "name": "Aiko Solar",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "Високоефективні сонячні панелі нового покоління",
+      "visible": true
+    },
+    {
+      "id": "jinko-solar",
+      "name": "Jinko Solar",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "Перевірені PV-модулі для приватних і комерційних СЕС",
+      "visible": true
+    },
+    {
+      "id": "risen",
+      "name": "Risen",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "Сонячні панелі з відмінною генерацією взимку",
+      "visible": true
+    },
+    {
+      "id": "logicpower",
+      "name": "LogicPower",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "ДБЖ, стабілізатори та батареї на кожен день",
+      "visible": true
+    },
+    {
+      "id": "altek",
+      "name": "Altek",
+      "categories": [
+        "energy"
+      ],
+      "noteUk": "Сонячні системи та інверторні комплекти",
+      "visible": true
+    },
+    {
+      "id": "mikrotik",
+      "name": "MikroTik",
+      "categories": [
+        "network"
+      ],
+      "noteUk": "Маршрутизатори й Wi-Fi для тих, хто любить контроль",
+      "visible": true
+    },
+    {
+      "id": "ruijie",
+      "name": "Ruijie",
+      "categories": [
+        "network"
+      ],
+      "noteUk": "Корпоративні комутатори й хмарні точки доступу",
+      "visible": true
+    },
+    {
+      "id": "reyee",
+      "name": "Reyee",
+      "categories": [
+        "network"
+      ],
+      "noteUk": "Швидкі Mesh Wi-Fi та PoE-свічі з додатком",
+      "visible": true
+    },
+    {
+      "id": "utepo",
+      "name": "Utepo",
+      "categories": [
+        "network"
+      ],
+      "noteUk": "Спеціалізовані PoE-комутатори для камер",
+      "visible": true
+    },
+    {
+      "id": "tp-link",
+      "name": "TP-Link",
+      "categories": [
+        "network"
+      ],
+      "noteUk": "Надійні роутери, адаптери й свічі для дому",
+      "visible": true
+    }
+  ],
+  "products": [
+    {
+      "id": "yt_ajax_hub2",
+      "sku": "AJX-HUB2-4G",
+      "title": "Централь охорони Ajax Hub 2 Plus",
+      "categoryId": "alarm",
+      "brandId": "ajax",
+      "brandName": "Ajax",
+      "priceUah": 13999,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "Керує безпекою через Ethernet, Wi-Fi та дві SIM-карти LTE.",
+      "description": "Флагманський мозок системи Ajax: підтримує до 200 пристроїв, фотопідтвердження тривог за 9 секунд і працює без світла до 15 годин. Навіть коли Wi-Fi пішов у відпустку — Hub тримає оборону.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": true
+    },
+    {
+      "id": "yt_ajax_motioncam",
+      "sku": "AJX-MCAM-OUT",
+      "title": "Вуличний датчик руху Ajax MotionCam Outdoor",
+      "categoryId": "alarm",
+      "brandId": "ajax",
+      "brandName": "Ajax",
+      "priceUah": 7499,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "Робить фото тривоги й не реагує на сусідського кота.",
+      "description": "Подвійна оптика, інтелектуальний фільтр LISA та фотоверифікація вдень і вночі. Датчик чесно скаже: це злодій чи просто єнот прийшов на шашлик.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_hik_ip4mp",
+      "sku": "HIK-2CD2043G2",
+      "title": "IP-камера Hikvision 4 МП AcuSense (PoE)",
+      "categoryId": "video",
+      "brandId": "hikvision",
+      "brandName": "Hikvision",
+      "priceUah": 4250,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "Розпізнає людей і авто, нічне підсвічування до 40 м.",
+      "description": "Всепогодна циліндрична камера IP67 з мікрофоном і розумним детектором AcuSense. Забуваєте про 100500 тривог через дощ, тіні та гілку абрикоси.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": true
+    },
+    {
+      "id": "yt_dahua_nvr8",
+      "sku": "DAH-NVR4108HS",
+      "title": "Мережевий відеореєстратор Dahua 8-канальний",
+      "categoryId": "video",
+      "brandId": "dahua",
+      "brandName": "Dahua",
+      "priceUah": 5890,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "Підтримка камер до 8 МП, Smart H.265+, HDMI/VGA.",
+      "description": "Тихий і витривалий реєстратор для дому, магазину чи офісу. Поки ви п'єте каву, він уважно пише архів і не плутає вчорашній день із сьогоднішнім.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_ezviz_h8c",
+      "sku": "EZV-H8C-2K",
+      "title": "Поворотна Wi-Fi камера Ezviz H8c (2K)",
+      "categoryId": "video",
+      "brandId": "ezviz",
+      "brandName": "Ezviz",
+      "priceUah": 2499,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "Огляд 360°, автостеження та кольорове нічне бачення.",
+      "description": "Крутиться спритніше за турбіну вітру, бачить двір у 2K і сама надсилає сповіщення прямо у смартфон. Просте підключення за 5 хвилин.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_imou_ranger2",
+      "sku": "IMU-RANGER2-4MP",
+      "title": "Кімнатна Wi-Fi камера IMOU Ranger 2 (4 МП)",
+      "categoryId": "video",
+      "brandId": "imou",
+      "brandName": "IMOU",
+      "priceUah": 1599,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "Двосторонній звук, режим приватності, сирена.",
+      "description": "Ідеальна для квартири, дитячої чи нагляду за улюбленцем. Можете сказати собаці «Фу, капці не їж!» навіть із іншого кінця міста.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_deye_6kw",
+      "sku": "DEYE-SUN-6K",
+      "title": "Гібридний інвертор Deye 6 кВт (48V)",
+      "categoryId": "energy",
+      "brandId": "deye",
+      "brandName": "Deye",
+      "priceUah": 49900,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "2 MPPT-трекери, робота з LiFePO4, Wi-Fi моніторинг.",
+      "description": "Улюбленець українських будинків: тягне котел, холодильник, світло й кавомашину. Перемикання на резерв за мілісекунди — навіть роутер не кліпне.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": true
+    },
+    {
+      "id": "yt_dyness_b4850",
+      "sku": "DYN-B4850-24",
+      "title": "Акумулятор LiFePO4 Dyness 2.4 кВт·год (48V)",
+      "categoryId": "energy",
+      "brandId": "dyness",
+      "brandName": "Dyness",
+      "priceUah": 24500,
+      "currency": "UAH",
+      "availability": "ON_ORDER",
+      "summary": "Понад 6000 циклів, вбудована BMS, модульність.",
+      "description": "Довговічна літієва батарея з розумним захистом і можливістю нарощувати ємність у стійку. Спокійний сон під час будь-яких графіків відключень.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_ecoflow_d2",
+      "sku": "ECO-DELTA2-1K",
+      "title": "Зарядна станція EcoFlow DELTA 2 (1024 Вт·год)",
+      "categoryId": "energy",
+      "brandId": "ecoflow",
+      "brandName": "EcoFlow",
+      "priceUah": 34999,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "1800 Вт, LiFePO4, зарядка 0–80% за 50 хвилин.",
+      "description": "Бліц-зарядка від розетки, підтримка сонячних панелей і керування з додатку. Коли у сусідів темрява — у вас чайник і мемчики.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": true
+    },
+    {
+      "id": "yt_victron_mppt",
+      "sku": "VIC-MPPT-100-30",
+      "title": "Контролер заряду Victron SmartSolar 100/30",
+      "categoryId": "energy",
+      "brandId": "victron",
+      "brandName": "Victron Energy",
+      "priceUah": 8200,
+      "currency": "UAH",
+      "availability": "ON_ORDER",
+      "summary": "Надточний MPPT, Bluetooth, європейська якість.",
+      "description": "Витискає максимум сонця навіть у похмурий день. Нідерландська інженерія, що служить роками без зайвих танців із бубном.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_aiko_455",
+      "sku": "AIKO-455W-N",
+      "title": "Сонячна панель Aiko Solar 455 Вт (N-Type)",
+      "categoryId": "energy",
+      "brandId": "aiko-solar",
+      "brandName": "Aiko Solar",
+      "priceUah": 4950,
+      "currency": "UAH",
+      "availability": "ASK",
+      "summary": "ККД понад 22%, технологія ABC, висока надійність.",
+      "description": "Елегантна чорна панель, що дає більше кіловатів із кожного метра даху. Сонце працює на вас абсолютно на шару.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_basip_at07",
+      "sku": "BAS-AT07L-BLK",
+      "title": "IP-відеодомофон BAS-IP AT-07L (7\")",
+      "categoryId": "access",
+      "brandId": "bas-ip",
+      "brandName": "BAS-IP",
+      "priceUah": 11200,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "IPS-дисплей, Android-меню, переадресація на смартфон.",
+      "description": "Стильний екран у передпокій: відкриває двері, показує камери двору й дозволяє відповісти кур'єру навіть тоді, коли ви ще їдете додому.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_arny_kit",
+      "sku": "ARN-AVD740-KIT",
+      "title": "Комплект домофона ARNY AVD-740 + панель",
+      "categoryId": "access",
+      "brandId": "arny",
+      "brandName": "ARNY",
+      "priceUah": 4750,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "7-дюймовий екран, запис фото/відео, металева панель.",
+      "description": "Готове рішення «дістав із коробки — поставив — спокійно живеш». Не боїться дощу й непроханих візитерів.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_mikrotik_hapax2",
+      "sku": "MTK-HAP-AX2",
+      "title": "Роутер MikroTik hAP ax² (Wi-Fi 6)",
+      "categoryId": "network",
+      "brandId": "mikrotik",
+      "brandName": "MikroTik",
+      "priceUah": 4299,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "Wi-Fi 6, 5×Gigabit LAN, PoE In/Out, RouterOS v7.",
+      "description": "Маленький звір із серйозним характером: тягне VPN, роздільні мережі та гігабіт без перегріву й регулярних перезавантажень.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": true
+    },
+    {
+      "id": "yt_reyee_poe8",
+      "sku": "REY-ES209GC-P",
+      "title": "PoE-комутатор Ruijie Reyee 8 портів + Uplink",
+      "categoryId": "network",
+      "brandId": "reyee",
+      "brandName": "Reyee",
+      "priceUah": 3890,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "Бюджет PoE 120 Вт, хмарне керування, автоперезапуск камер.",
+      "description": "Дає камерам і живлення, і інтернет по одному кабелю. Якщо якась камера задумається — сам її акуратно перезавантажить.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_tplink_ax53",
+      "sku": "TPL-ARCHER-AX53",
+      "title": "Дводіапазонний Wi-Fi 6 роутер TP-Link Archer AX53",
+      "categoryId": "network",
+      "brandId": "tp-link",
+      "brandName": "TP-Link",
+      "priceUah": 2399,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "AX3000, гігабітні порти, OneMesh, захист HomeShield.",
+      "description": "Стабільний сигнал для фільмів у 4K, ігор і Zoom-дзвінків, коли всі вдома одночасно сидять онлайн.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_ajax_fireprotect",
+      "sku": "AJX-FIRE2-HEAT",
+      "title": "Датчик диму й тепла Ajax FireProtect 2 RB",
+      "categoryId": "fire",
+      "brandId": "ajax",
+      "brandName": "Ajax",
+      "priceUah": 2899,
+      "currency": "UAH",
+      "availability": "IN_STOCK",
+      "summary": "Захищена камера диму, сирена 85 дБ, батарея до 7 років.",
+      "description": "Ловить реальний дим і різкий стрибок температури, не ображаючись на пару від борщу. Бездротове кріплення за пару хвилин.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    },
+    {
+      "id": "yt_uprox_mp",
+      "sku": "UPX-MP-WIFI-S",
+      "title": "Охоронний центр U-Prox MP Wi-Fi",
+      "categoryId": "alarm",
+      "brandId": "u-prox",
+      "brandName": "U-Prox",
+      "priceUah": 5200,
+      "currency": "UAH",
+      "availability": "ON_ORDER",
+      "summary": "Українська розробка, Wi-Fi + GSM, керування в додатку.",
+      "description": "Зручний і надійний центр охорони для дому, дачі чи невеликого магазину. Гнучкі сценарії та швидке налаштування.",
+      "imageUrl": "",
+      "origin": "CURATED",
+      "isPublished": true,
+      "isLinkApproved": false,
+      "isFeatured": false
+    }
+  ]
+}

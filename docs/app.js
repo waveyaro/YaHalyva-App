@@ -1991,6 +1991,21 @@
     document.getElementById("viewSaved").hidden = state.nav !== "saved";
     const viewAidEl = document.getElementById("viewAid");
     if (viewAidEl) viewAidEl.hidden = state.nav !== "aid";
+    const viewYaTechEl = document.getElementById("viewYaTech");
+    if (viewYaTechEl) viewYaTechEl.hidden = state.nav !== "yatech";
+    if (window.YaTechPortal && typeof window.YaTechPortal.applyNavVisibility === "function") {
+      window.YaTechPortal.applyNavVisibility();
+    }
+    if (state.nav === "yatech" && window.YaTechPortal && typeof window.YaTechPortal.renderStorefront === "function") {
+      const ytBox = document.getElementById("yatechContainer");
+      if (ytBox) {
+        window.YaTechPortal.renderStorefront(ytBox, {
+          state,
+          showToast,
+          rerender: () => render()
+        });
+      }
+    }
     document.getElementById("viewMenu").hidden = state.nav !== "menu";
     document.getElementById("viewUser").hidden = state.nav !== "user";
     document.getElementById("viewAdmin").hidden = state.nav !== "admin";
@@ -2357,6 +2372,11 @@
   document.getElementById("openAlertsBtn").addEventListener("click", openAlertsModal);
   document.getElementById("openAidBtn")?.addEventListener("click", () => {
     state.nav = "aid";
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  document.getElementById("openYaTechHomeBtn")?.addEventListener("click", () => {
+    state.nav = "yatech";
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });

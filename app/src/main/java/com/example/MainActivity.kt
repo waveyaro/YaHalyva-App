@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Icon
@@ -75,6 +76,7 @@ import com.example.data.local.AdminPreferencesRepository
 import com.example.data.local.ApkAutoUpdater
 import com.example.data.local.YaHalyavaDatabase
 import com.example.data.local.YaHalyavaRepository
+import com.example.data.local.YaTechRepository
 import com.example.data.model.DealCategory
 import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.HolidayTheme
@@ -130,6 +132,7 @@ import com.example.ui.screens.LegalInfoScreen
 import com.example.ui.screens.LocalOpenLegalDoc
 import com.example.ui.screens.SavedDealsScreen
 import com.example.ui.screens.UserCabinetScreen
+import com.example.ui.screens.YaTechScreen
 import com.example.ui.theme.YaHalyavaTheme
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -140,11 +143,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 object Routes {
     const val HOME = "portal_home"
     const val SAVED = "saved_deals"
     const val HUMANITARIAN_AID = "humanitarian_aid"
+    const val YATECH = "yatech_catalog"
     const val DETAIL = "deal_detail/{dealId}"
     const val MENU_DETAIL = "menu_detail/{menuId}"
     const val ADMIN = "admin_panel"
@@ -601,9 +606,19 @@ fun YaHalyavaApp(
         }
     }
 
+    val appContextForYaTech = LocalContext.current.applicationContext
+    val yaTechRepository = remember(appContextForYaTech) { YaTechRepository(appContextForYaTech) }
+    val yaTechCatalog by yaTechRepository.catalog.collectAsStateWithLifecycle()
+    val yaTechSettings by yaTechRepository.settings.collectAsStateWithLifecycle()
+    val isYaTechSyncing by yaTechRepository.isSyncing.collectAsStateWithLifecycle()
+
+    LaunchedEffect(yaTechRepository) {
+        yaTechRepository.syncFromRemote()
+    }
+
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val showTopLevelNav = currentRoute in listOf(Routes.HOME, Routes.SAVED, Routes.ADMIN)
+    val showTopLevelNav = currentRoute in listOf(Routes.HOME, Routes.SAVED, Routes.YATECH, Routes.ADMIN)
 
     val navHomeLabel = PortalText.tr(language, "Шара", "Deals", "Deals", "מבצעים", "Offres", "Акции")
     val navSavedLabel = PortalText.tr(language, "Скарбничка", "Gemerkte", "Saved", "שמורים", "Favoris", "Избранное")
@@ -668,6 +683,26 @@ fun YaHalyavaApp(
                             label = { Text(navSavedLabel) },
                             modifier = Modifier.testTag("nav_saved")
                         )
+                        if (yaTechSettings.isEnabled) {
+                            NavigationBarItem(
+                                selected = !showMenuSheet && currentRoute == Routes.YATECH,
+                                onClick = {
+                                    showMenuSheet = false
+                                    navController.navigate(Routes.YATECH) {
+                                        popUpTo(Routes.HOME) { inclusive = false }
+                                        launchSingleTop = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Bolt,
+                                        contentDescription = "YaTech"
+                                    )
+                                },
+                                label = { Text("YaTech", maxLines = 1) },
+                                modifier = Modifier.testTag("nav_yatech")
+                            )
+                        }
                         NavigationBarItem(
                             selected = showMenuSheet,
                             onClick = { showMenuSheet = true },
@@ -739,6 +774,25 @@ fun YaHalyavaApp(
                             },
                             label = { Text(navSavedLabel) }
                         )
+                        if (yaTechSettings.isEnabled) {
+                            NavigationRailItem(
+                                selected = !showMenuSheet && currentRoute == Routes.YATECH,
+                                onClick = {
+                                    showMenuSheet = false
+                                    navController.navigate(Routes.YATECH) {
+                                        popUpTo(Routes.HOME) { inclusive = false }
+                                        launchSingleTop = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Bolt,
+                                        contentDescription = "YaTech"
+                                    )
+                                },
+                                label = { Text("YaTech") }
+                            )
+                        }
                         NavigationRailItem(
                             selected = showMenuSheet,
                             onClick = { showMenuSheet = true },
@@ -855,6 +909,12 @@ fun YaHalyavaApp(
                                     launchSingleTop = true
                                 }
                             },
+                            showYaTechButton = yaTechSettings.isEnabled,
+                            onOpenYaTech = {
+                                navController.navigate(Routes.YATECH) {
+                                    launchSingleTop = true
+                                }
+                            },
                             isAutoUpdateEnabled = autoUpdateAppMode,
                             onToggleAutoUpdate = viewModel::setAutoUpdateAppMode,
                             adFeedConfig = adFeedConfig
@@ -874,6 +934,29 @@ fun YaHalyavaApp(
                             onSaveDeal = viewModel::saveDeal,
                             onDeleteDeal = viewModel::deleteDeal,
                             onSyncHumanitarianNews = viewModel::syncHumanitarianAidNow,
+                            onShowMessage = viewModel::postStatusMessage
+                        )
+                    }
+
+                    composable(Routes.YATECH) {
+                        YaTechScreen(
+                            language = language,
+                            catalog = yaTechCatalog,
+                            settings = yaTechSettings,
+                            isSyncing = isYaTechSyncing,
+                            isAdminAuthenticated = isAdminAuthenticated,
+                            onBack = { navController.popBackStack() },
+                            onSyncNow = {
+                                scope.launch {
+                                    val res = yaTechRepository.syncFromRemote()
+                                    viewModel.postStatusMessage(res.message)
+                                }
+                            },
+                            onOpenAdmin = {
+                                navController.navigate(Routes.ADMIN) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onShowMessage = viewModel::postStatusMessage
                         )
                     }
@@ -1426,6 +1509,23 @@ fun YaHalyavaApp(
                                 onPublishGitHubNow = { viewModel.publishPortalFeedToGitHubNow(manual = true) },
                                 adFeedConfig = adFeedConfig,
                                 onSaveAdFeedConfig = viewModel::saveAdFeedConfig,
+                                yaTechCatalog = yaTechCatalog,
+                                yaTechSettings = yaTechSettings,
+                                isYaTechSyncing = isYaTechSyncing,
+                                onSaveYaTechSettings = { next -> scope.launch { yaTechRepository.saveSettings(next) } },
+                                onSyncYaTechNow = {
+                                    scope.launch {
+                                        val res = yaTechRepository.syncFromRemote()
+                                        viewModel.postStatusMessage(res.message)
+                                    }
+                                },
+                                onApproveAllYaTech = { scope.launch { yaTechRepository.approveAllProducts() } },
+                                onSaveYaTechProduct = { p -> scope.launch { yaTechRepository.upsertProduct(p) } },
+                                onDeleteYaTechProduct = { id -> scope.launch { yaTechRepository.deleteProduct(id) } },
+                                onSaveYaTechCategory = { c -> scope.launch { yaTechRepository.upsertCategory(c) } },
+                                onDeleteYaTechCategory = { id -> scope.launch { yaTechRepository.deleteCategory(id) } },
+                                onSaveYaTechBrand = { b -> scope.launch { yaTechRepository.upsertBrand(b) } },
+                                onDeleteYaTechBrand = { id -> scope.launch { yaTechRepository.deleteBrand(id) } },
                                 adminFeedbackState = adminFeedbackState,
                                 localAdminFeedback = allLocalFeedbackAdmin,
                                 onReviewFeedback = { feedbackId, status, adminNote ->

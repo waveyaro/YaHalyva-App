@@ -45,6 +45,9 @@ jobs:
       - name: Sync Fresh Deals and Cover Images
         run: node scripts/sync-live-deals.js _site
 
+      - name: Sync YaTech Partner Catalog (zero-leak sanitized)
+        run: node scripts/sync-yatech.js _site
+
       - name: Generate RSS 2.0 Feed (locked unapproved links)
         run: node scripts/generate-rss.js _site
 

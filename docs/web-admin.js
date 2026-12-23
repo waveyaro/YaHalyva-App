@@ -330,6 +330,7 @@
 
     const tabs = [
       { id: "deals", label: "📦 Матеріали", count: allDeals.length },
+      { id: "yatech", label: "⚡ YaTech", count: window.YaTechPortal ? (window.YaTechPortal.getCatalog().products || []).length : "" },
       { id: "ads", label: "📣 Реклама", count: ads.length + (pendingOrders ? `+${pendingOrders}` : "") },
       { id: "menu", label: "☰ Меню", count: menuItems.length },
       { id: "social", label: "🌐 Соцмережі", count: socials.length },
@@ -411,6 +412,7 @@
 
     const panel = box.querySelector("#adminTabPanel");
     if (activeTab === "deals") renderDealsTab(panel, ctx, ui);
+    else if (activeTab === "yatech" && window.YaTechPortal) window.YaTechPortal.renderAdminTab(panel, ctx, ui);
     else if (activeTab === "ads") renderAdsTab(panel, ctx, ui);
     else if (activeTab === "menu") renderMenuTab(panel, ctx, ui);
     else if (activeTab === "social") renderSocialTab(panel, ctx, ui);
@@ -1533,10 +1535,18 @@
     }
   }
 
+  function openTab(tabId) {
+    activeTab = tabId || "deals";
+    if (lastCtx && typeof lastCtx.render === "function") {
+      lastCtx.render({ refreshUser: false, refreshAdmin: true });
+    }
+  }
+
   window.YaHalyavaAdmin = {
     onUnlock,
     onLock,
     renderDashboard,
-    openDealsFilter
+    openDealsFilter,
+    openTab
   };
 })();

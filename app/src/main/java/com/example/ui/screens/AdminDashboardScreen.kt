@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
@@ -118,6 +119,11 @@ import com.example.ui.AdminAiDraftState
 import com.example.ui.CloudStreamState
 import com.example.ui.PortalText
 import com.example.data.model.AdFeedConfig
+import com.example.data.model.YaTechBrand
+import com.example.data.model.YaTechCatalogSnapshot
+import com.example.data.model.YaTechCategory
+import com.example.data.model.YaTechProduct
+import com.example.data.model.YaTechSettings
 import com.example.ui.components.AdminFeedbackReviewTab
 import com.example.ui.components.CustomIconOrEmoji
 import com.example.ui.components.AdminQuickToolsCard
@@ -229,7 +235,19 @@ fun AdminDashboardScreen(
     onGenerateAdminDealCopy: (title: String, brand: String, url: String, promoCode: String) -> Unit = { _, _, _, _ -> },
     onResetAdminAiDraft: () -> Unit = {},
     adFeedConfig: AdFeedConfig = AdFeedConfig(),
-    onSaveAdFeedConfig: (AdFeedConfig) -> Unit = {}
+    onSaveAdFeedConfig: (AdFeedConfig) -> Unit = {},
+    yaTechCatalog: YaTechCatalogSnapshot = YaTechCatalogSnapshot(),
+    yaTechSettings: YaTechSettings = YaTechSettings(),
+    isYaTechSyncing: Boolean = false,
+    onSaveYaTechSettings: (YaTechSettings) -> Unit = {},
+    onSyncYaTechNow: () -> Unit = {},
+    onApproveAllYaTech: () -> Unit = {},
+    onSaveYaTechProduct: (YaTechProduct) -> Unit = {},
+    onDeleteYaTechProduct: (String) -> Unit = {},
+    onSaveYaTechCategory: (YaTechCategory) -> Unit = {},
+    onDeleteYaTechCategory: (String) -> Unit = {},
+    onSaveYaTechBrand: (YaTechBrand) -> Unit = {},
+    onDeleteYaTechBrand: (String) -> Unit = {}
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
@@ -521,6 +539,13 @@ fun AdminDashboardScreen(
                     text = { Text("${PortalText.tr(language, "Відгуки", "Feedback", "Feedback", "משוב", "Retours", "Отзывы")}$feedbackCountSuffix") },
                     icon = { Icon(Icons.Rounded.Feedback, contentDescription = null) },
                     modifier = Modifier.testTag("admin_tab_feedback")
+                )
+                Tab(
+                    selected = selectedTab == 7,
+                    onClick = { selectedTab = 7 },
+                    text = { Text("YaTech (${yaTechCatalog.products.size})") },
+                    icon = { Icon(Icons.Rounded.Bolt, contentDescription = null) },
+                    modifier = Modifier.testTag("admin_tab_yatech")
                 )
             }
 
@@ -1834,6 +1859,25 @@ fun AdminDashboardScreen(
                         localAdminFeedback = localAdminFeedback,
                         onReviewFeedback = onReviewFeedback,
                         onDeleteFeedback = onDeleteFeedback,
+                        onShowMessage = onShowMessage
+                    )
+                }
+
+                7 -> {
+                    YaTechAdminTab(
+                        language = language,
+                        catalog = yaTechCatalog,
+                        settings = yaTechSettings,
+                        isSyncing = isYaTechSyncing,
+                        onSaveSettings = onSaveYaTechSettings,
+                        onSyncNow = onSyncYaTechNow,
+                        onApproveAll = onApproveAllYaTech,
+                        onSaveProduct = onSaveYaTechProduct,
+                        onDeleteProduct = onDeleteYaTechProduct,
+                        onSaveCategory = onSaveYaTechCategory,
+                        onDeleteCategory = onDeleteYaTechCategory,
+                        onSaveBrand = onSaveYaTechBrand,
+                        onDeleteBrand = onDeleteYaTechBrand,
                         onShowMessage = onShowMessage
                     )
                 }

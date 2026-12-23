@@ -65,6 +65,12 @@
           <span class="nav-lbl" data-i18n="nav_saved">Скарбничка</span>
           <span class="badge-count" id="railSavedCount" hidden>0</span>
         </button>
+        <button class="rail-btn focusable" data-nav="yatech" id="railYaTechBtn">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
+          </span>
+          <span class="nav-lbl">YaTech</span>
+        </button>
         <button class="rail-btn focusable" data-nav="aid" id="railAidBtn">
           <span class="nav-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
@@ -200,6 +206,10 @@
             <span aria-hidden="true">🤝</span>
             <span data-i18n="tool_aid">Гуманітарна допомога • новини</span>
           </button>
+          <button class="smart-tool-pill focusable" id="openYaTechHomeBtn" type="button" style="width:100%;margin-top:8px;justify-content:center;border-color:rgba(255,87,34,0.45);background:rgba(255,87,34,0.11);color:inherit;">
+            <span aria-hidden="true">⚡</span>
+            <span>YaTech • каталог техніки та бренди</span>
+          </button>
 
           <!-- 6. Category Chips -->
           <div class="category-chips" id="categoryChips" role="tablist"></div>
@@ -269,6 +279,11 @@
           <div class="deals-grid" id="aidGrid"></div>
         </section>
 
+        <!-- VIEW 2C: YATECH STOREFRONT (КАТАЛОГ ТЕХНІКИ) -->
+        <section id="viewYaTech" class="view-section" hidden>
+          <div id="yatechContainer"></div>
+        </section>
+
         <!-- VIEW 3: MENU (МЕНЮ — APK, Екран, Партнери, Кабінет користувача, Квіз) -->
         <section id="viewMenu" class="view-section" hidden>
           <div id="webMenuContainer"></div>
@@ -317,6 +332,12 @@
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
         </span>
         <small data-i18n="nav_saved">Скарбничка</small>
+      </button>
+      <button class="bottom-btn focusable" data-nav="yatech" id="bottomYaTechBtn">
+        <span class="bottom-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
+        </span>
+        <small>YaTech</small>
       </button>
       <button class="bottom-btn focusable" data-nav="menu">
         <span class="bottom-ico" aria-hidden="true">
@@ -388,6 +409,7 @@
   <script src="web-menu.js"></script>
   <script src="web-admin-community.js"></script>
   <script src="web-admin.js"></script>
+  <script src="yatech.js"></script>
   <script src="content-guard.js"></script>
   <script src="app.js"></script>
   <script>

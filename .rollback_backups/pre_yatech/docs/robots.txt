@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://yahalyva.pp.ua/sitemap.xml

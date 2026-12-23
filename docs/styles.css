@@ -1436,8 +1436,9 @@ html[data-theme="dark"] .tool-alerts {
   background: var(--surface);
   border-top: 1px solid var(--outline);
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
   z-index: 30;
   box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.06);
 }

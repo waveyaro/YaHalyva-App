@@ -871,7 +871,9 @@ fun YaHalyavaApp(
                                 navController.navigate(Routes.detail(deal.id))
                             },
                             onBookmarkClick = viewModel::toggleBookmark,
-                            onSaveImportedDeal = viewModel::saveDeal,
+                            onSaveDeal = viewModel::saveDeal,
+                            onDeleteDeal = viewModel::deleteDeal,
+                            onSyncHumanitarianNews = viewModel::syncHumanitarianAidNow,
                             onShowMessage = viewModel::postStatusMessage
                         )
                     }

@@ -452,12 +452,12 @@ fun PortalHomeScreen(
                         Text(
                             text = PortalText.tr(
                                 language,
-                                uk = "🤝 Гуманітарна допомога • новини (to4ka.fun)",
-                                de = "🤝 Humanitäre Hilfe • News (to4ka.fun)",
-                                en = "🤝 Humanitarian Aid • news (to4ka.fun)",
+                                uk = "🤝 Гуманітарна допомога • новини",
+                                de = "🤝 Humanitäre Hilfe • News",
+                                en = "🤝 Humanitarian Aid • news",
                                 he = "🤝 סיוע הומניטרי • חדשות",
-                                fr = "🤝 Aide humanitaire • actus (to4ka.fun)",
-                                ru = "🤝 Гуманитарная помощь • новости (to4ka.fun)"
+                                fr = "🤝 Aide humanitaire • actus",
+                                ru = "🤝 Гуманитарная помощь • новости"
                             ),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,

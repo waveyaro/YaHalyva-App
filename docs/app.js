@@ -2001,21 +2001,34 @@
       const aidFilter = state.aidFilter || "all";
       const allBtn = document.getElementById("aidFilterAllBtn");
       const appBtn = document.getElementById("aidFilterApprovedBtn");
+      const admBtn = document.getElementById("aidAdminManageBtn");
       if (allBtn) allBtn.classList.toggle("is-active", aidFilter === "all");
       if (appBtn) appBtn.classList.toggle("is-active", aidFilter === "approved");
+      if (admBtn) admBtn.hidden = !state.isAdminUnlocked;
+      const scrubAid = (val) => String(val || "")
+        .replace(/https?:\/\/(?:www\.)?to4ka\.fun[^\s]*/gi, "")
+        .replace(/\bto4ka\.fun\b|\bto4ka\b/gi, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
       if (aidGrid) {
         const aidItems = state.deals.filter((d) => {
-          const isAid = d && (d.category === "HUMANITARIAN" || String(d.syncKey || "").indexOf("to4ka_aid_") === 0);
+          const sk = String((d && d.syncKey) || "");
+          const isAid = d && (d.category === "HUMANITARIAN" || sk.indexOf("aid_news_") === 0 || sk.indexOf("to4ka_aid_") === 0);
           if (!isAid) return false;
           if (aidFilter === "approved" && d.isLinkApproved !== true) return false;
           return true;
-        });
+        }).map((d) => Object.assign({}, d, {
+          title: scrubAid(d.title) || d.title,
+          summary: scrubAid(d.summary) || d.summary,
+          description: scrubAid(d.description) || d.description,
+          brandName: /to4ka/i.test(String(d.brandName || "")) || !d.brandName ? "YaHalyava • Допомога" : d.brandName
+        }));
         if (aidCountPill) aidCountPill.textContent = String(aidItems.length);
         aidGrid.innerHTML = "";
         if (aidItems.length === 0) {
           aidGrid.innerHTML = `<div class="cabinet-card" style="grid-column:1/-1;text-align:center;">
             <p style="margin:0 0 8px;"><strong>Поки немає новин у цьому розділі</strong></p>
-            <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Новини з to4ka.fun/category/novyny/ підтягуються автоматично під час оновлення сайту (кожні 4 години) або через кнопку імпорту RSS в адмінці.</p>
+            <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Новини підтягуються автоматично під час оновлення сайту (кожні 4 години) або через кнопку імпорту RSS в адмінці.</p>
           </div>`;
         } else {
           aidItems.forEach((d) => aidGrid.appendChild(createDealCardElement(d)));
@@ -2362,6 +2375,15 @@
   });
   document.getElementById("aidSyncNowBtn")?.addEventListener("click", () => {
     syncDealsFromAllSources(true);
+  });
+  document.getElementById("aidAdminManageBtn")?.addEventListener("click", () => {
+    state.nav = "admin";
+    if (window.YaHalyavaAdmin && typeof window.YaHalyavaAdmin.openDealsFilter === "function") {
+      window.YaHalyavaAdmin.openDealsFilter("HUMANITARIAN");
+    } else {
+      render();
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   document.getElementById("themeToggleBtn").addEventListener("click", () => {

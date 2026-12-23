@@ -24,6 +24,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -33,7 +35,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +53,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.data.local.RssFeedImporter
+import com.example.data.local.HumanitarianAidSync
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
@@ -60,12 +64,12 @@ import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.rememberAdaptiveDeviceMetrics
 import com.example.ui.components.shareToSocialTarget
 import com.example.ui.theme.CoralPrimary
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-const val TO4KA_HUMANITARIAN_RSS_URL = "https://to4ka.fun/category/novyny/feed/"
 
 fun isHumanitarianAidDeal(deal: DealEntity): Boolean =
     deal.category == DealCategory.HUMANITARIAN.name ||
+        deal.syncKey.startsWith("aid_news_", ignoreCase = true) ||
         deal.syncKey.startsWith("to4ka_aid_", ignoreCase = true)
 
 @Composable
@@ -76,7 +80,9 @@ fun HumanitarianAidScreen(
     onBack: () -> Unit,
     onDealClick: (DealEntity) -> Unit,
     onBookmarkClick: (DealEntity) -> Unit,
-    onSaveImportedDeal: (DealEntity) -> Unit,
+    onSaveDeal: (DealEntity) -> Unit,
+    onDeleteDeal: (Long) -> Unit = {},
+    onSyncHumanitarianNews: (manual: Boolean) -> Unit = {},
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -86,13 +92,46 @@ fun HumanitarianAidScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showApprovedOnly by remember { mutableStateOf(false) }
-    var isSyncingRss by remember { mutableStateOf(false) }
+    var isSyncing by remember { mutableStateOf(false) }
+    var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
+    var showDealDialog by remember { mutableStateOf(false) }
+    var previewTarget by remember { mutableStateOf<AdminPreviewTarget?>(null) }
+    var deletingDeal by remember { mutableStateOf<DealEntity?>(null) }
 
-    val visibleAidDeals = remember(allDeals, showApprovedOnly) {
+    // Scrub any legacy source names in display copy
+    val sanitizedAllAidDeals = remember(allDeals) {
         allDeals
-            .filter { it.isPublished && isHumanitarianAidDeal(it) }
-            .filter { !showApprovedOnly || it.isLinkApproved }
+            .filter { isHumanitarianAidDeal(it) }
+            .map { deal ->
+                val cleanTitle = HumanitarianAidSync.scrubSourceBrand(deal.title).ifBlank { deal.title }
+                val cleanSummary = HumanitarianAidSync.scrubSourceBrand(deal.summary).ifBlank { deal.summary }
+                val cleanDesc = HumanitarianAidSync.scrubSourceBrand(deal.description).ifBlank { deal.description }
+                val cleanBrand = if (deal.brandName.contains("to4ka", ignoreCase = true) || deal.brandName.isBlank()) {
+                    "YaHalyava • Допомога"
+                } else {
+                    deal.brandName
+                }
+                deal.copy(
+                    title = cleanTitle,
+                    summary = cleanSummary,
+                    description = cleanDesc,
+                    brandName = cleanBrand
+                )
+            }
             .sortedByDescending { it.createdAt }
+    }
+
+    // Automatically refresh humanitarian news if the screen is empty on first open
+    LaunchedEffect(Unit) {
+        if (sanitizedAllAidDeals.isEmpty()) {
+            onSyncHumanitarianNews(false)
+        }
+    }
+
+    val visibleAidDeals = remember(sanitizedAllAidDeals, isAdminAuthenticated, showApprovedOnly) {
+        sanitizedAllAidDeals
+            .filter { isAdminAuthenticated || it.isPublished }
+            .filter { !showApprovedOnly || it.isLinkApproved }
     }
 
     Box(
@@ -197,12 +236,12 @@ fun HumanitarianAidScreen(
                                 Text(
                                     text = PortalText.tr(
                                         language,
-                                        uk = "Автоматично оновлюється з to4ka.fun/category/novyny/. Усі зовнішні посилання проходять перевірку адміністратором перед відкриттям.",
-                                        de = "Automatische News von to4ka.fun/category/novyny/. Alle externen Links werden vor Freigabe vom Admin geprüft.",
-                                        en = "Auto-updated from to4ka.fun/category/novyny/. All external links stay locked until admin approval.",
-                                        he = "מתעדכן אוטומטית מ-to4ka.fun. כל הקישורים נעולים עד לאישור מנהל.",
-                                        fr = "Mis à jour depuis to4ka.fun. Tous les liens restent verrouillés jusqu'à validation.",
-                                        ru = "Автоматически обновляется с to4ka.fun/category/novyny/. Все внешние ссылки проходят проверку администратором перед открытием."
+                                        uk = "Автоматично оновлюється з відкритих джерел та партнерів. Усі зовнішні посилання проходять перевірку адміністратором перед відкриттям.",
+                                        de = "Automatische Aktualisierung aus offenen Quellen. Alle externen Links werden vor Freigabe geprüft.",
+                                        en = "Auto-updated from open sources and partners. All external links stay locked until admin approval.",
+                                        he = "מתעדכן אוטומטית ממקורות פתוחים. כל הקישורים נעולים עד לאישור מנהל.",
+                                        fr = "Mis à jour automatiquement. Tous les liens restent verrouillés jusqu'à validation.",
+                                        ru = "Автоматически обновляется из открытых источников и от партнёров. Все внешние ссылки проходят проверку администратором перед открытием."
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -221,7 +260,7 @@ fun HumanitarianAidScreen(
                                         Text(
                                             PortalText.tr(
                                                 language,
-                                                "Усі (${allDeals.count { it.isPublished && isHumanitarianAidDeal(it) }})",
+                                                "Усі (${sanitizedAllAidDeals.count { isAdminAuthenticated || it.isPublished }})",
                                                 "Alle", "All", "הכל", "Tout", "Все"
                                             )
                                         )
@@ -252,79 +291,47 @@ fun HumanitarianAidScreen(
                                 )
                             }
 
-                            if (isAdminAuthenticated) {
-                                OutlinedButton(
-                                    onClick = {
-                                        isSyncingRss = true
-                                        scope.launch {
-                                            val existingKeys = allDeals.mapNotNull {
-                                                it.syncKey.takeIf { key -> key.isNotBlank() }
-                                            }.toSet()
-                                            val result = RssFeedImporter.fetchAndBuildDeals(
-                                                feedUrl = TO4KA_HUMANITARIAN_RSS_URL,
-                                                existingSyncKeys = existingKeys,
-                                                publishAsLocked = false
-                                            )
-                                            isSyncingRss = false
-                                            result.onSuccess { imported ->
-                                                imported.deals.forEach { deal ->
-                                                    onSaveImportedDeal(
-                                                        deal.copy(
-                                                            category = DealCategory.HUMANITARIAN.name,
-                                                            brandName = "to4ka.fun • Допомога",
-                                                            isLinkApproved = false
-                                                        )
-                                                    )
-                                                }
-                                                onShowMessage(
-                                                    PortalText.tr(
-                                                        language,
-                                                        "Імпортовано чернеток (з замком): ${imported.deals.size}, дублів: ${imported.skippedDuplicates}",
-                                                        "Entwürfe importiert: ${imported.deals.size}",
-                                                        "Imported locked drafts: ${imported.deals.size}",
-                                                        "יובאו טיוטות: ${imported.deals.size}",
-                                                        "Brouillons importés : ${imported.deals.size}",
-                                                        "Импортировано черновиков (с замком): ${imported.deals.size}, дублей: ${imported.skippedDuplicates}"
-                                                    )
-                                                )
-                                            }.onFailure { err ->
-                                                onShowMessage(err.message ?: "Помилка завантаження новин")
-                                            }
-                                        }
-                                    },
-                                    enabled = !isSyncingRss,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .testTag("aid_admin_import_button"),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    if (isSyncingRss) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Refresh,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                            OutlinedButton(
+                                onClick = {
+                                    isSyncing = true
+                                    onSyncHumanitarianNews(true)
+                                    scope.launch {
+                                        delay(1400)
+                                        isSyncing = false
                                     }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = PortalText.tr(
-                                            language,
-                                            uk = "Адмін: підтягнути to4ka.fun (з замком)",
-                                            de = "Admin: to4ka.fun laden (gesperrt)",
-                                            en = "Admin: fetch to4ka.fun (locked)",
-                                            he = "מנהל: משוך חדשות (נעול)",
-                                            fr = "Admin : importer to4ka.fun",
-                                            ru = "Админ: загрузить to4ka.fun (с замком)"
-                                        ),
-                                        fontWeight = FontWeight.SemiBold
+                                },
+                                enabled = !isSyncing,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("aid_refresh_button"),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                if (isSyncing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "Оновити новини допомоги",
+                                        de = "Hilfe-News aktualisieren",
+                                        en = "Refresh aid news",
+                                        he = "רענן חדשות",
+                                        fr = "Actualiser les actualités",
+                                        ru = "Обновить новости помощи"
+                                    ),
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         }
                     }
@@ -366,12 +373,12 @@ fun HumanitarianAidScreen(
                                 Text(
                                     text = PortalText.tr(
                                         language,
-                                        uk = "Свіжі новини з to4ka.fun/category/novyny/ автоматично завантажуються при оновленні порталу та перевіряються адміністратором.",
-                                        de = "Neue Beiträge von to4ka.fun werden automatisch geladen und geprüft.",
-                                        en = "Fresh posts from to4ka.fun/category/novyny/ sync automatically and are reviewed by admin.",
-                                        he = "חדשות מ-to4ka.fun מסתנכרנות אוטומטית ונבדקות על ידי מנהל.",
-                                        fr = "Les nouveautés de to4ka.fun se synchronisent automatiquement.",
-                                        ru = "Свежие новости с to4ka.fun/category/novyny/ подтягиваются автоматически и проверяются администратором."
+                                        uk = "Свіжі новини автоматично завантажуються при оновленні порталу та перевіряються адміністратором. Натисніть «Оновити новини допомоги» вище.",
+                                        de = "Neue Beiträge werden automatisch geladen und vom Admin geprüft.",
+                                        en = "Fresh aid news syncs automatically and is reviewed by admin. Tap Refresh above.",
+                                        he = "חדשות מסתנכרנות אוטומטית ונבדקות על ידי מנהל.",
+                                        fr = "Les actualités se synchronisent automatiquement.",
+                                        ru = "Свежие новости загружаются автоматически и проверяются администратором. Нажмите «Обновить новости помощи» выше."
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -379,6 +386,34 @@ fun HumanitarianAidScreen(
                                 )
                             }
                         }
+                    }
+                } else if (isAdminAuthenticated) {
+                    // Identical moderation card UX as AdminDashboardScreen -> Матеріали
+                    items(visibleAidDeals, key = { "admin_aid_${it.id}" }) { deal ->
+                        val rawOriginal = allDeals.firstOrNull { it.id == deal.id } ?: deal
+                        AdminDealRow(
+                            deal = deal,
+                            language = language,
+                            onPreview = { previewTarget = AdminPreviewTarget.Deal(deal) },
+                            onTogglePublish = { onSaveDeal(rawOriginal.copy(isPublished = !rawOriginal.isPublished)) },
+                            onToggleLinkApproval = { onSaveDeal(rawOriginal.copy(isLinkApproved = !rawOriginal.isLinkApproved)) },
+                            onRevertLink = {
+                                val prev = rawOriginal.previousTargetUrl.trim()
+                                if (prev.isNotBlank()) {
+                                    onSaveDeal(
+                                        rawOriginal.copy(
+                                            targetUrl = prev,
+                                            previousTargetUrl = rawOriginal.targetUrl.trim()
+                                        )
+                                    )
+                                }
+                            },
+                            onEdit = {
+                                editingDeal = rawOriginal
+                                showDealDialog = true
+                            },
+                            onDelete = { deletingDeal = rawOriginal }
+                        )
                     }
                 } else {
                     items(rows, key = { row -> row.joinToString("_") { it.id.toString() } }) { rowDeals ->
@@ -435,5 +470,69 @@ fun HumanitarianAidScreen(
                 }
             }
         }
+    }
+
+    if (showDealDialog) {
+        AdminDealEditorDialog(
+            initialDeal = editingDeal,
+            language = language,
+            onDismiss = { showDealDialog = false },
+            onSave = { updated ->
+                onSaveDeal(updated)
+                showDealDialog = false
+            }
+        )
+    }
+
+    previewTarget?.let { target ->
+        AdminItemPreviewDialog(
+            target = target,
+            language = language,
+            allDeals = allDeals,
+            activeAds = emptyList(),
+            socialChannels = emptyList(),
+            onDismiss = { previewTarget = null },
+            onEdit = {
+                previewTarget = null
+                if (target is AdminPreviewTarget.Deal) {
+                    editingDeal = allDeals.firstOrNull { it.id == target.item.id } ?: target.item
+                    showDealDialog = true
+                }
+            },
+            onPrimaryAction = {
+                previewTarget = null
+                if (target is AdminPreviewTarget.Deal) {
+                    onDealClick(target.item)
+                }
+            },
+            primaryActionLabel = PortalText.tr(language, "Відкрити сторінку", "Seite öffnen", "Open page", "פתח דף", "Ouvrir", "Открыть страницу"),
+            onShowMessage = onShowMessage
+        )
+    }
+
+    deletingDeal?.let { deal ->
+        AlertDialog(
+            onDismissRequest = { deletingDeal = null },
+            title = {
+                Text(PortalText.tr(language, "Видалити новину?", "Eintrag löschen?", "Delete item?", "למחוק?", "Supprimer ?", "Удалить новость?"))
+            },
+            text = { Text(deal.title) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteDeal(deal.id)
+                        deletingDeal = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(PortalText.tr(language, "Видалити", "Löschen", "Delete", "מחק", "Supprimer", "Удалить"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingDeal = null }) {
+                    Text(PortalText.tr(language, "Скасувати", "Abbrechen", "Cancel", "ביטול", "Annuler", "Отмена"))
+                }
+            }
+        )
     }
 }

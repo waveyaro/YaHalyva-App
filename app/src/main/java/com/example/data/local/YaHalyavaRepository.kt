@@ -250,6 +250,61 @@ class YaHalyavaRepository(
         )
     }
 
+    suspend fun syncHumanitarianAidNews(
+        protectedSyncKeys: Set<String> = emptySet()
+    ): PromoterMergeStats {
+        val existingAllDeals = dealDao.getAllDeals().first()
+        val existingKeys = existingAllDeals.mapNotNull { it.syncKey.takeIf { k -> k.isNotBlank() } }.toSet()
+        val result = HumanitarianAidSync.fetchHumanitarianNews(existingSyncKeys = existingKeys)
+        if (result.deals.isEmpty()) {
+            return PromoterMergeStats(
+                insertedCount = 0,
+                updatedCount = 0,
+                sourceUsed = result.sourceUsed,
+                error = result.error
+            )
+        }
+        var inserted = 0
+        var updated = 0
+        val replacedSourceUrls = existingAllDeals
+            .map { it.previousTargetUrl.trim().trimEnd('/').lowercase() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+        result.deals.forEach { incoming ->
+            if (incoming.syncKey.isBlank()) return@forEach
+            val incomingNormUrl = incoming.targetUrl.trim().trimEnd('/').lowercase()
+            val existing = dealDao.findDealBySyncKey(incoming.syncKey)
+            if (existing == null) {
+                if (incomingNormUrl.isNotEmpty() && incomingNormUrl in replacedSourceUrls) {
+                    return@forEach
+                }
+                dealDao.insertDeal(incoming)
+                inserted++
+            } else if (existing.syncKey !in protectedSyncKeys) {
+                dealDao.updateDeal(
+                    incoming.copy(
+                        id = existing.id,
+                        isBookmarked = existing.isBookmarked,
+                        isFeatured = existing.isFeatured,
+                        viewsCount = existing.viewsCount,
+                        isPublished = existing.isPublished,
+                        createdAt = existing.createdAt,
+                        previousTargetUrl = existing.previousTargetUrl,
+                        isLinkApproved = existing.isLinkApproved
+                    )
+                )
+                updated++
+            }
+        }
+        return PromoterMergeStats(
+            insertedCount = inserted,
+            updatedCount = updated,
+            sourceUsed = result.sourceUsed,
+            error = null
+        )
+    }
+
     data class GitHubMergeStats(
         val dealsUpserted: Int,
         val adsUpserted: Int,

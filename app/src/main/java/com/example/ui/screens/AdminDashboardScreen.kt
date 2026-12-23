@@ -526,6 +526,27 @@ fun AdminDashboardScreen(
 
             when (selectedTab) {
                 0 -> {
+                    val dealsFilterState = remember { mutableStateOf("ALL") }
+                    val dealsFilter = dealsFilterState.value
+                    val aidCount = remember(deals) {
+                        deals.count {
+                            it.category == DealCategory.HUMANITARIAN.name ||
+                                it.syncKey.startsWith("aid_news_", ignoreCase = true) ||
+                                it.syncKey.startsWith("to4ka_aid_", ignoreCase = true)
+                        }
+                    }
+                    val lockedCount = remember(deals) { deals.count { !it.isLinkApproved } }
+                    val displayedDeals = remember(deals, dealsFilter) {
+                        when (dealsFilter) {
+                            "HUMANITARIAN" -> deals.filter {
+                                it.category == DealCategory.HUMANITARIAN.name ||
+                                    it.syncKey.startsWith("aid_news_", ignoreCase = true) ||
+                                    it.syncKey.startsWith("to4ka_aid_", ignoreCase = true)
+                            }
+                            "LOCKED" -> deals.filter { !it.isLinkApproved }
+                            else -> deals
+                        }
+                    }
                     LazyColumn(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -626,10 +647,36 @@ fun AdminDashboardScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = dealsFilter == "ALL",
+                                        onClick = { dealsFilterState.value = "ALL" },
+                                        label = { Text(PortalText.tr(language, "Усі (${deals.size})", "Alle (${deals.size})", "All (${deals.size})", "הכל", "Tout", "Все (${deals.size})")) },
+                                        modifier = Modifier.testTag("admin_deals_filter_all")
+                                    )
+                                    FilterChip(
+                                        selected = dealsFilter == "HUMANITARIAN",
+                                        onClick = { dealsFilterState.value = "HUMANITARIAN" },
+                                        label = { Text(PortalText.tr(language, "🤝 Допомога ($aidCount)", "🤝 Hilfe ($aidCount)", "🤝 Aid ($aidCount)", "🤝 סיוע ($aidCount)", "🤝 Aide ($aidCount)", "🤝 Помощь ($aidCount)")) },
+                                        modifier = Modifier.testTag("admin_deals_filter_aid")
+                                    )
+                                    FilterChip(
+                                        selected = dealsFilter == "LOCKED",
+                                        onClick = { dealsFilterState.value = "LOCKED" },
+                                        label = { Text(PortalText.tr(language, "🔒 На перевірці ($lockedCount)", "🔒 Gesperrt ($lockedCount)", "🔒 Pending ($lockedCount)", "🔒 נעול ($lockedCount)", "🔒 En attente ($lockedCount)", "🔒 На проверке ($lockedCount)")) },
+                                        modifier = Modifier.testTag("admin_deals_filter_locked")
+                                    )
+                                }
                             }
                         }
 
-                        items(deals, key = { it.id }) { deal ->
+                        items(displayedDeals, key = { it.id }) { deal ->
                             AdminDealRow(
                                 deal = deal,
                                 language = language,
@@ -2252,7 +2299,7 @@ private fun StatChipCard(
 }
 
 @Composable
-private fun AdminDealRow(
+internal fun AdminDealRow(
     deal: DealEntity,
     language: PortalLanguage,
     onPreview: () -> Unit,

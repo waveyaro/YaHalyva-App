@@ -387,14 +387,16 @@ class YaHalyavaViewModel(
             val currentLang = adminPrefs.portalLanguage.first()
             repository.syncFromYarPrintSite(currentLang)
             launch { syncPromoterInUaInternal(manual = false) }
+            launch { syncHumanitarianAidInternal(manual = false) }
             syncGitHubInternal(manual = false)
         }
 
-        // Background zero-APK auto-sync (GitHub + Promoter.in.ua -> YaHalyava) every 5 minutes while app is active
+        // Background zero-APK auto-sync (GitHub + deals + humanitarian news -> YaHalyava) every 5 minutes while app is active
         viewModelScope.launch {
             while (true) {
                 delay(5 * 60_000L)
                 launch { syncPromoterInUaInternal(manual = false) }
+                launch { syncHumanitarianAidInternal(manual = false) }
                 syncGitHubInternal(manual = false)
             }
         }
@@ -565,6 +567,62 @@ class YaHalyavaViewModel(
     fun syncPromoterInUaNow() {
         viewModelScope.launch {
             syncPromoterInUaInternal(manual = true)
+        }
+    }
+
+    fun syncHumanitarianAidNow(manual: Boolean = true) {
+        viewModelScope.launch {
+            syncHumanitarianAidInternal(manual = manual)
+        }
+    }
+
+    private suspend fun syncHumanitarianAidInternal(manual: Boolean) {
+        try {
+            val protectedKeys = adminPrefs.adminEditedDealKeys.first()
+            val stats = repository.syncHumanitarianAidNews(protectedSyncKeys = protectedKeys)
+            if (manual) {
+                if (stats.error == null) {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Новини допомоги оновлено: +${stats.insertedCount} нових, ${stats.updatedCount} оновлено (посилання з 🔒).",
+                            de = "Hilfe-News aktualisiert: +${stats.insertedCount} neu, ${stats.updatedCount} aktualisiert.",
+                            en = "Aid news updated: +${stats.insertedCount} new, ${stats.updatedCount} updated (links locked).",
+                            he = "חדשות סיוע עודכנו: +${stats.insertedCount}.",
+                            fr = "Actualités d'aide : +${stats.insertedCount} nouvelles.",
+                            ru = "Новости помощи обновлены: +${stats.insertedCount} новых, ${stats.updatedCount} обновлено (ссылки с 🔒)."
+                        )
+                    )
+                } else {
+                    postStatusMessage(
+                        PortalText.tr(
+                            language.value,
+                            uk = "Не вдалося оновити новини допомоги (${stats.error})",
+                            de = "Hilfe-News konnten nicht geladen werden (${stats.error})",
+                            en = "Could not refresh aid news (${stats.error})",
+                            he = "לא ניתן לרענן חדשות (${stats.error})",
+                            fr = "Échec de mise à jour (${stats.error})",
+                            ru = "Не удалось обновить новости помощи (${stats.error})"
+                        )
+                    )
+                }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            if (manual) {
+                postStatusMessage(
+                    PortalText.tr(
+                        language.value,
+                        uk = "Помилка оновлення новин допомоги",
+                        de = "Fehler beim Laden der Hilfe-News",
+                        en = "Error refreshing aid news",
+                        he = "שגיאה בטעינת חדשות",
+                        fr = "Erreur de chargement",
+                        ru = "Ошибка обновления новостей помощи"
+                    )
+                )
+            }
         }
     }
 
@@ -1232,6 +1290,7 @@ class YaHalyavaViewModel(
             val lastPromoterSync = adminPrefs.lastPromoterSyncMillis.first()
             if (now - lastPromoterSync >= 5 * 60_000L) {
                 launch { syncPromoterInUaInternal(manual = false) }
+                launch { syncHumanitarianAidInternal(manual = false) }
             }
             val lastFeedSync = _gitHubSyncState.value.lastSyncMillis
             if (now - lastFeedSync >= 90_000L) {

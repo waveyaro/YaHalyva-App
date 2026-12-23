@@ -305,6 +305,9 @@ const TO4KA_NOVYNY_RSS = "https://to4ka.fun/category/novyny/feed/";
 
 function cleanTo4kaText(text) {
   return decodeHtml(text)
+    .replace(/https?:\/\/(?:www\.)?to4ka\.fun[^\s]*/gi, "")
+    .replace(/\bto4ka\.fun\b/gi, "")
+    .replace(/\bto4ka\b/gi, "")
     .replace(/Читати далі\s*»?/gi, "")
     .replace(/The post .*? appeared first on .*?\.?$/i, "")
     .replace(/\s+/g, " ")
@@ -350,7 +353,7 @@ async function fetchTo4kaWpJson() {
       rawImage = firstImageFromHtml(item && item.content && item.content.rendered) || firstImageFromHtml(item && item.excerpt && item.excerpt.rendered);
     }
     const link = safeHttpUrl(item && item.link, "https://to4ka.fun/category/novyny/");
-    const syncKey = "to4ka_aid_" + crypto.createHash("sha256").update(link || titleRaw).digest("hex").slice(0, 12);
+    const syncKey = "aid_news_" + crypto.createHash("sha256").update(link || titleRaw).digest("hex").slice(0, 12);
     const imageUri = await downloadDealImage(rawImage, syncKey, "assets/img_deal_samples_1796315687202.jpg");
     const createdAt = Date.parse(item && item.date_gmt ? `${item.date_gmt}Z` : (item && item.date ? item.date : "")) || (Date.now() - idx * 1000);
     items.push({
@@ -360,7 +363,7 @@ async function fetchTo4kaWpJson() {
       description: contentRaw || excerptRaw || titleRaw,
       category: "HUMANITARIAN",
       badge: idx < 2 ? "NEU" : "TOP",
-      brandName: "to4ka.fun • Допомога",
+      brandName: "YaHalyava • Допомога",
       promoCode: "",
       targetUrl: link,
       previousTargetUrl: "",
@@ -396,7 +399,7 @@ async function fetchTo4kaRss() {
     const bodyRaw = cleanTo4kaText(descHtml);
     const encMatch = block.match(/<(?:enclosure|media:content|media:thumbnail)[^>]+url=["']([^"']+)["']/i);
     const rawImage = normalizeRemoteImg(encMatch && encMatch[1]) || firstImageFromHtml(descHtml);
-    const syncKey = "to4ka_aid_" + crypto.createHash("sha256").update(link || titleRaw).digest("hex").slice(0, 12);
+    const syncKey = "aid_news_" + crypto.createHash("sha256").update(link || titleRaw).digest("hex").slice(0, 12);
     const imageUri = await downloadDealImage(rawImage, syncKey, "assets/img_deal_samples_1796315687202.jpg");
     const createdAt = Date.parse(decodeHtml(getTag("pubDate"))) || (Date.now() - idx * 1000);
     items.push({
@@ -406,7 +409,7 @@ async function fetchTo4kaRss() {
       description: bodyRaw || summaryRaw || titleRaw,
       category: "HUMANITARIAN",
       badge: idx < 2 ? "NEU" : "TOP",
-      brandName: "to4ka.fun • Допомога",
+      brandName: "YaHalyava • Допомога",
       promoCode: "",
       targetUrl: link,
       previousTargetUrl: "",

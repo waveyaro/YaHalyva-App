@@ -586,7 +586,7 @@
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
           <button class="primary-btn" id="rssImportBtn" type="button">📥 Імпортувати RSS (з замком)</button>
           <button class="secondary-btn" id="rssPresetPromoterBtn" type="button">🎁 Підставити Promoter.in.ua</button>
-          <button class="secondary-btn" id="rssPresetTo4kaBtn" type="button">🤝 Підставити to4ka.fun (Допомога)</button>
+          <button class="secondary-btn" id="rssPresetTo4kaBtn" type="button">🤝 Підставити новини допомоги</button>
           <button class="secondary-btn" id="rssClearDraftsBtn" type="button">🗑️ Видалити чернетки RSS</button>
         </div>
         <div id="rssImportStatus" style="font-size:0.86em;color:var(--text-muted);"></div>
@@ -945,10 +945,10 @@
     if (rssPresetTo4kaBtn) {
       rssPresetTo4kaBtn.onclick = () => {
         const urlEl = panel.querySelector("#rssUrlInput");
-        const to4kaUrl = "https://to4ka.fun/category/novyny/feed/";
-        if (urlEl) urlEl.value = to4kaUrl;
-        try { localStorage.setItem("yahalyava_last_rss_url", to4kaUrl); } catch (e) {}
-        ctx.showToast("Підставлено " + to4kaUrl + " (Гуманітарна допомога)");
+        const aidFeedUrl = "https://to4ka.fun/category/novyny/feed/";
+        if (urlEl) urlEl.value = aidFeedUrl;
+        try { localStorage.setItem("yahalyava_last_rss_url", aidFeedUrl); } catch (e) {}
+        ctx.showToast("Підставлено стрічку гуманітарної допомоги (з перевіркою 🔒)");
       };
     }
 

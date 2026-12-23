@@ -257,7 +257,7 @@ fun AdminRssToolsCard(
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text(text = "🤝 to4ka.fun", maxLines = 1, fontWeight = FontWeight.SemiBold)
+                    Text(text = "🤝 Допомога", maxLines = 1, fontWeight = FontWeight.SemiBold)
                 }
             }
 

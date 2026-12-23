@@ -7,6 +7,7 @@
   let communitySub = "users";
   let feedbackFilter = "ALL";
   let dealSearch = "";
+  let dealFilter = "ALL";
   let sessionSeconds = 900; // null = unlimited
   let sessionInterval = null;
   let lastCtx = null;
@@ -427,7 +428,12 @@
     const st = S();
     const allDeals = ctx.state.allAdminDeals || ctx.state.deals || [];
     const q = dealSearch.trim().toLowerCase();
+    const isAidDeal = (d) => d && (d.category === "HUMANITARIAN" || String(d.syncKey || "").indexOf("aid_news_") === 0 || String(d.syncKey || "").indexOf("to4ka_aid_") === 0);
+    const aidCount = allDeals.filter(isAidDeal).length;
+    const lockedCount = allDeals.filter((d) => d && d.isLinkApproved === false).length;
     const filtered = allDeals.filter((d) => {
+      if (dealFilter === "HUMANITARIAN" && !isAidDeal(d)) return false;
+      if (dealFilter === "LOCKED" && d.isLinkApproved !== false) return false;
       if (!q) return true;
       return `${d.title || ""} ${d.brandName || ""} ${d.promoCode || ""} ${d.category || ""}`.toLowerCase().includes(q);
     });
@@ -445,6 +451,11 @@
         <button class="primary-btn" id="admAddDealBtn" type="button">+ Додати акцію</button>
         <input type="search" id="admDealSearch" class="admin-inline-input" placeholder="Пошук акцій (назва, бренд, промокод)..." />
         ${hiddenLen ? `<button class="secondary-btn" id="admRestoreDealsBtn" type="button">Відновити приховані (${hiddenLen})</button>` : ""}
+      </div>
+      <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <button class="cat-chip ${dealFilter === "ALL" ? "is-active" : ""}" data-d-filter="ALL" type="button">Усі (${allDeals.length})</button>
+        <button class="cat-chip ${dealFilter === "HUMANITARIAN" ? "is-active" : ""}" data-d-filter="HUMANITARIAN" type="button">🤝 Допомога (${aidCount})</button>
+        <button class="cat-chip ${dealFilter === "LOCKED" ? "is-active" : ""}" data-d-filter="LOCKED" type="button">🔒 На перевірці (${lockedCount})</button>
       </div>
       ${filtered.map((d) => {
         const pub = d.isPublished !== false;
@@ -486,6 +497,12 @@
       if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_) {} }
     };
 
+    panel.querySelectorAll("[data-d-filter]").forEach((btn) => {
+      btn.onclick = () => {
+        dealFilter = btn.dataset.dFilter || "ALL";
+        renderDealsTab(panel, ctx, ui);
+      };
+    });
     panel.querySelector("#admAddDealBtn").onclick = () => openDealEditModal(null, ctx, ui);
     const pubHintBtn = panel.querySelector("#admPublishDealsHintBtn");
     if (pubHintBtn) {
@@ -1508,9 +1525,18 @@
     });
   }
 
+  function openDealsFilter(filterKey) {
+    activeTab = "deals";
+    dealFilter = filterKey || "ALL";
+    if (lastCtx && typeof lastCtx.render === "function") {
+      lastCtx.render({ refreshUser: false, refreshAdmin: true });
+    }
+  }
+
   window.YaHalyavaAdmin = {
     onUnlock,
     onLock,
-    renderDashboard
+    renderDashboard,
+    openDealsFilter
   };
 })();

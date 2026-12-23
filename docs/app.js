@@ -968,6 +968,98 @@
     }
   }
 
+  const WEB_GOOGLE_CLIENT_ID = "677619470802-7161fqdr7d7s58shblqiilck8p1ctg3e.apps.googleusercontent.com";
+
+  function decodeGoogleJwtPayload(token) {
+    try {
+      const part = String(token || "").split(".")[1];
+      if (!part) return null;
+      const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+      const pad = b64.length % 4 ? "=".repeat(4 - (b64.length % 4)) : "";
+      const bin = atob(b64 + pad);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const jsonStr = typeof TextDecoder === "function"
+        ? new TextDecoder("utf-8").decode(bytes)
+        : decodeURIComponent(escape(bin));
+      return JSON.parse(jsonStr);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function handleWebGoogleCredential(response) {
+    const payload = decodeGoogleJwtPayload(response && response.credential);
+    if (!payload || !payload.email) {
+      showToast("Не вдалося прочитати профіль Google.");
+      return;
+    }
+    const email = String(payload.email).trim().toLowerCase();
+    const displayName = String(payload.name || email.split("@")[0] || "Користувач").trim();
+    const existing = findUserByContact(email);
+    if (existing) {
+      if (existing.isActive === false) {
+        showToast("Акаунт тимчасово заблоковано адміністратором");
+        return;
+      }
+      state.currentUser = existing;
+      state.userSubTab = "profile";
+      writeJsonStorage("yahalyava_current_user", state.currentUser);
+      showToast(`Вітаємо через Google, ${existing.fullName}!`);
+    } else {
+      const newUser = {
+        id: "u_g_" + Date.now(),
+        fullName: displayName,
+        email,
+        phone: "",
+        region: state.region === "ALL" ? "UA" : (state.region || "UA"),
+        isActive: true,
+        bonusPoints: 50,
+        authProvider: "GOOGLE",
+        googleSub: String(payload.sub || ""),
+        createdAt: Date.now()
+      };
+      state.usersList = [newUser].concat(state.usersList || []);
+      writeJsonStorage("yahalyava_users_list", state.usersList);
+      state.currentUser = newUser;
+      state.userSubTab = "profile";
+      writeJsonStorage("yahalyava_current_user", state.currentUser);
+      showToast(`Вітаємо через Google, ${newUser.fullName}! +50 балів`);
+    }
+    render({ refreshUser: true, refreshAdmin: false });
+    resumeFeedbackIfPending();
+  }
+
+  function initWebGoogleSignIn(slotEl, attempt) {
+    if (!slotEl) return;
+    const n = Number(attempt) || 0;
+    if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+      if (n < 12) {
+        setTimeout(() => initWebGoogleSignIn(slotEl, n + 1), 350);
+      } else {
+        slotEl.innerHTML = `<span style="font-size:0.82em;color:var(--text-muted);">Google-вхід тимчасово недоступний у цьому браузері — скористайтеся Email/телефоном нижче.</span>`;
+      }
+      return;
+    }
+    try {
+      slotEl.innerHTML = "";
+      window.google.accounts.id.initialize({
+        client_id: WEB_GOOGLE_CLIENT_ID,
+        callback: handleWebGoogleCredential,
+        auto_select: false
+      });
+      window.google.accounts.id.renderButton(slotEl, {
+        theme: "outline",
+        size: "large",
+        shape: "pill",
+        text: "continue_with",
+        locale: state.lang === "ru" ? "ru" : "uk"
+      });
+    } catch (_) {
+      slotEl.innerHTML = `<span style="font-size:0.82em;color:var(--text-muted);">Помилка ініціалізації Google-входу — увійдіть через Email/телефон нижче.</span>`;
+    }
+  }
+
   function renderUserCabinet() {
     updateMenuUserSummary();
     if (state.nav !== "user") return;
@@ -987,6 +1079,14 @@
             <p>💬 <strong>Щоб надіслати відгук:</strong> увійдіть або зареєструйтеся за Email чи номером телефону — після цього форма відгуку відкриється автоматично.</p>
           </div>
         ` : ""}
+
+        <div class="social-auth-card" style="padding:12px 14px;border:1px solid var(--outline);border-radius:14px;background:var(--surface-alt);display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+          <strong style="font-size:0.9em;">Швидкий вхід / реєстрація через Google</strong>
+          <div id="webGoogleSignInBtn" style="min-height:42px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span style="font-size:0.84em;color:var(--text-muted);">Завантаження кнопки Google...</span>
+          </div>
+          <span style="font-size:0.78em;color:var(--text-muted);">Або увійдіть / зареєструйтеся за Email чи телефоном нижче.</span>
+        </div>
 
         <div class="cabinet-tabs" role="tablist">
           <button class="cabinet-tab ${tab === "login" ? "is-active" : ""}" data-utab="login" type="button">Вхід</button>
@@ -1111,6 +1211,7 @@
       `;
 
       wirePasswordToggles(box);
+      initWebGoogleSignIn(box.querySelector("#webGoogleSignInBtn"));
       box.querySelector("#userBackBtn").onclick = () => {
         state.returnToFeedback = false;
         state.nav = "home";

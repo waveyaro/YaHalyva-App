@@ -278,6 +278,17 @@ fun SocialAuthButtonsCard(
                             },
                             onCancelled = {
                                 busyProvider = null
+                                onMessage(
+                                    PortalText.tr(
+                                        language,
+                                        uk = "Вхід через Google перервано або SHA-1 ключа APK не збігається з Firebase. Перевірте налаштування збірки або увійдіть за Email/телефоном.",
+                                        de = "Google-Anmeldung abgebrochen oder SHA-1 des APK stimmt nicht mit Firebase überein.",
+                                        en = "Google Sign-In was cancelled or APK SHA-1 does not match Firebase.",
+                                        he = "התחברות Google בוטלה או ש-SHA-1 של ה-APK לא תואם ל-Firebase.",
+                                        fr = "Connexion Google annulée ou SHA-1 de l'APK différent de Firebase.",
+                                        ru = "Вход через Google прерван или SHA-1 ключа APK не совпадает с Firebase. Проверьте секрет ANDROID_DEBUG_KEYSTORE в GitHub или войдите по Email/телефону."
+                                    )
+                                )
                             }
                         )
                     },

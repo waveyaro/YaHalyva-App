@@ -20,6 +20,16 @@ import kotlinx.coroutines.tasks.await
 
 private const val SOCIAL_TAG = "SocialAuth"
 
+// Flip to true after enabling Facebook provider in Firebase Console
+// (Authentication -> Sign-in method -> Add new provider -> Facebook).
+private const val FACEBOOK_OAUTH_ENABLED_IN_FIREBASE = false
+
+private tailrec fun Context?.findHostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is android.content.ContextWrapper -> baseContext.findHostActivity()
+    else -> null
+}
+
 data class SocialAuthProfile(
     val provider: AuthProviderType,
     val providerUserId: String,
@@ -94,8 +104,22 @@ fun signInWithFacebookForCabinet(
     onSuccess: (SocialAuthProfile) -> Unit,
     onError: (String) -> Unit
 ) {
+    if (!FACEBOOK_OAUTH_ENABLED_IN_FIREBASE) {
+        onError(
+            PortalText.tr(
+                language,
+                uk = "Вхід через Facebook ще не увімкнено у Firebase Console (Authentication → Sign-in method → Додати Facebook). Поки що використовуйте Google або Email/телефон.",
+                de = "Facebook-Login ist in der Firebase Console noch nicht aktiviert. Bitte Google oder E-Mail/Telefon nutzen.",
+                en = "Facebook Sign-In is not enabled in Firebase Console yet (Authentication → Sign-in method → Add Facebook). Use Google or Email/Phone for now.",
+                he = "התחברות Facebook עדיין לא הופעלה במסוף Firebase. השתמשו ב-Google או אימייל/טלפון.",
+                fr = "La connexion Facebook n'est pas encore activée dans Firebase Console. Utilisez Google ou e-mail/téléphone.",
+                ru = "Вход через Facebook ещё не включён в Firebase Console (Authentication → Sign-in method → Добавить Facebook). Чтобы не вылетало приложение, пока используйте Google или Email/телефон."
+            )
+        )
+        return
+    }
     val auth = safeFirebaseAuth(context)
-    val activity = context as? Activity
+    val activity = context.findHostActivity()
     if (auth == null || activity == null) {
         onError(
             PortalText.tr(
@@ -183,7 +207,7 @@ fun startMessengerPhoneVerification(
     onVerified: (SocialAuthProfile) -> Unit
 ) {
     val auth = safeFirebaseAuth(context)
-    val activity = context as? Activity
+    val activity = context.findHostActivity()
     if (auth == null || activity == null) {
         onStateChanged(
             MessengerPhoneAuthState.Error(

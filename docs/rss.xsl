@@ -237,6 +237,7 @@
                       <xsl:when test="category = 'GUTSCHEINE'">Промокоди та знижки</xsl:when>
                       <xsl:when test="category = 'GEWINNSPIELE'">Розіграші</xsl:when>
                       <xsl:when test="category = 'PRODUKTTESTS'">Тест товарів</xsl:when>
+                      <xsl:when test="category = 'HUMANITARIAN'">Гуманітарна допомога</xsl:when>
                       <xsl:otherwise><xsl:value-of select="category" /></xsl:otherwise>
                     </xsl:choose>
                   </span>

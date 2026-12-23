@@ -124,7 +124,8 @@
     { key: "GRATISPROBEN", uk: "Пробники за так", de: "Gratisproben", en: "Free Samples", ru: "Пробники" },
     { key: "GEWINNSPIELE", uk: "Розіграші", de: "Gewinnspiele", en: "Giveaways", ru: "Розыгрыши" },
     { key: "PRODUKTTESTS", uk: "Тест-драйв", de: "Produkttests", en: "Product Tests", ru: "Тесты" },
-    { key: "GUTSCHEINE", uk: "Промокоди", de: "Gutscheine", en: "Coupons", ru: "Промокоды" }
+    { key: "GUTSCHEINE", uk: "Промокоди", de: "Gutscheine", en: "Coupons", ru: "Промокоды" },
+    { key: "HUMANITARIAN", uk: "Гуманітарна допомога", de: "Humanitäre Hilfe", en: "Humanitarian Aid", ru: "Гуманитарная помощь" }
   ];
 
   const HOLIDAY_PRESETS = [
@@ -1904,7 +1905,12 @@
       const base = (cb.customLabel || "").trim() || getBuiltInCategoryLabel(cb.categoryKey) || cb.categoryKey;
       btn.textContent = cb.emoji ? `${cb.emoji} ${base}` : base;
       btn.onclick = () => {
-        state.category = cb.categoryKey;
+        if (cb.categoryKey === "HUMANITARIAN") {
+          state.nav = "aid";
+          state.category = "ALL";
+        } else {
+          state.category = cb.categoryKey;
+        }
         render();
       };
       container.appendChild(btn);
@@ -1983,9 +1989,39 @@
     });
     document.getElementById("viewHome").hidden = state.nav !== "home";
     document.getElementById("viewSaved").hidden = state.nav !== "saved";
+    const viewAidEl = document.getElementById("viewAid");
+    if (viewAidEl) viewAidEl.hidden = state.nav !== "aid";
     document.getElementById("viewMenu").hidden = state.nav !== "menu";
     document.getElementById("viewUser").hidden = state.nav !== "user";
     document.getElementById("viewAdmin").hidden = state.nav !== "admin";
+
+    if (state.nav === "aid") {
+      const aidGrid = document.getElementById("aidGrid");
+      const aidCountPill = document.getElementById("aidCountPill");
+      const aidFilter = state.aidFilter || "all";
+      const allBtn = document.getElementById("aidFilterAllBtn");
+      const appBtn = document.getElementById("aidFilterApprovedBtn");
+      if (allBtn) allBtn.classList.toggle("is-active", aidFilter === "all");
+      if (appBtn) appBtn.classList.toggle("is-active", aidFilter === "approved");
+      if (aidGrid) {
+        const aidItems = state.deals.filter((d) => {
+          const isAid = d && (d.category === "HUMANITARIAN" || String(d.syncKey || "").indexOf("to4ka_aid_") === 0);
+          if (!isAid) return false;
+          if (aidFilter === "approved" && d.isLinkApproved !== true) return false;
+          return true;
+        });
+        if (aidCountPill) aidCountPill.textContent = String(aidItems.length);
+        aidGrid.innerHTML = "";
+        if (aidItems.length === 0) {
+          aidGrid.innerHTML = `<div class="cabinet-card" style="grid-column:1/-1;text-align:center;">
+            <p style="margin:0 0 8px;"><strong>Поки немає новин у цьому розділі</strong></p>
+            <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Новини з to4ka.fun/category/novyny/ підтягуються автоматично під час оновлення сайту (кожні 4 години) або через кнопку імпорту RSS в адмінці.</p>
+          </div>`;
+        } else {
+          aidItems.forEach((d) => aidGrid.appendChild(createDealCardElement(d)));
+        }
+      }
+    }
 
     const q = state.search.trim().toLowerCase();
     const activeCatBtn = window.YaHalyavaStore
@@ -2306,6 +2342,27 @@
   document.getElementById("openSmartMatchBtn").addEventListener("click", openSmartMatchModal);
   document.getElementById("openAdvisorBtn").addEventListener("click", openAdvisorModal);
   document.getElementById("openAlertsBtn").addEventListener("click", openAlertsModal);
+  document.getElementById("openAidBtn")?.addEventListener("click", () => {
+    state.nav = "aid";
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  document.getElementById("aidBackHomeBtn")?.addEventListener("click", () => {
+    state.nav = "home";
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  document.getElementById("aidFilterAllBtn")?.addEventListener("click", () => {
+    state.aidFilter = "all";
+    render();
+  });
+  document.getElementById("aidFilterApprovedBtn")?.addEventListener("click", () => {
+    state.aidFilter = "approved";
+    render();
+  });
+  document.getElementById("aidSyncNowBtn")?.addEventListener("click", () => {
+    syncDealsFromAllSources(true);
+  });
 
   document.getElementById("themeToggleBtn").addEventListener("click", () => {
     state.theme = state.theme === "dark" ? "light" : "dark";

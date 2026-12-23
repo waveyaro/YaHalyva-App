@@ -134,7 +134,8 @@
     { categoryKey: "GRATISPROBEN", customLabel: "", emoji: "🎁", filterKeyword: "", sortOrder: 1, isVisible: true, isBuiltIn: true },
     { categoryKey: "GEWINNSPIELE", customLabel: "", emoji: "🏆", filterKeyword: "", sortOrder: 2, isVisible: true, isBuiltIn: true },
     { categoryKey: "PRODUKTTESTS", customLabel: "", emoji: "🧪", filterKeyword: "", sortOrder: 3, isVisible: true, isBuiltIn: true },
-    { categoryKey: "GUTSCHEINE", customLabel: "", emoji: "🏷️", filterKeyword: "", sortOrder: 4, isVisible: true, isBuiltIn: true }
+    { categoryKey: "GUTSCHEINE", customLabel: "", emoji: "🏷️", filterKeyword: "", sortOrder: 4, isVisible: true, isBuiltIn: true },
+    { categoryKey: "HUMANITARIAN", customLabel: "", emoji: "🤝", filterKeyword: "", sortOrder: 5, isVisible: true, isBuiltIn: true }
   ];
 
   const DEFAULT_PRICING_PLANS = [
@@ -409,8 +410,12 @@
 
   function getCategoryButtons() {
     const hasLocalCustom = localStorage.getItem(STORAGE_KEYS.categoryButtons) !== null;
-    const base = hasLocalCustom ? local.categoryButtons : (remote.categoryButtons.length ? remote.categoryButtons : DEFAULT_CATEGORY_BUTTONS);
-    return base.slice().sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0));
+    const raw = hasLocalCustom ? local.categoryButtons : (remote.categoryButtons.length ? remote.categoryButtons : DEFAULT_CATEGORY_BUTTONS);
+    const list = Array.isArray(raw) ? raw.slice() : DEFAULT_CATEGORY_BUTTONS.slice();
+    if (!list.some((b) => b && b.categoryKey === "HUMANITARIAN")) {
+      list.push({ categoryKey: "HUMANITARIAN", customLabel: "", emoji: "🤝", filterKeyword: "", sortOrder: list.length, isVisible: true, isBuiltIn: true });
+    }
+    return list.sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0));
   }
 
   function getSocialChannels() {

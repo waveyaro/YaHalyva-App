@@ -43,7 +43,8 @@ enum class DealCategory(
     GRATISPROBEN("Gratisproben", "Пробники за так", "Free Samples", "דוגמיות חינם", "Échantillons", "Пробники"),
     GEWINNSPIELE("Gewinnspiele", "Розіграші призів", "Giveaways", "הגרלות ופרסים", "Concours", "Розыгрыши"),
     PRODUKTTESTS("Produkttests", "Тест-драйв", "Product Tests", "בדיקות מוצר", "Tests produits", "Тесты"),
-    GUTSCHEINE("Gutscheine", "Промокоди", "Coupons", "קופונים", "Codes promo", "Промокоды");
+    GUTSCHEINE("Gutscheine", "Промокоди", "Coupons", "קופונים", "Codes promo", "Промокоды"),
+    HUMANITARIAN("Humanitäre Hilfe", "Гуманітарна допомога", "Humanitarian Aid", "סיוע הומניטרי", "Aide humanitaire", "Гуманитарная помощь");
 
     fun label(lang: PortalLanguage): String = when (lang) {
         PortalLanguage.DE -> labelDe
@@ -59,7 +60,7 @@ enum class DealCategory(
             entries.firstOrNull { it.name == name } ?: GRATISPROBEN
 
         val editableCategories: List<DealCategory> =
-            listOf(GRATISPROBEN, GEWINNSPIELE, PRODUKTTESTS, GUTSCHEINE)
+            listOf(GRATISPROBEN, GEWINNSPIELE, PRODUKTTESTS, GUTSCHEINE, HUMANITARIAN)
     }
 }
 

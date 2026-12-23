@@ -119,6 +119,21 @@ class YaHalyavaRepository(
         }
         if (menuDao.getCategoryButtonCount() == 0) {
             menuDao.insertCategoryButtons(SeedDataProvider.initialCategoryButtons())
+        } else {
+            val existingButtons = menuDao.getAllCategoryButtons().first()
+            if (existingButtons.none { it.categoryKey == DealCategory.HUMANITARIAN.name }) {
+                menuDao.insertCategoryButton(
+                    CategoryButtonEntity(
+                        categoryKey = DealCategory.HUMANITARIAN.name,
+                        customLabel = "",
+                        emoji = "🤝",
+                        filterKeyword = "",
+                        sortOrder = (existingButtons.maxOfOrNull { it.sortOrder } ?: 4) + 1,
+                        isVisible = true,
+                        isBuiltIn = true
+                    )
+                )
+            }
         }
         if (menuDao.getMenuCount() == 0) {
             SeedDataProvider.initialMenusWithSubmenus().forEach { (parent, children) ->

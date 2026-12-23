@@ -207,6 +207,15 @@ object SeedDataProvider {
             sortOrder = 4,
             isVisible = true,
             isBuiltIn = true
+        ),
+        CategoryButtonEntity(
+            categoryKey = DealCategory.HUMANITARIAN.name,
+            customLabel = "",
+            emoji = "🤝",
+            filterKeyword = "",
+            sortOrder = 5,
+            isVisible = true,
+            isBuiltIn = true
         )
     )
 

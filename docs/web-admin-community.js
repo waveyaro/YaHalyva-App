@@ -586,6 +586,7 @@
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
           <button class="primary-btn" id="rssImportBtn" type="button">📥 Імпортувати RSS (з замком)</button>
           <button class="secondary-btn" id="rssPresetPromoterBtn" type="button">🎁 Підставити Promoter.in.ua</button>
+          <button class="secondary-btn" id="rssPresetTo4kaBtn" type="button">🤝 Підставити to4ka.fun (Допомога)</button>
           <button class="secondary-btn" id="rssClearDraftsBtn" type="button">🗑️ Видалити чернетки RSS</button>
         </div>
         <div id="rssImportStatus" style="font-size:0.86em;color:var(--text-muted);"></div>
@@ -940,6 +941,17 @@
       };
     }
 
+    const rssPresetTo4kaBtn = panel.querySelector("#rssPresetTo4kaBtn");
+    if (rssPresetTo4kaBtn) {
+      rssPresetTo4kaBtn.onclick = () => {
+        const urlEl = panel.querySelector("#rssUrlInput");
+        const to4kaUrl = "https://to4ka.fun/category/novyny/feed/";
+        if (urlEl) urlEl.value = to4kaUrl;
+        try { localStorage.setItem("yahalyava_last_rss_url", to4kaUrl); } catch (e) {}
+        ctx.showToast("Підставлено " + to4kaUrl + " (Гуманітарна допомога)");
+      };
+    }
+
     const rssClearDraftsBtn = panel.querySelector("#rssClearDraftsBtn");
     if (rssClearDraftsBtn) {
       rssClearDraftsBtn.onclick = () => {
@@ -1000,6 +1012,7 @@
         };
         const detectCat = (text) => {
           const s = String(text || "").toLowerCase();
+          if (/to4ka\.fun|гуманітар|гуманитар|допомог|помощ|виплат|выплат|впо|переселен|субсид|продуктовий набір|червоний хрест|unhcr|unicef/.test(s)) return "HUMANITARIAN";
           if (/розіграш|вигра|приз|конкурс|giveaway|gewinn/.test(s)) return "GEWINNSPIELE";
           if (/тест|огляд|product test/.test(s)) return "PRODUKTTESTS";
           if (/пробник|зразк|безкоштовн|free|даром|0 грн/.test(s)) return "GRATISPROBEN";
@@ -1053,7 +1066,7 @@
               syncKey: key,
               title: title,
               brandName: fallbackBrand || "RSS Source",
-              category: detectCat(title + " " + cleanBody),
+              category: detectCat((safeLink || "") + " " + (fallbackBrand || "") + " " + title + " " + cleanBody),
               badge: idx === 0 ? "NEU" : "TOP",
               promoCode: "",
               expiresAtLabel: "На перевірці",
@@ -1123,7 +1136,7 @@
               syncKey: key,
               title: title,
               brandName: fallbackBrand || "RSS Source",
-              category: detectCat(title + " " + cleanBody),
+              category: detectCat((safeLink || "") + " " + (fallbackBrand || "") + " " + title + " " + cleanBody),
               badge: idx === 0 ? "NEU" : "TOP",
               promoCode: "",
               expiresAtLabel: "На перевірці",

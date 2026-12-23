@@ -121,6 +121,7 @@ import com.example.ui.screens.AdminDashboardScreen
 import com.example.ui.screens.AdvertiserCabinetScreen
 import com.example.ui.screens.DealDetailScreen
 import com.example.ui.screens.FeedbackScreen
+import com.example.ui.screens.HumanitarianAidScreen
 import com.example.ui.screens.HunterQuizScreen
 import com.example.ui.screens.MenuItemDetailScreen
 import com.example.ui.screens.PortalHomeScreen
@@ -143,6 +144,7 @@ import kotlinx.coroutines.flow.flowOf
 object Routes {
     const val HOME = "portal_home"
     const val SAVED = "saved_deals"
+    const val HUMANITARIAN_AID = "humanitarian_aid"
     const val DETAIL = "deal_detail/{dealId}"
     const val MENU_DETAIL = "menu_detail/{menuId}"
     const val ADMIN = "admin_panel"
@@ -848,9 +850,29 @@ fun YaHalyavaApp(
                                 }
                             },
                             onOpenAiAssistant = { showAiAssistantDialog = true },
+                            onOpenHumanitarianAid = {
+                                navController.navigate(Routes.HUMANITARIAN_AID) {
+                                    launchSingleTop = true
+                                }
+                            },
                             isAutoUpdateEnabled = autoUpdateAppMode,
                             onToggleAutoUpdate = viewModel::setAutoUpdateAppMode,
                             adFeedConfig = adFeedConfig
+                        )
+                    }
+
+                    composable(Routes.HUMANITARIAN_AID) {
+                        HumanitarianAidScreen(
+                            language = language,
+                            allDeals = allDealsAdmin,
+                            isAdminAuthenticated = isAdminAuthenticated,
+                            onBack = { navController.popBackStack() },
+                            onDealClick = { deal ->
+                                navController.navigate(Routes.detail(deal.id))
+                            },
+                            onBookmarkClick = viewModel::toggleBookmark,
+                            onSaveImportedDeal = viewModel::saveDeal,
+                            onShowMessage = viewModel::postStatusMessage
                         )
                     }
 

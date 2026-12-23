@@ -147,6 +147,7 @@ fun PortalHomeScreen(
     equippedHunterBadge: HunterBadgeProfile? = null,
     onOpenHunterQuiz: () -> Unit = {},
     onOpenAiAssistant: () -> Unit = {},
+    onOpenHumanitarianAid: () -> Unit = {},
     isAutoUpdateEnabled: Boolean = true,
     onToggleAutoUpdate: (Boolean) -> Unit = {},
     adFeedConfig: AdFeedConfig = AdFeedConfig()
@@ -430,6 +431,43 @@ fun PortalHomeScreen(
                 }
             }
 
+            item(key = "humanitarian_aid_button") {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = hPad)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenHumanitarianAid)
+                        .testTag("open_humanitarian_aid_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = PortalText.tr(
+                                language,
+                                uk = "🤝 Гуманітарна допомога • новини (to4ka.fun)",
+                                de = "🤝 Humanitäre Hilfe • News (to4ka.fun)",
+                                en = "🤝 Humanitarian Aid • news (to4ka.fun)",
+                                he = "🤝 סיוע הומניטרי • חדשות",
+                                fr = "🤝 Aide humanitaire • actus (to4ka.fun)",
+                                ru = "🤝 Гуманитарная помощь • новости (to4ka.fun)"
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
             item(key = "categories") {
                 val effectiveButtons = categoryButtons.ifEmpty {
                     DealCategory.entries.mapIndexed { idx, cat ->
@@ -451,7 +489,13 @@ fun PortalHomeScreen(
                         val selected = catButton.categoryKey == selectedCategoryKey
                         FilterChip(
                             selected = selected,
-                            onClick = { onCategoryKeySelected(catButton.categoryKey) },
+                            onClick = {
+                                if (catButton.categoryKey == DealCategory.HUMANITARIAN.name) {
+                                    onOpenHumanitarianAid()
+                                } else {
+                                    onCategoryKeySelected(catButton.categoryKey)
+                                }
+                            },
                             leadingIcon = if (catButton.customIconUri.isNotBlank()) {
                                 {
                                     com.example.ui.components.CustomIconOrEmoji(

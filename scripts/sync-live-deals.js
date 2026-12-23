@@ -300,6 +300,127 @@ async function fetchYarPrintHighlight() {
   };
 }
 
+const MAX_HUMANITARIAN_NEWS = 14;
+const TO4KA_NOVYNY_RSS = "https://to4ka.fun/category/novyny/feed/";
+
+function cleanTo4kaText(text) {
+  return decodeHtml(text)
+    .replace(/Читати далі\s*»?/gi, "")
+    .replace(/The post .*? appeared first on .*?\.?$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function fetchTo4kaWpJson() {
+  let categoryId = "";
+  try {
+    const catRes = await fetchWithTimeout("https://to4ka.fun/wp-json/wp/v2/categories?slug=novyny", {}, 8000);
+    if (catRes.ok) {
+      const cats = await catRes.json();
+      if (Array.isArray(cats) && cats[0] && cats[0].id) {
+        categoryId = String(cats[0].id);
+      }
+    }
+  } catch (_) {}
+
+  const postsUrl = categoryId
+    ? `https://to4ka.fun/wp-json/wp/v2/posts?categories=${encodeURIComponent(categoryId)}&per_page=${MAX_HUMANITARIAN_NEWS}&_embed`
+    : `https://to4ka.fun/wp-json/wp/v2/posts?per_page=${MAX_HUMANITARIAN_NEWS}&_embed`;
+  const res = await fetchWithTimeout(postsUrl, {}, 10000);
+  if (!res.ok) throw new Error(`to4ka WP JSON HTTP ${res.status}`);
+  const arr = await res.json();
+  if (!Array.isArray(arr) || arr.length === 0) return [];
+
+  const items = [];
+  for (let idx = 0; idx < arr.length; idx++) {
+    const item = arr[idx];
+    const titleRaw = cleanTo4kaText(item && item.title && item.title.rendered);
+    if (!titleRaw) continue;
+    const excerptRaw = cleanTo4kaText(item && item.excerpt && item.excerpt.rendered);
+    const contentRaw = cleanTo4kaText(item && item.content && item.content.rendered);
+    let rawImage = "";
+    try {
+      const media = item && item._embedded && item._embedded["wp:featuredmedia"];
+      if (Array.isArray(media) && media[0] && media[0].source_url) rawImage = media[0].source_url;
+    } catch (_) {}
+    if (!rawImage && item && item.yoast_head_json && Array.isArray(item.yoast_head_json.og_image) && item.yoast_head_json.og_image[0]) {
+      rawImage = item.yoast_head_json.og_image[0].url || "";
+    }
+    if (!rawImage) {
+      rawImage = firstImageFromHtml(item && item.content && item.content.rendered) || firstImageFromHtml(item && item.excerpt && item.excerpt.rendered);
+    }
+    const link = safeHttpUrl(item && item.link, "https://to4ka.fun/category/novyny/");
+    const syncKey = "to4ka_aid_" + crypto.createHash("sha256").update(link || titleRaw).digest("hex").slice(0, 12);
+    const imageUri = await downloadDealImage(rawImage, syncKey, "assets/img_deal_samples_1796315687202.jpg");
+    const createdAt = Date.parse(item && item.date_gmt ? `${item.date_gmt}Z` : (item && item.date ? item.date : "")) || (Date.now() - idx * 1000);
+    items.push({
+      syncKey,
+      title: titleRaw,
+      summary: excerptRaw || contentRaw.slice(0, 180) || "Новина про гуманітарну допомогу — очікує перевірки адміном.",
+      description: contentRaw || excerptRaw || titleRaw,
+      category: "HUMANITARIAN",
+      badge: idx < 2 ? "NEU" : "TOP",
+      brandName: "to4ka.fun • Допомога",
+      promoCode: "",
+      targetUrl: link,
+      previousTargetUrl: "",
+      isLinkApproved: false,
+      imageUri,
+      expiresAtLabel: "На перевірці",
+      isFeatured: false,
+      isPublished: true,
+      createdAt
+    });
+  }
+  return items;
+}
+
+async function fetchTo4kaRss() {
+  const res = await fetchWithTimeout(TO4KA_NOVYNY_RSS, {}, 10000);
+  if (!res.ok) throw new Error(`to4ka RSS HTTP ${res.status}`);
+  const xml = await res.text();
+  const itemMatches = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+  const limit = Math.min(MAX_HUMANITARIAN_NEWS, itemMatches.length);
+  const items = [];
+  for (let idx = 0; idx < limit; idx++) {
+    const block = itemMatches[idx];
+    const getTag = (tag) => {
+      const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
+      return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, "") : "";
+    };
+    const titleRaw = cleanTo4kaText(getTag("title"));
+    if (!titleRaw) continue;
+    const link = safeHttpUrl(decodeHtml(getTag("link")), "https://to4ka.fun/category/novyny/");
+    const descHtml = getTag("content:encoded") || getTag("description");
+    const summaryRaw = cleanTo4kaText(getTag("description"));
+    const bodyRaw = cleanTo4kaText(descHtml);
+    const encMatch = block.match(/<(?:enclosure|media:content|media:thumbnail)[^>]+url=["']([^"']+)["']/i);
+    const rawImage = normalizeRemoteImg(encMatch && encMatch[1]) || firstImageFromHtml(descHtml);
+    const syncKey = "to4ka_aid_" + crypto.createHash("sha256").update(link || titleRaw).digest("hex").slice(0, 12);
+    const imageUri = await downloadDealImage(rawImage, syncKey, "assets/img_deal_samples_1796315687202.jpg");
+    const createdAt = Date.parse(decodeHtml(getTag("pubDate"))) || (Date.now() - idx * 1000);
+    items.push({
+      syncKey,
+      title: titleRaw,
+      summary: summaryRaw || bodyRaw.slice(0, 180) || "Новина про гуманітарну допомогу — очікує перевірки адміном.",
+      description: bodyRaw || summaryRaw || titleRaw,
+      category: "HUMANITARIAN",
+      badge: idx < 2 ? "NEU" : "TOP",
+      brandName: "to4ka.fun • Допомога",
+      promoCode: "",
+      targetUrl: link,
+      previousTargetUrl: "",
+      isLinkApproved: false,
+      imageUri,
+      expiresAtLabel: "На перевірці",
+      isFeatured: false,
+      isPublished: true,
+      createdAt
+    });
+  }
+  return items;
+}
+
 async function main() {
   let promoterDeals = [];
   let sourceUsed = "NONE";
@@ -315,6 +436,23 @@ async function main() {
       if (promoterDeals.length > 0) sourceUsed = "PROMOTER_RSS";
     } catch (err) {
       console.warn("RSS sync failed:", err && err.message ? err.message : err);
+    }
+  }
+
+  let aidItems = [];
+  let aidSourceUsed = "NONE";
+  try {
+    aidItems = await fetchTo4kaWpJson();
+    if (aidItems.length > 0) aidSourceUsed = "TO4KA_WP";
+  } catch (err) {
+    console.warn("to4ka WP JSON sync failed:", err && err.message ? err.message : err);
+  }
+  if (aidItems.length === 0) {
+    try {
+      aidItems = await fetchTo4kaRss();
+      if (aidItems.length > 0) aidSourceUsed = "TO4KA_RSS";
+    } catch (err) {
+      console.warn("to4ka RSS sync failed:", err && err.message ? err.message : err);
     }
   }
 
@@ -345,10 +483,12 @@ async function main() {
   if (Array.isArray(baseFeed.deals)) baseFeed.deals.forEach((d) => pushUnique(d, true));
   pushUnique(yarPrintDeal, true);
   promoterDeals.forEach((d) => pushUnique(d, false));
+  aidItems.forEach((d) => pushUnique(d, false));
 
   const payload = {
     ok: true,
     sourceUsed,
+    aidSourceUsed,
     feedVersion: baseFeed.feedVersion || 2,
     updatedAt: new Date().toISOString(),
     announcement: baseFeed.announcement || null,
@@ -365,7 +505,7 @@ async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const outPath = path.join(OUT_DIR, "live-deals.json");
   fs.writeFileSync(outPath, JSON.stringify(payload, null, 2), "utf8");
-  console.log(`Synced ${combined.length} deals (source=${sourceUsed}, promoter=${promoterDeals.length}) -> ${outPath}`);
+  console.log(`Synced ${combined.length} deals (source=${sourceUsed}, promoter=${promoterDeals.length}, aidSource=${aidSourceUsed}, aid=${aidItems.length}) -> ${outPath}`);
 }
 
 main().catch((err) => {

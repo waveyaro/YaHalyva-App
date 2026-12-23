@@ -76,7 +76,7 @@ object RssFeedImporter {
                 } else {
                     cleanBody.ifBlank { "Імпортовано з RSS — очікує редагування адміном." }
                 }
-                val category = detectCategory("$cleanTitle $cleanBody".lowercase())
+                val category = detectCategory("$channelHost $safeLink $cleanTitle $cleanBody".lowercase())
                 val badge = if (index == 0) DealBadge.NEU else DealBadge.TOP
                 val safeImage = sanitizeHttpUrl(entry.imageUrl) ?: "drawable:img_deal_samples"
                 val brand = entry.sourceBrand.ifBlank { channelHost.ifBlank { "RSS Source" } }.take(40)
@@ -272,6 +272,11 @@ object RssFeedImporter {
     }
 
     private fun detectCategory(signal: String): DealCategory = when {
+        listOf(
+            "to4ka.fun", "гуманітар", "гуманитар", "допомог", "помощ", "виплат", "выплат",
+            "впо", "переселен", "субсид", "продуктовий набір", "червоний хрест", "unhcr", "unicef"
+        ).any { it in signal } ->
+            DealCategory.HUMANITARIAN
         listOf("розіграш", "вигра", "приз", "конкурс", "giveaway", "gewinn").any { it in signal } ->
             DealCategory.GEWINNSPIELE
         listOf("тест", "огляд", "product test").any { it in signal } ->

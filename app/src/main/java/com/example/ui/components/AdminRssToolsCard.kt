@@ -228,6 +228,41 @@ fun AdminRssToolsCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        rssUrl = DEFAULT_PROMO_RSS_URL
+                        prefs.edit().putString(KEY_LAST_RSS_URL, DEFAULT_PROMO_RSS_URL).apply()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("admin_rss_preset_promoter"),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Text(text = "🎁 Promoter", maxLines = 1, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val aidUrl = "https://to4ka.fun/category/novyny/feed/"
+                        rssUrl = aidUrl
+                        prefs.edit().putString(KEY_LAST_RSS_URL, aidUrl).apply()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("admin_rss_preset_to4ka"),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Text(text = "🤝 to4ka.fun", maxLines = 1, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {

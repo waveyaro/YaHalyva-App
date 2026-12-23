@@ -101,6 +101,12 @@ jobs:
             echo "::warning::app/google-services.json is missing from this build. Google Sign-In and cloud sync will be disabled in the APK. Commit app/google-services.json or add GOOGLE_SERVICES_JSON in GitHub Actions secrets."
           else
             echo "Found app/google-services.json ($(stat -c%s app/google-services.json) bytes)"
+            if ! grep -q '"client_type": *3' app/google-services.json; then
+              echo "::warning::app/google-services.json has no Web OAuth client (client_type 3); Google Sign-In will report [NO_CLIENT_ID]."
+            fi
+            if [ -n "$SIGNING_SHA1" ] && ! grep -qi "$SIGNING_SHA1" app/google-services.json; then
+              echo "::warning::Signing SHA-1 ($SIGNING_SHA1) does not match any certificate_hash in app/google-services.json. Add ANDROID_DEBUG_KEYSTORE secret matching the Firebase SHA-1."
+            fi
           fi
 
       - name: Make gradlew executable

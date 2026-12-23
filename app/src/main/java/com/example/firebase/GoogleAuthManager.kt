@@ -139,16 +139,16 @@ fun onGoogleSignInClicked(
 ) {
     val auth = safeFirebaseAuth(context)
     if (auth == null) {
-        onAuthError(localizedGoogleUnavailableMessage(context))
+        onAuthError(localizedGoogleUnavailableMessage(context, "NO_FIREBASE"))
         return
     }
     if (credentialManager == null) {
-        onAuthError(localizedGoogleUnavailableMessage(context))
+        onAuthError(localizedGoogleUnavailableMessage(context, "NO_CRED_MGR"))
         return
     }
     val clientId = resolveWebClientId(context)
     if (clientId.isEmpty()) {
-        onAuthError(localizedGoogleUnavailableMessage(context))
+        onAuthError(localizedGoogleUnavailableMessage(context, "NO_CLIENT_ID"))
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -206,23 +206,31 @@ fun signOutGoogle(
 
 private fun resolveWebClientId(context: Context): String {
     return try {
-        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-        if (resId != 0) context.getString(resId) else ""
+        val pkg = context.packageName
+        var resId = context.resources.getIdentifier("default_web_client_id", "string", pkg)
+        if (resId == 0) {
+            val appCtx = context.applicationContext
+            if (appCtx != null && appCtx.packageName != pkg) {
+                resId = appCtx.resources.getIdentifier("default_web_client_id", "string", appCtx.packageName)
+            }
+        }
+        if (resId != 0) context.getString(resId).trim() else ""
     } catch (_: Exception) {
         ""
     }
 }
 
-fun localizedGoogleUnavailableMessage(context: Context): String {
+fun localizedGoogleUnavailableMessage(context: Context, reason: String = ""): String {
     val lang = runCatching {
         context.resources.configuration.locales[0]?.language?.lowercase().orEmpty()
     }.getOrDefault("")
+    val suffix = if (reason.isNotBlank()) " [$reason]" else ""
     return when (lang) {
-        "ru" -> "Вход через Google недоступен в этой сборке без настройки Firebase. Войдите или зарегистрируйтесь по Email или телефону."
-        "de" -> "Google-Anmeldung ist in diesem Build nicht konfiguriert. Bitte per E-Mail oder Telefon anmelden."
-        "en" -> "Google Sign-In is not configured in this build. Please sign in or register using Email or Phone."
-        "he" -> "התחברות עם Google אינה זמינה בגרסה זו. הירשמו באמצעות אימייל או טלפון."
-        "fr" -> "La connexion Google n'est pas configurée dans cette version. Connectez-vous par e-mail ou téléphone."
-        else -> "Вхід через Google недоступний у цій збірці без налаштування Firebase. Увійдіть або зареєструйтеся за Email чи телефоном."
+        "ru" -> "Вход через Google недоступен в этой сборке без настройки Firebase$suffix. Войдите или зарегистрируйтесь по Email или телефону."
+        "de" -> "Google-Anmeldung ist in diesem Build nicht konfiguriert$suffix. Bitte per E-Mail oder Telefon anmelden."
+        "en" -> "Google Sign-In is not configured in this build$suffix. Please sign in or register using Email or Phone."
+        "he" -> "התחברות עם Google אינה זמינה בגרסה זו$suffix. הירשמו באמצעות אימייל או טלפון."
+        "fr" -> "La connexion Google n'est pas configurée dans cette version$suffix. Connectez-vous par e-mail ou téléphone."
+        else -> "Вхід через Google недоступний у цій збірці без налаштування Firebase$suffix. Увійдіть або зареєструйтеся за Email чи телефоном."
     }
 }

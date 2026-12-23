@@ -2,8 +2,11 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,6 +36,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
@@ -66,13 +70,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.model.PortalLanguage
 import com.example.data.model.YaTechAvailability
 import com.example.data.model.YaTechBrand
@@ -86,6 +93,14 @@ import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 
 private enum class YaTechViewMode { ALL, CATEGORIES, BRANDS, IN_STOCK }
+
+internal fun yaTechCategoryDrawable(categoryId: String): Int = when (categoryId) {
+    "energy" -> R.drawable.img_yatech_energy
+    "alarm", "fire" -> R.drawable.img_yatech_alarm
+    "access" -> R.drawable.img_yatech_access
+    "network" -> R.drawable.img_yatech_network
+    else -> R.drawable.img_yatech_video
+}
 
 internal fun yaTechCategoryGradient(categoryId: String): Brush = when (categoryId) {
     "energy" -> Brush.linearGradient(listOf(Color(0xFF064E3B), Color(0xFFD97706)))
@@ -101,6 +116,50 @@ internal fun yaTechAvailabilityColor(availability: YaTechAvailability): Color = 
     YaTechAvailability.ON_ORDER -> Color(0xFFB45309)
     YaTechAvailability.ASK -> Color(0xFF1D4ED8)
     YaTechAvailability.OUT_OF_STOCK -> Color(0xFF64748B)
+}
+
+@Composable
+internal fun YaTechProductImage(
+    imageUrl: String,
+    categoryId: String,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    val fallbackRes = yaTechCategoryDrawable(categoryId)
+    val model: Any? = remember(imageUrl, categoryId) {
+        val raw = imageUrl.trim()
+        when {
+            raw.startsWith("http://", ignoreCase = true) ||
+                raw.startsWith("https://", ignoreCase = true) ||
+                raw.startsWith("file://", ignoreCase = true) -> raw
+            raw.startsWith("assets/yatech_energy", ignoreCase = true) -> R.drawable.img_yatech_energy
+            raw.startsWith("assets/yatech_alarm", ignoreCase = true) -> R.drawable.img_yatech_alarm
+            raw.startsWith("assets/yatech_access", ignoreCase = true) -> R.drawable.img_yatech_access
+            raw.startsWith("assets/yatech_network", ignoreCase = true) -> R.drawable.img_yatech_network
+            raw.startsWith("assets/yatech_video", ignoreCase = true) -> R.drawable.img_yatech_video
+            raw.startsWith("assets/", ignoreCase = true) -> "https://yahalyva.pp.ua/$raw"
+            else -> null
+        }
+    }
+
+    if (model == null) {
+        Image(
+            painter = painterResource(id = fallbackRes),
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = modifier
+        )
+    } else {
+        AsyncImage(
+            model = model,
+            contentDescription = contentDescription,
+            placeholder = painterResource(id = fallbackRes),
+            error = painterResource(id = fallbackRes),
+            contentScale = contentScale,
+            modifier = modifier
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -338,7 +397,7 @@ fun YaTechScreen(
                                 selectedCategoryId = null
                                 selectedBrandId = null
                             },
-                            label = { Text("📂 Категорії (${visibleCategories.size})") },
+                            label = { Text("Категорії (${visibleCategories.size})") },
                             modifier = Modifier.testTag("yatech_chip_categories")
                         )
                         FilterChip(
@@ -348,13 +407,13 @@ fun YaTechScreen(
                                 selectedBrandId = null
                                 selectedCategoryId = null
                             },
-                            label = { Text("🏷️ Бренди (${visibleBrands.size})") },
+                            label = { Text("Бренди (${visibleBrands.size})") },
                             modifier = Modifier.testTag("yatech_chip_brands")
                         )
                         FilterChip(
                             selected = viewMode == YaTechViewMode.IN_STOCK,
                             onClick = { viewMode = YaTechViewMode.IN_STOCK },
-                            label = { Text("✅ В наявності") },
+                            label = { Text("В наявності") },
                             modifier = Modifier.testTag("yatech_chip_instock")
                         )
                     }
@@ -373,7 +432,7 @@ fun YaTechScreen(
                                         color = MaterialTheme.colorScheme.secondaryContainer
                                     ) {
                                         Text(
-                                            text = "${cat.emoji} ${cat.displayName(language)}",
+                                            text = cat.displayName(language),
                                             style = MaterialTheme.typography.labelLarge,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         )
@@ -387,7 +446,7 @@ fun YaTechScreen(
                                         color = MaterialTheme.colorScheme.secondaryContainer
                                     ) {
                                         Text(
-                                            text = "🏷️ ${br.name}",
+                                            text = br.name,
                                             style = MaterialTheme.typography.labelLarge,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         )
@@ -400,7 +459,7 @@ fun YaTechScreen(
                                     selectedBrandId = null
                                 }
                             ) {
-                                Text("✕ Скинути")
+                                Text("× Скинути")
                             }
                         }
                     }
@@ -529,18 +588,17 @@ private fun YaTechCategoryCard(
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
+            YaTechProductImage(
+                imageUrl = "",
+                categoryId = category.id,
+                contentDescription = category.displayName(language),
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(yaTechCategoryGradient(category.id)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(category.emoji, style = MaterialTheme.typography.headlineSmall)
-            }
+                    .size(width = 76.dp, height = 58.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -649,28 +707,16 @@ private fun YaTechProductCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(118.dp)
+                    .height(156.dp)
                     .background(yaTechCategoryGradient(product.categoryId)),
                 contentAlignment = Alignment.Center
             ) {
-                if (product.imageUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = product.imageUrl,
-                        contentDescription = product.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(category?.emoji ?: "⚡", style = MaterialTheme.typography.displaySmall)
-                        Text(
-                            text = product.brandName,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
+                YaTechProductImage(
+                    imageUrl = product.imageUrl,
+                    categoryId = product.categoryId,
+                    contentDescription = product.title,
+                    modifier = Modifier.fillMaxSize()
+                )
                 if (product.isFeatured) {
                     Surface(
                         shape = RoundedCornerShape(99.dp),
@@ -687,9 +733,35 @@ private fun YaTechProductCard(
                         )
                     }
                 }
+                if (product.videoUrl.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = Color(0xCC0F172A),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Відео",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(99.dp),
-                    color = Color.Black.copy(alpha = 0.62f),
+                    color = Color.Black.copy(alpha = 0.66f),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp)
@@ -753,7 +825,7 @@ private fun YaTechProductCard(
 }
 
 @Composable
-private fun YaTechProductDetailDialog(
+internal fun YaTechProductDetailDialog(
     product: YaTechProduct,
     category: YaTechCategory?,
     settings: YaTechSettings,
@@ -767,6 +839,7 @@ private fun YaTechProductDetailDialog(
     val clipboard = LocalClipboardManager.current
     val priceText = settings.formatPrice(product.priceUah, language)
     val availColor = yaTechAvailabilityColor(product.availability)
+    var playVideo by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -774,185 +847,237 @@ private fun YaTechProductDetailDialog(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(yaTechCategoryGradient(product.categoryId)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (product.imageUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = product.imageUrl,
-                            contentDescription = product.title,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(category?.emoji ?: "⚡", style = MaterialTheme.typography.displaySmall)
-                            Text(
-                                text = product.brandName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
+            LazyColumn(modifier = Modifier.padding(16.dp)) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(190.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF0F172A)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (playVideo && product.videoUrl.isNotBlank()) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    VideoView(ctx).apply {
+                                        val controller = MediaController(ctx)
+                                        controller.setAnchorView(this)
+                                        setMediaController(controller)
+                                        setVideoURI(Uri.parse(product.videoUrl))
+                                        setOnPreparedListener { mp ->
+                                            mp.isLooping = false
+                                            start()
+                                        }
+                                        setOnErrorListener { _, _, _ ->
+                                            onShowMessage("Не вдалося відтворити відео")
+                                            true
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize()
                             )
+                        } else {
+                            YaTechProductImage(
+                                imageUrl = product.imageUrl,
+                                categoryId = product.categoryId,
+                                contentDescription = product.title,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            if (product.videoUrl.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = CoralPrimary.copy(alpha = 0.92f),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .clickable { playVideo = true }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Дивитися відео", color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color.Black.copy(alpha = 0.55f)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Закрити",
+                                    tint = Color.White,
+                                    modifier = Modifier.padding(6.dp)
+                                )
+                            }
                         }
                     }
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = "Закрити",
-                            tint = Color.White
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${product.brandName} • ${category?.displayName(language) ?: "YaTech"}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = CoralPrimary
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(99.dp),
-                        color = availColor.copy(alpha = 0.14f)
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = product.availability.label(language),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = availColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            text = "${product.brandName} • ${category?.displayName(language) ?: "YaTech"}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = CoralPrimary
                         )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = product.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = priceText,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = CoralPrimary
-                )
-                Text(
-                    text = product.availability.funUk,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (product.description.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = product.description,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = EmeraldSecondary.copy(alpha = 0.1f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "🛡️ ${settings.orderNote}",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(10.dp)
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        val tg = settings.orderTelegram.trim().trimStart('@').ifBlank { "yahalyavaua" }
-                        val skuPart = if (product.sku.isNotBlank()) " (SKU: ${product.sku})" else ""
-                        val msg = "Вітаю! Цікавить товар у вітрині YaTech:\n${product.title}$skuPart\nБренд: ${product.brandName}\nЦіна: $priceText"
-                        val url = "https://t.me/${Uri.encode(tg)}?text=${Uri.encode(msg)}"
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        }.onFailure {
-                            onShowMessage("Не вдалося відкрити Telegram")
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("yatech_order_telegram_button")
-                ) {
-                    Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Замовити / Запитати в Telegram")
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (product.sku.isNotBlank()) {
-                        OutlinedButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(product.sku))
-                                onShowMessage("Артикул скопійовано: ${product.sku}")
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(product.sku, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    if (settings.orderPhone.isNotBlank()) {
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:${settings.orderPhone}"))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (!product.isPublished) {
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = Color(0x2664748B)
+                                ) {
+                                    Text(
+                                        text = "Приховано",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF475569),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Дзвінок")
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = availColor.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = product.availability.label(language),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = availColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
-                    if (isAdmin) {
-                        OutlinedButton(onClick = onOpenAdmin) {
-                            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Адмін")
-                        }
-                    }
-                }
-                if (!product.isLinkApproved) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Rounded.Lock,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = product.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = priceText,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CoralPrimary
+                    )
+                    Text(
+                        text = product.availability.funUk,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (product.description.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Зовнішнє посилання заблоковано до перевірки адміном.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = product.description,
+                            style = MaterialTheme.typography.bodyMedium
                         )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = EmeraldSecondary.copy(alpha = 0.1f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = settings.orderNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            val tg = settings.orderTelegram.trim().trimStart('@').ifBlank { "yahalyavaua" }
+                            val skuPart = if (product.sku.isNotBlank()) " (SKU: ${product.sku})" else ""
+                            val msg = "Вітаю! Цікавить товар у вітрині YaTech:\n${product.title}$skuPart\nБренд: ${product.brandName}\nЦіна: $priceText"
+                            val url = "https://t.me/${Uri.encode(tg)}?text=${Uri.encode(msg)}"
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }.onFailure {
+                                onShowMessage("Не вдалося відкрити Telegram")
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("yatech_order_telegram_button")
+                    ) {
+                        Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Замовити / Запитати в Telegram")
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (product.sku.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(product.sku))
+                                    onShowMessage("Артикул скопійовано: ${product.sku}")
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(product.sku, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (settings.orderPhone.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_DIAL, Uri.parse("tel:${settings.orderPhone}"))
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Дзвінок")
+                            }
+                        }
+                        if (isAdmin) {
+                            OutlinedButton(onClick = onOpenAdmin) {
+                                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Адмін")
+                            }
+                        }
+                    }
+                    if (!product.isLinkApproved) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Зовнішнє посилання заблоковано до перевірки адміном.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

@@ -53,16 +53,59 @@ function safePublicId(prefix, seed) {
   return `${prefix}_${crypto.createHash("sha1").update(String(seed)).digest("hex").slice(0, 12)}`;
 }
 
+const CATEGORY_IMAGE_MAP = {
+  video: "assets/yatech_video.jpg",
+  energy: "assets/yatech_energy.jpg",
+  alarm: "assets/yatech_alarm.jpg",
+  access: "assets/yatech_access.jpg",
+  network: "assets/yatech_network.jpg",
+  fire: "assets/yatech_alarm.jpg"
+};
+const MAX_IMAGE_BYTES = 1500 * 1024;
+const ASSETS_DIR = path.join(OUT_DIR, "assets");
+
+function categoryFallbackImage(categoryId) {
+  return CATEGORY_IMAGE_MAP[categoryId] || CATEGORY_IMAGE_MAP.video;
+}
+
 function safeImageUrl(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
+  if (/^assets\/[a-zA-Z0-9._-]+$/.test(s)) return s;
   if (/^https?:\/\//i.test(s)) {
-    // Do not expose raw supplier domain inside image URLs if avoidable;
-    // keep external manufacturer/CDN images intact.
     if (s.toLowerCase().includes(BASE_HOST)) return "";
     return s;
   }
   return "";
+}
+
+async function downloadProductImage(rawUrl, productId) {
+  const clean = String(rawUrl || "").trim();
+  if (!clean) return "";
+  if (/^assets\/[a-zA-Z0-9._-]+$/.test(clean)) return clean;
+  if (!/^https?:\/\//i.test(clean)) return "";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(clean, {
+      signal: ctrl.signal,
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; YaTechCatalogSync/1.1; +https://yahalyva.pp.ua)" }
+    });
+    if (!res.ok) return "";
+    const ct = String(res.headers.get("content-type") || "").toLowerCase();
+    if (!ct.startsWith("image/")) return "";
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf.length || buf.length > MAX_IMAGE_BYTES) return "";
+    const ext = ct.includes("webp") ? ".webp" : ct.includes("png") ? ".png" : ".jpg";
+    fs.mkdirSync(ASSETS_DIR, { recursive: true });
+    const fileName = `yatech_${crypto.createHash("sha1").update(String(productId)).digest("hex").slice(0, 12)}${ext}`;
+    fs.writeFileSync(path.join(ASSETS_DIR, fileName), buf);
+    return `assets/${fileName}`;
+  } catch (_) {
+    return "";
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const DEFAULT_CATEGORIES = [
@@ -567,6 +610,7 @@ function extractProductsFromHtml(html, categoryId) {
           availability,
           summary: scrubSupplier(decodeHtml(node.description || "")).slice(0, 180) || "Додано автоматично — очікує перевірки адміністратором.",
           description: scrubSupplier(decodeHtml(node.description || title)).slice(0, 600),
+          _rawImageUrl: String(imgRaw || "").trim(),
           imageUrl: safeImageUrl(imgRaw),
           origin: "AUTO",
           isPublished: false,      // Hidden draft until admin review by default
@@ -641,7 +685,7 @@ function sanitizeCatalog(catalog) {
       availability: ["IN_STOCK", "ON_ORDER", "ASK", "OUT_OF_STOCK"].includes(p.availability) ? p.availability : "ASK",
       summary: scrubSupplier(p.summary || ""),
       description: scrubSupplier(p.description || ""),
-      imageUrl: safeImageUrl(p.imageUrl || ""),
+      imageUrl: safeImageUrl(p.imageUrl || "") || categoryFallbackImage(p.categoryId || "video"),
       origin: p.origin === "AUTO" ? "AUTO" : (p.origin === "MANUAL" ? "MANUAL" : "CURATED"),
       isPublished: Boolean(p.isPublished),
       isLinkApproved: Boolean(p.isLinkApproved),
@@ -670,7 +714,14 @@ async function main() {
   for (const cat of PUBLIC_CATEGORY_PATHS) {
     const html = await fetchHtml(cat.url);
     const parsed = extractProductsFromHtml(html, cat.id);
-    for (const item of parsed) autoItems.push(item);
+    for (const item of parsed) {
+      if (!item.imageUrl && item._rawImageUrl) {
+        const localized = await downloadProductImage(item._rawImageUrl, item.id);
+        if (localized) item.imageUrl = localized;
+      }
+      delete item._rawImageUrl;
+      autoItems.push(item);
+    }
   }
 
   let syncMode = "CURATED_FALLBACK";

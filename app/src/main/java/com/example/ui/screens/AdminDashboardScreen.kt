@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -247,7 +248,13 @@ fun AdminDashboardScreen(
     onSaveYaTechCategory: (YaTechCategory) -> Unit = {},
     onDeleteYaTechCategory: (String) -> Unit = {},
     onSaveYaTechBrand: (YaTechBrand) -> Unit = {},
-    onDeleteYaTechBrand: (String) -> Unit = {}
+    onDeleteYaTechBrand: (String) -> Unit = {},
+    onEnsureYaTechBrand: suspend (name: String, categoryId: String) -> YaTechBrand = { name, cid ->
+        YaTechBrand(id = name.lowercase().replace(" ", "-"), name = name, categories = listOf(cid))
+    },
+    onCopyYaTechMedia: suspend (uri: Uri, productId: String) -> Result<Pair<String, Boolean>> = { _, _ ->
+        Result.failure(IllegalStateException("Не підключено"))
+    }
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
@@ -1878,6 +1885,8 @@ fun AdminDashboardScreen(
                         onDeleteCategory = onDeleteYaTechCategory,
                         onSaveBrand = onSaveYaTechBrand,
                         onDeleteBrand = onDeleteYaTechBrand,
+                        onEnsureBrand = onEnsureYaTechBrand,
+                        onCopyPickedMedia = onCopyYaTechMedia,
                         onShowMessage = onShowMessage
                     )
                 }

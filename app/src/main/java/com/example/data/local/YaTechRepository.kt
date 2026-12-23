@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import android.content.Context
+import android.net.Uri
 import com.example.data.model.YaTechAvailability
 import com.example.data.model.YaTechBrand
 import com.example.data.model.YaTechBrandGuard
@@ -120,7 +121,8 @@ class YaTechRepository(private val context: Context) {
             brandName = YaTechBrandGuard.scrub(product.brandName).ifBlank { "YaTech" },
             summary = YaTechBrandGuard.scrub(product.summary),
             description = YaTechBrandGuard.scrub(product.description),
-            imageUrl = YaTechBrandGuard.safeImageUrl(product.imageUrl)
+            imageUrl = YaTechBrandGuard.safeImageUrl(product.imageUrl),
+            videoUrl = YaTechBrandGuard.safeVideoUrl(product.videoUrl)
         )
         val cur = _catalog.value
         val existingIdx = cur.products.indexOfFirst { it.id == cleaned.id }
@@ -196,6 +198,65 @@ class YaTechRepository(private val context: Context) {
         _catalog.value = next
         saveCatalogToDisk(next)
     }
+
+    suspend fun ensureBrand(name: String, categoryId: String): YaTechBrand = withContext(Dispatchers.IO) {
+        val clean = YaTechBrandGuard.scrub(name)
+        val cur = _catalog.value
+        val existing = cur.brands.firstOrNull { it.name.equals(clean, ignoreCase = true) }
+        if (existing != null) return@withContext existing
+        val created = YaTechBrand(
+            id = YaTechBrandGuard.slugifyBrandId(clean),
+            name = clean,
+            categories = if (categoryId.isNotBlank()) listOf(categoryId) else emptyList(),
+            noteUk = "Додано адміністратором YaTech",
+            visible = true
+        )
+        val next = cur.copy(brands = cur.brands + created)
+        _catalog.value = next
+        saveCatalogToDisk(next)
+        created
+    }
+
+    suspend fun copyPickedMediaToLocal(uri: Uri, productId: String): Result<Pair<String, Boolean>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val resolver = context.contentResolver
+                val mime = resolver.getType(uri).orEmpty().lowercase()
+                val isVideo = mime.startsWith("video/")
+                val ext = when {
+                    mime.contains("webm") -> "webm"
+                    mime.contains("mp4") -> "mp4"
+                    mime.contains("quicktime") || mime.contains("mov") -> "mov"
+                    mime.contains("png") -> "png"
+                    mime.contains("webp") -> "webp"
+                    isVideo -> "mp4"
+                    else -> "jpg"
+                }
+                val dir = File(context.filesDir, "yatech_media").apply { mkdirs() }
+                val safeId = productId.replace(Regex("""[^a-zA-Z0-9_-]"""), "_").take(32)
+                val outFile = File(dir, "${safeId}_${System.currentTimeMillis()}.$ext")
+                val maxBytes = if (isVideo) 40L * 1024L * 1024L else 12L * 1024L * 1024L
+                var copied = 0L
+                resolver.openInputStream(uri)?.use { input ->
+                    outFile.outputStream().use { output ->
+                        val buf = ByteArray(16 * 1024)
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            copied += read
+                            if (copied > maxBytes) {
+                                outFile.delete()
+                                throw IllegalStateException(
+                                    if (isVideo) "Відео завелике (макс. 40 МБ)" else "Фото завелике (макс. 12 МБ)"
+                                )
+                            }
+                            output.write(buf, 0, read)
+                        }
+                    }
+                } ?: throw IllegalStateException("Не вдалося відкрити файл")
+                Uri.fromFile(outFile).toString() to isVideo
+            }
+        }
 
     private fun mergeCatalog(
         current: YaTechCatalogSnapshot,
@@ -347,6 +408,7 @@ class YaTechRepository(private val context: Context) {
                 summary = YaTechBrandGuard.scrub(p.optString("summary", "")),
                 description = YaTechBrandGuard.scrub(p.optString("description", "")),
                 imageUrl = YaTechBrandGuard.safeImageUrl(p.optString("imageUrl", "")),
+                videoUrl = YaTechBrandGuard.safeVideoUrl(p.optString("videoUrl", "")),
                 origin = p.optString("origin", "CURATED"),
                 isPublished = p.optBoolean("isPublished", true),
                 isLinkApproved = p.optBoolean("isLinkApproved", false),
@@ -417,6 +479,7 @@ class YaTechRepository(private val context: Context) {
                 put("summary", p.summary)
                 put("description", p.description)
                 put("imageUrl", p.imageUrl)
+                put("videoUrl", p.videoUrl)
                 put("origin", p.origin)
                 put("isPublished", p.isPublished)
                 put("isLinkApproved", p.isLinkApproved)

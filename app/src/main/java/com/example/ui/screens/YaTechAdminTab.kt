@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +27,9 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PermMedia
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,9 +47,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +66,7 @@ import com.example.data.model.YaTechProduct
 import com.example.data.model.YaTechSettings
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun YaTechAdminTab(
@@ -74,11 +83,18 @@ internal fun YaTechAdminTab(
     onDeleteCategory: (String) -> Unit,
     onSaveBrand: (YaTechBrand) -> Unit,
     onDeleteBrand: (String) -> Unit,
+    onEnsureBrand: suspend (name: String, categoryId: String) -> YaTechBrand = { name, cid ->
+        YaTechBrand(id = name.lowercase().replace(" ", "-"), name = name, categories = listOf(cid))
+    },
+    onCopyPickedMedia: suspend (uri: Uri, productId: String) -> Result<Pair<String, Boolean>> = { _, _ ->
+        Result.failure(IllegalStateException("Не підключено"))
+    },
     onShowMessage: (String) -> Unit
 ) {
-    var subTab by remember { mutableStateOf("PRODUCTS") } // PRODUCTS | CATEGORIES | BRANDS
-    var filterKey by remember { mutableStateOf("ALL") } // ALL | REVIEW | IN_STOCK | HIDDEN
+    var subTab by remember { mutableStateOf("PRODUCTS") }
+    var filterKey by remember { mutableStateOf("ALL") }
     var editingProduct by remember { mutableStateOf<YaTechProduct?>(null) }
+    var previewProduct by remember { mutableStateOf<YaTechProduct?>(null) }
     var showProductDialog by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<YaTechCategory?>(null) }
     var showCategoryDialog by remember { mutableStateOf(false) }
@@ -89,6 +105,7 @@ internal fun YaTechAdminTab(
     var tgText by remember(settings.orderTelegram) { mutableStateOf(settings.orderTelegram) }
     var phoneText by remember(settings.orderPhone) { mutableStateOf(settings.orderPhone) }
 
+    val categoryById = remember(catalog.categories) { catalog.categories.associateBy { it.id } }
     val reviewCount = catalog.products.count { !it.isPublished || !it.isLinkApproved }
     val inStockCount = catalog.products.count { it.availability == YaTechAvailability.IN_STOCK }
     val hiddenCount = catalog.products.count { !it.isPublished }
@@ -118,7 +135,7 @@ internal fun YaTechAdminTab(
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "⚡ Керування вітриною YaTech",
+                        text = "Керування вітриною YaTech",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -206,7 +223,7 @@ internal fun YaTechAdminTab(
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary)
                         ) {
-                            Text("💾 Зберегти")
+                            Text("Зберегти")
                         }
                         OutlinedButton(onClick = onSyncNow, enabled = !isSyncing) {
                             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -278,7 +295,7 @@ internal fun YaTechAdminTab(
                             FilterChip(
                                 selected = filterKey == "REVIEW",
                                 onClick = { filterKey = "REVIEW" },
-                                label = { Text("🔒 На перевірці ($reviewCount)") }
+                                label = { Text("На перевірці ($reviewCount)") }
                             )
                             FilterChip(
                                 selected = filterKey == "IN_STOCK",
@@ -302,6 +319,15 @@ internal fun YaTechAdminTab(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                YaTechProductImage(
+                                    imageUrl = p.imageUrl,
+                                    categoryId = p.categoryId,
+                                    contentDescription = p.title,
+                                    modifier = Modifier
+                                        .size(width = 58.dp, height = 46.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                )
+                                Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = p.title,
@@ -312,7 +338,8 @@ internal fun YaTechAdminTab(
                                     )
                                     Text(
                                         text = "${p.brandName} • ${settings.formatPrice(p.priceUah, language)} • " +
-                                            (if (p.isLinkApproved) "✓ Перевірено" else "🔒 На перевірці"),
+                                            (if (p.isLinkApproved) "✓ Перевірено" else "На перевірці") +
+                                            (if (p.videoUrl.isNotBlank()) " • Відео" else ""),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (p.isLinkApproved) EmeraldSecondary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -322,12 +349,22 @@ internal fun YaTechAdminTab(
                                     onCheckedChange = { onSaveProduct(p.copy(isPublished = it)) }
                                 )
                             }
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                OutlinedButton(
+                                    onClick = { previewProduct = p },
+                                    modifier = Modifier.testTag("yatech_admin_preview_${p.id}")
+                                ) {
+                                    Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Переглянути")
+                                }
                                 OutlinedButton(
                                     onClick = {
                                         val nextApproved = !p.isLinkApproved
@@ -337,8 +374,7 @@ internal fun YaTechAdminTab(
                                                 isPublished = if (nextApproved) true else p.isPublished
                                             )
                                         )
-                                    },
-                                    modifier = Modifier.weight(1f)
+                                    }
                                 ) {
                                     Icon(
                                         imageVector = if (p.isLinkApproved) Icons.Rounded.Lock else Icons.Rounded.CheckCircle,
@@ -395,7 +431,14 @@ internal fun YaTechAdminTab(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(c.emoji, style = MaterialTheme.typography.headlineSmall)
+                            YaTechProductImage(
+                                imageUrl = "",
+                                categoryId = c.id,
+                                contentDescription = c.nameUk,
+                                modifier = Modifier
+                                    .size(width = 48.dp, height = 38.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                            )
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(c.nameUk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -476,11 +519,31 @@ internal fun YaTechAdminTab(
         }
     }
 
+    previewProduct?.let { prod ->
+        YaTechProductDetailDialog(
+            product = prod,
+            category = categoryById[prod.categoryId],
+            settings = settings,
+            language = language,
+            isAdmin = true,
+            onDismiss = { previewProduct = null },
+            onOpenAdmin = {
+                previewProduct = null
+                editingProduct = prod
+                showProductDialog = true
+            },
+            onShowMessage = onShowMessage
+        )
+    }
+
     if (showProductDialog) {
         YaTechProductEditorDialog(
             existing = editingProduct,
             categories = catalog.categories,
             brands = catalog.brands,
+            onEnsureBrand = onEnsureBrand,
+            onCopyPickedMedia = onCopyPickedMedia,
+            onShowMessage = onShowMessage,
             onDismiss = { showProductDialog = false },
             onSave = {
                 onSaveProduct(it)
@@ -494,17 +557,15 @@ internal fun YaTechAdminTab(
         YaTechSimpleEditorDialog(
             title = if (editingCategory == null) "Нова категорія" else "Редагувати категорію",
             initialName = editingCategory?.nameUk.orEmpty(),
-            initialEmoji = editingCategory?.emoji ?: "⚡",
             initialNote = editingCategory?.taglineUk.orEmpty(),
-            showEmoji = true,
             onDismiss = { showCategoryDialog = false },
-            onSave = { name, emoji, note ->
+            onSave = { name, note ->
                 val base = editingCategory ?: YaTechCategory(
                     id = "cat_${System.currentTimeMillis()}",
                     nameUk = name,
                     sortOrder = catalog.categories.size + 1
                 )
-                onSaveCategory(base.copy(nameUk = name, emoji = emoji, taglineUk = note))
+                onSaveCategory(base.copy(nameUk = name, taglineUk = note))
                 showCategoryDialog = false
             }
         )
@@ -514,11 +575,9 @@ internal fun YaTechAdminTab(
         YaTechSimpleEditorDialog(
             title = if (editingBrand == null) "Новий бренд" else "Редагувати бренд",
             initialName = editingBrand?.name.orEmpty(),
-            initialEmoji = "",
             initialNote = editingBrand?.noteUk.orEmpty(),
-            showEmoji = false,
             onDismiss = { showBrandDialog = false },
-            onSave = { name, _, note ->
+            onSave = { name, note ->
                 val base = editingBrand ?: YaTechBrand(
                     id = "br_${System.currentTimeMillis()}",
                     name = name
@@ -535,20 +594,52 @@ private fun YaTechProductEditorDialog(
     existing: YaTechProduct?,
     categories: List<YaTechCategory>,
     brands: List<YaTechBrand>,
+    onEnsureBrand: suspend (name: String, categoryId: String) -> YaTechBrand,
+    onCopyPickedMedia: suspend (uri: Uri, productId: String) -> Result<Pair<String, Boolean>>,
+    onShowMessage: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: (YaTechProduct) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    val stableProductId = remember(existing) { existing?.id ?: "yt_man_${System.currentTimeMillis()}" }
     var title by remember { mutableStateOf(existing?.title.orEmpty()) }
     var sku by remember { mutableStateOf(existing?.sku.orEmpty()) }
     var priceText by remember { mutableStateOf(existing?.priceUah?.toString().orEmpty()) }
     var categoryId by remember { mutableStateOf(existing?.categoryId ?: categories.firstOrNull()?.id ?: "video") }
     var brandId by remember { mutableStateOf(existing?.brandId ?: brands.firstOrNull()?.id ?: "hikvision") }
+    var customBrandName by remember { mutableStateOf("") }
     var availability by remember { mutableStateOf(existing?.availability ?: YaTechAvailability.IN_STOCK) }
     var summary by remember { mutableStateOf(existing?.summary.orEmpty()) }
     var description by remember { mutableStateOf(existing?.description.orEmpty()) }
     var imageUrl by remember { mutableStateOf(existing?.imageUrl.orEmpty()) }
+    var videoUrl by remember { mutableStateOf(existing?.videoUrl.orEmpty()) }
+    var mediaHint by remember { mutableStateOf("") }
     var isPublished by remember { mutableStateOf(existing?.isPublished ?: true) }
     var isApproved by remember { mutableStateOf(existing?.isLinkApproved ?: true) }
+
+    // Zero-permission Android Photo Picker (Play Policy compliant!)
+    val mediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = onCopyPickedMedia(uri, stableProductId)
+                res.onSuccess { (localFileUri, isVideo) ->
+                    if (isVideo) {
+                        videoUrl = localFileUri
+                        mediaHint = "Відео збережено зі смартфона"
+                    } else {
+                        imageUrl = localFileUri
+                        mediaHint = "Фото збережено зі смартфона"
+                    }
+                    onShowMessage(mediaHint)
+                }.onFailure { err ->
+                    mediaHint = err.message ?: "Помилка файлу"
+                    onShowMessage(mediaHint)
+                }
+            }
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -602,7 +693,7 @@ private fun YaTechProductEditorDialog(
                             FilterChip(
                                 selected = categoryId == c.id,
                                 onClick = { categoryId = c.id },
-                                label = { Text("${c.emoji} ${c.nameUk}") }
+                                label = { Text(c.nameUk) }
                             )
                         }
                     }
@@ -614,12 +705,25 @@ private fun YaTechProductEditorDialog(
                     ) {
                         brands.forEach { b ->
                             FilterChip(
-                                selected = brandId == b.id,
-                                onClick = { brandId = b.id },
+                                selected = brandId == b.id && customBrandName.isBlank(),
+                                onClick = {
+                                    brandId = b.id
+                                    customBrandName = ""
+                                },
                                 label = { Text(b.name) }
                             )
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = customBrandName,
+                        onValueChange = { customBrandName = it },
+                        label = { Text("Або впишіть інший бренд (додасться у список)") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("yatech_custom_brand_input")
+                    )
                 }
                 item {
                     Row(
@@ -636,13 +740,77 @@ private fun YaTechProductEditorDialog(
                     }
                 }
                 item {
-                    OutlinedTextField(
-                        value = imageUrl,
-                        onValueChange = { imageUrl = it },
-                        label = { Text("Фото URL (https://...)") },
-                        singleLine = true,
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier.fillMaxWidth()
-                    )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "Фото або відео зі смартфона",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            YaTechProductImage(
+                                imageUrl = imageUrl,
+                                categoryId = categoryId,
+                                contentDescription = "Попередній перегляд",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(110.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        mediaPicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("yatech_pick_media_button")
+                                ) {
+                                    Icon(Icons.Rounded.PermMedia, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Обрати файл")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        imageUrl = ""
+                                        videoUrl = ""
+                                        mediaHint = "Медіа очищено"
+                                    }
+                                ) {
+                                    Text("Очистити")
+                                }
+                            }
+                            if (mediaHint.isNotBlank() || videoUrl.isNotBlank()) {
+                                Text(
+                                    text = mediaHint.ifBlank { "Відео прикріплено" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = EmeraldSecondary
+                                )
+                            }
+                            OutlinedTextField(
+                                value = imageUrl,
+                                onValueChange = { imageUrl = it },
+                                label = { Text("Фото URL (https://...)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = videoUrl,
+                                onValueChange = { videoUrl = it },
+                                label = { Text("Відео URL (mp4 https://...)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                 }
                 item {
                     OutlinedTextField(
@@ -689,26 +857,34 @@ private fun YaTechProductEditorDialog(
                         Button(
                             onClick = {
                                 if (title.trim().isEmpty()) return@Button
-                                val brandName = brands.firstOrNull { it.id == brandId }?.name ?: "YaTech"
-                                onSave(
-                                    YaTechProduct(
-                                        id = existing?.id ?: "yt_man_${System.currentTimeMillis()}",
-                                        sku = sku.trim(),
-                                        title = title.trim(),
-                                        categoryId = categoryId,
-                                        brandId = brandId,
-                                        brandName = brandName,
-                                        priceUah = priceText.toIntOrNull()?.takeIf { it > 0 },
-                                        availability = availability,
-                                        summary = summary.trim(),
-                                        description = description.trim(),
-                                        imageUrl = imageUrl.trim(),
-                                        origin = existing?.origin ?: "MANUAL",
-                                        isPublished = isPublished,
-                                        isLinkApproved = isApproved,
-                                        isFeatured = existing?.isFeatured ?: false
+                                scope.launch {
+                                    val resolvedBrand = if (customBrandName.trim().isNotEmpty()) {
+                                        onEnsureBrand(customBrandName.trim(), categoryId)
+                                    } else {
+                                        brands.firstOrNull { it.id == brandId }
+                                            ?: YaTechBrand(id = brandId, name = "YaTech")
+                                    }
+                                    onSave(
+                                        YaTechProduct(
+                                            id = stableProductId,
+                                            sku = sku.trim(),
+                                            title = title.trim(),
+                                            categoryId = categoryId,
+                                            brandId = resolvedBrand.id,
+                                            brandName = resolvedBrand.name,
+                                            priceUah = priceText.toIntOrNull()?.takeIf { it > 0 },
+                                            availability = availability,
+                                            summary = summary.trim(),
+                                            description = description.trim(),
+                                            imageUrl = imageUrl.trim(),
+                                            videoUrl = videoUrl.trim(),
+                                            origin = existing?.origin ?: "MANUAL",
+                                            isPublished = isPublished,
+                                            isLinkApproved = isApproved,
+                                            isFeatured = existing?.isFeatured ?: false
+                                        )
                                     )
-                                )
+                                }
                             },
                             enabled = title.trim().isNotEmpty()
                         ) {
@@ -725,14 +901,11 @@ private fun YaTechProductEditorDialog(
 private fun YaTechSimpleEditorDialog(
     title: String,
     initialName: String,
-    initialEmoji: String,
     initialNote: String,
-    showEmoji: Boolean,
     onDismiss: () -> Unit,
-    onSave: (name: String, emoji: String, note: String) -> Unit
+    onSave: (name: String, note: String) -> Unit
 ) {
     var name by remember { mutableStateOf(initialName) }
-    var emoji by remember { mutableStateOf(initialEmoji) }
     var note by remember { mutableStateOf(initialNote) }
 
     AlertDialog(
@@ -747,15 +920,6 @@ private fun YaTechSimpleEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (showEmoji) {
-                    OutlinedTextField(
-                        value = emoji,
-                        onValueChange = { emoji = it },
-                        label = { Text("Емодзі") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -766,7 +930,7 @@ private fun YaTechSimpleEditorDialog(
         },
         confirmButton = {
             Button(
-                onClick = { if (name.trim().isNotEmpty()) onSave(name.trim(), emoji.trim().ifBlank { "⚡" }, note.trim()) },
+                onClick = { if (name.trim().isNotEmpty()) onSave(name.trim(), note.trim()) },
                 enabled = name.trim().isNotEmpty()
             ) {
                 Text("Зберегти")

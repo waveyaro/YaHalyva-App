@@ -89,6 +89,7 @@ data class YaTechProduct(
     val summary: String = "",
     val description: String = "",
     val imageUrl: String = "",
+    val videoUrl: String = "",
     val origin: String = "CURATED", // AUTO | MANUAL | CURATED
     val isPublished: Boolean = true,
     val isLinkApproved: Boolean = false,
@@ -152,11 +153,24 @@ object YaTechBrandGuard {
 
     fun safeImageUrl(raw: String): String {
         val clean = raw.trim()
-        if (!clean.startsWith("http://", ignoreCase = true) && !clean.startsWith("https://", ignoreCase = true)) {
-            return ""
+        if (clean.isEmpty() || clean.contains("viatec", ignoreCase = true)) return ""
+        return when {
+            clean.startsWith("http://", ignoreCase = true) ||
+                clean.startsWith("https://", ignoreCase = true) ||
+                clean.startsWith("file://", ignoreCase = true) ||
+                clean.startsWith("assets/", ignoreCase = true) -> clean
+            else -> ""
         }
-        if (clean.contains("viatec", ignoreCase = true)) return ""
-        return clean
+    }
+
+    fun safeVideoUrl(raw: String): String = safeImageUrl(raw)
+
+    fun slugifyBrandId(name: String): String {
+        val clean = name.lowercase()
+            .replace(Regex("""[^a-z0-9а-яіїєґ]+"""), "-")
+            .trim('-')
+            .take(28)
+        return clean.ifBlank { "br-${System.currentTimeMillis()}" }
     }
 
     val techJokesUk: List<String> = listOf(

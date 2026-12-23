@@ -4,6 +4,18 @@
   const CATALOG_KEY = "yahalyava_yatech_catalog_v1";
   const SETTINGS_KEY = "yahalyava_yatech_settings_v1";
   const FEED_URL = "yatech-catalog.json";
+  const MEDIA_DB_NAME = "yatech_media_db";
+  const MEDIA_STORE = "media";
+  const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+
+  const CATEGORY_IMAGES = {
+    video: "assets/yatech_video.jpg",
+    energy: "assets/yatech_energy.jpg",
+    alarm: "assets/yatech_alarm.jpg",
+    access: "assets/yatech_access.jpg",
+    network: "assets/yatech_network.jpg",
+    fire: "assets/yatech_alarm.jpg"
+  };
 
   const TECH_JOKES = [
     "Камера все бачить, інвертор не спить, а єнот шукає найкращу ціну!",
@@ -49,6 +61,112 @@
       .replace(/'/g, "&#39;");
   }
 
+  function resolveCategoryImage(catId) {
+    return CATEGORY_IMAGES[catId] || CATEGORY_IMAGES.video;
+  }
+
+  function resolveProductImage(product) {
+    const raw = String((product && product.imageUrl) || "").trim();
+    if (raw && !/viatec/i.test(raw)) {
+      if (raw.startsWith("data:image/") || raw.startsWith("assets/") || /^https?:\/\//i.test(raw)) {
+        return raw;
+      }
+    }
+    return resolveCategoryImage(product && product.categoryId);
+  }
+
+  function slugifyBrandId(name) {
+    const base = String(name || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9а-яіїєґ]+/gi, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 28);
+    return base || ("br-" + Date.now());
+  }
+
+  /* IndexedDB helper for persistent local videos uploaded from PC/smartphone */
+  function openMediaDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) {
+        reject(new Error("IndexedDB unavailable"));
+        return;
+      }
+      const req = indexedDB.open(MEDIA_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(MEDIA_STORE)) {
+          db.createObjectStore(MEDIA_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("IndexedDB error"));
+    });
+  }
+
+  async function saveVideoBlob(key, blob) {
+    const db = await openMediaDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(MEDIA_STORE, "readwrite");
+      tx.objectStore(MEDIA_STORE).put(blob, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || new Error("Save video failed"));
+    });
+  }
+
+  async function loadVideoBlobUrl(key) {
+    try {
+      const db = await openMediaDb();
+      const blob = await new Promise((resolve, reject) => {
+        const tx = db.transaction(MEDIA_STORE, "readonly");
+        const req = tx.objectStore(MEDIA_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      return blob ? URL.createObjectURL(blob) : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  async function deleteVideoBlob(key) {
+    try {
+      const db = await openMediaDb();
+      const tx = db.transaction(MEDIA_STORE, "readwrite");
+      tx.objectStore(MEDIA_STORE).delete(key);
+    } catch (_) {}
+  }
+
+  /* Compress uploaded image safely for persistent localStorage storage */
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Помилка читання файлу"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Непідтримуваний формат фото"));
+        img.onload = () => {
+          const maxDim = 820;
+          let w = img.width || 1;
+          let h = img.height || 1;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.8));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function defaultSettings() {
     return {
       isEnabled: true,
@@ -90,6 +208,12 @@
     try {
       const raw = JSON.parse(localStorage.getItem(CATALOG_KEY) || "null");
       if (raw && Array.isArray(raw.products) && Array.isArray(raw.categories) && Array.isArray(raw.brands)) {
+        // Backfill missing studio images on older cached catalogs
+        raw.products = raw.products.map((p) => Object.assign({}, p, {
+          imageUrl: resolveProductImage(p),
+          videoUrl: String(p.videoUrl || "").trim(),
+          hasLocalVideo: Boolean(p.hasLocalVideo)
+        }));
         return raw;
       }
     } catch (_) {}
@@ -152,13 +276,28 @@
     return (catalog.brands || []).find((b) => b.id === id) || null;
   }
 
+  function ensureBrand(name, catId) {
+    const clean = scrubSupplier(name);
+    if (!clean) return null;
+    const existing = (catalog.brands || []).find((b) => b.name.toLowerCase() === clean.toLowerCase());
+    if (existing) return existing;
+    const newBrand = {
+      id: slugifyBrandId(clean),
+      name: clean,
+      categories: catId ? [catId] : [],
+      noteUk: "Додано адміністратором YaTech",
+      visible: true
+    };
+    catalog.brands.push(newBrand);
+    return newBrand;
+  }
+
   function mergeRemoteCatalog(remote) {
     if (!remote || typeof remote !== "object") return 0;
     const prevCats = Array.isArray(catalog.categories) ? catalog.categories : [];
     const prevBrands = Array.isArray(catalog.brands) ? catalog.brands : [];
     const prevProds = Array.isArray(catalog.products) ? catalog.products : [];
 
-    // Merge categories (preserve user edits)
     const catMap = new Map();
     prevCats.forEach((c) => catMap.set(c.id, c));
     (remote.categories || []).forEach((c) => {
@@ -171,7 +310,6 @@
       }
     });
 
-    // Merge brands (preserve user edits)
     const brandMap = new Map();
     prevBrands.forEach((b) => brandMap.set(b.id, b));
     (remote.brands || []).forEach((b) => {
@@ -184,14 +322,22 @@
       }
     });
 
-    // Merge products (preserve MANUAL and already-reviewed items!)
     const prodMap = new Map();
-    prevProds.forEach((p) => prodMap.set(p.id, p));
+    prevProds.forEach((p) => {
+      prodMap.set(p.id, Object.assign({}, p, {
+        imageUrl: resolveProductImage(p)
+      }));
+    });
     let added = 0;
     (remote.products || []).forEach((rp) => {
       if (!rp || !rp.title) return;
       const id = String(rp.id || ("yt_" + rp.title.toLowerCase().slice(0, 16)));
-      if (prodMap.has(id)) return;
+      const remoteImg = typeof rp.imageUrl === "string" && !/viatec/i.test(rp.imageUrl) ? rp.imageUrl : "";
+      if (prodMap.has(id)) {
+        const cur = prodMap.get(id);
+        if (!cur.imageUrl && remoteImg) cur.imageUrl = remoteImg;
+        return;
+      }
       added += 1;
       prodMap.set(id, {
         id,
@@ -205,9 +351,11 @@
         availability: AVAIL_META[rp.availability] ? rp.availability : "ASK",
         summary: scrubSupplier(rp.summary || ""),
         description: scrubSupplier(rp.description || ""),
-        imageUrl: typeof rp.imageUrl === "string" && !/viatec/i.test(rp.imageUrl) ? rp.imageUrl : "",
+        imageUrl: remoteImg || resolveCategoryImage(rp.categoryId || "video"),
+        videoUrl: "",
+        hasLocalVideo: false,
         origin: rp.origin === "AUTO" ? "AUTO" : (rp.origin === "MANUAL" ? "MANUAL" : "CURATED"),
-        isPublished: rp.origin === "AUTO" ? (settings.draftUntilApproved ? false : true) : Boolean(rp.isPublished),
+        isPublished: rp.origin === "AUTO" ? !settings.draftUntilApproved : Boolean(rp.isPublished),
         isLinkApproved: Boolean(rp.isLinkApproved),
         isFeatured: Boolean(rp.isFeatured)
       });
@@ -230,20 +378,20 @@
   async function syncCatalog(manual, onDone) {
     if (syncInFlight) return;
     syncInFlight = true;
-    if (manual) lastSyncNote = "⏳ Оновлюємо каталог YaTech...";
+    if (manual) lastSyncNote = "Оновлюємо каталог YaTech...";
     try {
       const res = await fetch(`${FEED_URL}?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       const added = mergeRemoteCatalog(data);
       lastSyncNote = added > 0
-        ? `✓ Оновлено: додано ${added} нових позицій`
-        : `✓ Каталог актуальний (${catalog.products.length} товарів, ${catalog.brands.length} брендів)`;
+        ? `Оновлено: додано ${added} нових позицій`
+        : `Каталог актуальний (${catalog.products.length} товарів, ${catalog.brands.length} брендів)`;
       if (typeof onDone === "function") onDone(true, lastSyncNote);
     } catch (_) {
       lastSyncNote = catalog.products.length > 0
-        ? "⚠ Мережа недоступна — показано збережений каталог."
-        : "⚠ Не вдалося завантажити каталог. Спробуйте пізніше.";
+        ? "Мережа недоступна — показано збережений каталог."
+        : "Не вдалося завантажити каталог. Спробуйте пізніше.";
       if (typeof onDone === "function") onDone(false, lastSyncNote);
     } finally {
       syncInFlight = false;
@@ -256,64 +404,6 @@
     const skuText = product.sku ? ` (SKU: ${product.sku})` : "";
     const msg = `Вітаю! Цікавить товар у вітрині YaTech:\n${product.title}${skuText}\nБренд: ${product.brandName}\nЦіна: ${priceText}`;
     return `https://t.me/${encodeURIComponent(tg)}?text=${encodeURIComponent(msg)}`;
-  }
-
-  function openProductModal(product, ctx) {
-    const cat = getCategory(product.categoryId);
-    const av = AVAIL_META[product.availability] || AVAIL_META.ASK;
-    const grad = CAT_GRADIENTS[product.categoryId] || CAT_GRADIENTS.video;
-    const visual = product.imageUrl
-      ? `<img src="${esc(product.imageUrl)}" alt="${esc(product.title)}" style="width:100%;height:200px;object-fit:contain;background:#fff;border-radius:14px;" />`
-      : `<div style="width:100%;height:170px;border-radius:14px;background:${grad};display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px;">
-          <span style="font-size:44px;line-height:1;">${esc(cat ? cat.emoji : "⚡")}</span>
-          <strong style="margin-top:8px;font-size:1.05em;">${esc(product.brandName)}</strong>
-          <span style="font-size:0.8em;opacity:0.88;">${esc(cat ? cat.nameUk : "YaTech")}</span>
-        </div>`;
-    const priceLabel = formatPrice(product.priceUah);
-    const orderUrl = buildOrderUrl(product);
-    const phoneHtml = settings.orderPhone
-      ? `<a class="secondary-btn focusable" href="tel:${esc(settings.orderPhone.replace(/[^\d+]/g, ""))}" style="text-decoration:none;">📞 ${esc(settings.orderPhone)}</a>`
-      : "";
-    const skuBtn = product.sku
-      ? `<button class="secondary-btn focusable" id="ytCopySkuBtn" type="button">📋 SKU: ${esc(product.sku)}</button>`
-      : "";
-    const adminEditBtn = ctx && ctx.state && ctx.state.isAdminUnlocked
-      ? `<button class="secondary-btn focusable" id="ytModalAdminEditBtn" type="button">✏️ Редагувати в Адмінці</button>`
-      : "";
-
-    const bodyHtml = `
-      ${visual}
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;">
-        <span style="font-size:0.86em;font-weight:700;color:var(--primary,#FF5722);">${esc(product.brandName)} • ${esc(cat ? cat.nameUk : "YaTech")}</span>
-        <span style="font-size:0.8em;font-weight:700;padding:4px 10px;border-radius:99px;background:${av.color}1F;color:${av.color};">${esc(av.label)}</span>
-      </div>
-      <h2 style="margin:8px 0 6px;font-size:1.25em;">${esc(product.title)}</h2>
-      <div style="font-size:1.35em;font-weight:800;margin-bottom:4px;">${esc(priceLabel)}</div>
-      <div style="font-size:0.84em;color:var(--text-muted);margin-bottom:10px;">${esc(av.fun)}</div>
-      ${product.summary ? `<p style="margin:0 0 8px;font-weight:600;">${esc(product.summary)}</p>` : ""}
-      ${product.description ? `<p style="margin:0 0 12px;color:var(--text-muted);line-height:1.45;">${esc(product.description)}</p>` : ""}
-      <div style="font-size:0.82em;padding:8px 10px;border-radius:10px;background:rgba(0,137,123,0.09);margin-bottom:12px;">
-        🛡️ ${esc(settings.orderNote || "Офіційний партнерський підбір YaTech")}
-      </div>
-      <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
-        <a class="primary-btn focusable" href="${esc(orderUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">💬 Замовити / Запитати в Telegram ↗</a>
-        ${phoneHtml}
-        ${skuBtn}
-        ${adminEditBtn}
-      </div>
-      ${!product.isLinkApproved ? `<p style="margin:8px 0 0;font-size:0.8em;color:var(--text-muted);">🔒 Пряме зовнішнє посилання на товар заблоковано до перевірки адміністратором. Заявка йде напряму в YaTech.</p>` : ""}
-    `;
-    openModal("YaTech • " + product.brandName, bodyHtml);
-    document.getElementById("ytCopySkuBtn")?.addEventListener("click", () => {
-      try { navigator.clipboard.writeText(product.sku); } catch (_) {}
-      if (ctx && ctx.showToast) ctx.showToast("Артикул скопійовано: " + product.sku);
-    });
-    document.getElementById("ytModalAdminEditBtn")?.addEventListener("click", () => {
-      closeModal();
-      openProductEditor(product, ctx, () => {
-        if (ctx && typeof ctx.rerender === "function") ctx.rerender();
-      });
-    });
   }
 
   function openModal(title, bodyHtml) {
@@ -331,25 +421,108 @@
     if (modal) modal.hidden = true;
   }
 
+  function openProductModal(product, ctx) {
+    const cat = getCategory(product.categoryId);
+    const av = AVAIL_META[product.availability] || AVAIL_META.ASK;
+    const imgUrl = resolveProductImage(product);
+    const hasVideo = Boolean(product.hasLocalVideo || product.videoUrl);
+    const mediaHtml = `
+      <div id="ytDetailMediaBox" style="position:relative;width:100%;border-radius:14px;overflow:hidden;background:#111827;">
+        <img id="ytDetailPoster" src="${esc(imgUrl)}" alt="${esc(product.title)}" style="width:100%;height:220px;object-fit:cover;display:block;background:#f3f4f6;" onerror="this.onerror=null;this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
+        ${hasVideo ? `<div id="ytVideoHolder" style="display:none;background:#000;"><video id="ytDetailVideo" controls playsinline preload="metadata" style="width:100%;max-height:300px;display:block;"></video></div>` : ""}
+      </div>
+    `;
+    const priceLabel = formatPrice(product.priceUah);
+    const orderUrl = buildOrderUrl(product);
+    const phoneHtml = settings.orderPhone
+      ? `<a class="secondary-btn focusable" href="tel:${esc(settings.orderPhone.replace(/[^\d+]/g, ""))}" style="text-decoration:none;">Дзвінок: ${esc(settings.orderPhone)}</a>`
+      : "";
+    const skuBtn = product.sku
+      ? `<button class="secondary-btn focusable" id="ytCopySkuBtn" type="button">SKU: ${esc(product.sku)}</button>`
+      : "";
+    const isAdmin = Boolean(ctx && ctx.state && ctx.state.isAdminUnlocked);
+    const adminEditBtn = isAdmin
+      ? `<button class="secondary-btn focusable" id="ytModalAdminEditBtn" type="button">Редагувати</button>`
+      : "";
+    const statusBadge = !product.isPublished
+      ? `<span style="font-size:0.78em;font-weight:700;padding:3px 9px;border-radius:99px;background:#64748B26;color:#475569;">Приховано / Чернетка</span>`
+      : "";
+
+    const bodyHtml = `
+      ${mediaHtml}
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;">
+        <span style="font-size:0.86em;font-weight:700;color:var(--primary,#FF5722);">${esc(product.brandName)} • ${esc(cat ? cat.nameUk : "YaTech")}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${statusBadge}
+          <span style="font-size:0.8em;font-weight:700;padding:4px 10px;border-radius:99px;background:${av.color}1F;color:${av.color};">${esc(av.label)}</span>
+        </div>
+      </div>
+      <h2 style="margin:8px 0 6px;font-size:1.25em;">${esc(product.title)}</h2>
+      <div style="font-size:1.35em;font-weight:800;margin-bottom:4px;">${esc(priceLabel)}</div>
+      <div style="font-size:0.84em;color:var(--text-muted);margin-bottom:10px;">${esc(av.fun)}</div>
+      ${product.summary ? `<p style="margin:0 0 8px;font-weight:600;">${esc(product.summary)}</p>` : ""}
+      ${product.description ? `<p style="margin:0 0 12px;color:var(--text-muted);line-height:1.45;">${esc(product.description)}</p>` : ""}
+      <div style="font-size:0.82em;padding:8px 10px;border-radius:10px;background:rgba(0,137,123,0.09);margin-bottom:12px;">
+        ${esc(settings.orderNote || "Офіційний партнерський підбір YaTech")}
+      </div>
+      <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+        <a class="primary-btn focusable" href="${esc(orderUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Замовити / Запитати в Telegram ↗</a>
+        ${phoneHtml}
+        ${skuBtn}
+        ${adminEditBtn}
+      </div>
+      ${!product.isLinkApproved ? `<p style="margin:8px 0 0;font-size:0.8em;color:var(--text-muted);">Пряме зовнішнє посилання заблоковано до перевірки адміністратором. Заявка йде напряму в YaTech.</p>` : ""}
+    `;
+    openModal("YaTech • " + product.brandName, bodyHtml);
+
+    if (hasVideo) {
+      const holder = document.getElementById("ytVideoHolder");
+      const videoEl = document.getElementById("ytDetailVideo");
+      const posterEl = document.getElementById("ytDetailPoster");
+      const attach = (src) => {
+        if (!src || !videoEl || !holder) return;
+        videoEl.src = src;
+        holder.style.display = "block";
+        if (posterEl) posterEl.style.display = "none";
+      };
+      if (product.hasLocalVideo) {
+        loadVideoBlobUrl("vid_" + product.id).then((blobUrl) => {
+          if (blobUrl) attach(blobUrl);
+          else if (product.videoUrl) attach(product.videoUrl);
+        });
+      } else if (product.videoUrl) {
+        attach(product.videoUrl);
+      }
+    }
+
+    document.getElementById("ytCopySkuBtn")?.addEventListener("click", () => {
+      try { navigator.clipboard.writeText(product.sku); } catch (_) {}
+      if (ctx && ctx.showToast) ctx.showToast("Артикул скопійовано: " + product.sku);
+    });
+    document.getElementById("ytModalAdminEditBtn")?.addEventListener("click", () => {
+      closeModal();
+      openProductEditor(product, ctx, () => {
+        if (ctx && typeof ctx.rerender === "function") ctx.rerender();
+      });
+    });
+  }
+
   function createProductCard(product, ctx) {
     const cat = getCategory(product.categoryId);
     const av = AVAIL_META[product.availability] || AVAIL_META.ASK;
     const grad = CAT_GRADIENTS[product.categoryId] || CAT_GRADIENTS.video;
+    const imgUrl = resolveProductImage(product);
+    const hasVideo = Boolean(product.hasLocalVideo || product.videoUrl);
     const card = document.createElement("article");
     card.className = "deal-card focusable";
     card.tabIndex = 0;
     card.style.cursor = "pointer";
     card.innerHTML = `
-      <div class="deal-visual" style="background:${grad};position:relative;min-height:132px;display:flex;align-items:center;justify-content:center;color:#fff;overflow:hidden;">
-        ${product.imageUrl
-          ? `<img src="${esc(product.imageUrl)}" alt="${esc(product.title)}" loading="lazy" style="width:100%;height:132px;object-fit:cover;background:#fff;" />`
-          : `<div style="text-align:center;padding:12px;">
-              <div style="font-size:36px;line-height:1;">${esc(cat ? cat.emoji : "⚡")}</div>
-              <div style="font-weight:800;font-size:0.95em;margin-top:6px;letter-spacing:0.3px;">${esc(product.brandName)}</div>
-            </div>`
-        }
+      <div class="deal-visual" style="background:${grad};position:relative;height:152px;overflow:hidden;">
+        <img src="${esc(imgUrl)}" alt="${esc(product.title)}" loading="lazy" style="width:100%;height:152px;object-fit:cover;display:block;background:#f3f4f6;" onerror="this.onerror=null;this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
         ${product.isFeatured ? `<span style="position:absolute;top:8px;left:8px;background:#FFB300;color:#1F1600;font-size:0.72em;font-weight:800;padding:3px 8px;border-radius:99px;">ТОП</span>` : ""}
-        <span style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.62);color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">${esc(av.label)}</span>
+        ${hasVideo ? `<span style="position:absolute;bottom:8px;left:8px;background:rgba(15,23,42,0.82);color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">▶ Відео</span>` : ""}
+        <span style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.68);color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">${esc(av.label)}</span>
       </div>
       <div class="deal-body">
         <div class="deal-brand-row" style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:0.78em;color:var(--text-muted);">
@@ -403,38 +576,40 @@
       <div class="cabinet-card" style="margin-bottom:14px;background:linear-gradient(135deg, rgba(255,87,34,0.12) 0%, rgba(0,137,123,0.12) 100%);border-color:rgba(255,87,34,0.35);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
           <div>
-            <div style="display:inline-flex;align-items:center;gap:6px;background:#FF5722;color:#fff;font-size:0.75em;font-weight:800;padding:3px 10px;border-radius:99px;margin-bottom:6px;">⚡ ЯTECH • ВІТРИНА ТЕХНІКИ</div>
+            <div style="display:inline-flex;align-items:center;gap:6px;background:#FF5722;color:#fff;font-size:0.75em;font-weight:800;padding:3px 10px;border-radius:99px;margin-bottom:6px;">YaTech • ВІТРИНА ТЕХНІКИ</div>
             <h2 style="margin:0 0 4px;">YaTech — каталог і бренди</h2>
             <p style="margin:0;color:var(--text-muted);font-size:0.93em;">${esc(TECH_JOKES[jokeIdx % TECH_JOKES.length])}</p>
           </div>
           <span class="deal-count-pill">${publicProds.length} товарів • ${visibleBrands.length} брендів</span>
         </div>
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-top:12px;">
-          <button class="secondary-btn focusable" id="ytNextJokeBtn" type="button">😄 Ще жарт</button>
-          <button class="secondary-btn focusable" id="ytSyncBtn" type="button">🔄 Оновити</button>
-          ${isAdmin ? `<button class="primary-btn focusable" id="ytOpenAdminBtn" type="button">🛡️ Керувати YaTech</button>` : ""}
+          <button class="secondary-btn focusable" id="ytNextJokeBtn" type="button">Ще жарт</button>
+          <button class="secondary-btn focusable" id="ytSyncBtn" type="button">Оновити</button>
+          ${isAdmin ? `<button class="primary-btn focusable" id="ytOpenAdminBtn" type="button">Керувати YaTech</button>` : ""}
         </div>
         ${lastSyncNote ? `<div style="margin-top:8px;font-size:0.82em;color:var(--text-muted);">${esc(lastSyncNote)}</div>` : ""}
       </div>
 
       <div class="search-box" style="margin-bottom:10px;">
-        <span class="search-icon" aria-hidden="true">🔎</span>
+        <span class="search-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        </span>
         <input type="search" id="ytSearchInput" class="focusable" value="${esc(searchQuery)}" placeholder="Пошук техніки, моделі, SKU або бренду..." autocomplete="off" />
-        ${searchQuery ? `<button class="clear-search-btn focusable" id="ytClearSearchBtn" type="button" aria-label="Очистити">✕</button>` : ""}
+        ${searchQuery ? `<button class="clear-search-btn focusable" id="ytClearSearchBtn" type="button" aria-label="Очистити">×</button>` : ""}
       </div>
 
       <div class="category-chips" style="margin-bottom:12px;">
         <button class="cat-chip focusable ${viewMode === "all" && !selectedCatId && !selectedBrandId ? "is-active" : ""}" data-yt-mode="all" type="button">Усі (${publicProds.length})</button>
-        <button class="cat-chip focusable ${viewMode === "categories" ? "is-active" : ""}" data-yt-mode="categories" type="button">📂 Категорії (${visibleCats.length})</button>
-        <button class="cat-chip focusable ${viewMode === "brands" ? "is-active" : ""}" data-yt-mode="brands" type="button">🏷️ Бренди (${visibleBrands.length})</button>
-        <button class="cat-chip focusable ${viewMode === "instock" ? "is-active" : ""}" data-yt-mode="instock" type="button">✅ В наявності</button>
+        <button class="cat-chip focusable ${viewMode === "categories" ? "is-active" : ""}" data-yt-mode="categories" type="button">Категорії (${visibleCats.length})</button>
+        <button class="cat-chip focusable ${viewMode === "brands" ? "is-active" : ""}" data-yt-mode="brands" type="button">Бренди (${visibleBrands.length})</button>
+        <button class="cat-chip focusable ${viewMode === "instock" ? "is-active" : ""}" data-yt-mode="instock" type="button">В наявності</button>
       </div>
 
       ${(activeCat || activeBrand) ? `
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;">
-          ${activeCat ? `<span class="deal-count-pill">${esc(activeCat.emoji)} ${esc(activeCat.nameUk)}</span>` : ""}
-          ${activeBrand ? `<span class="deal-count-pill">🏷️ ${esc(activeBrand.name)}</span>` : ""}
-          <button class="secondary-btn focusable" id="ytResetFilterBtn" type="button">✕ Скинути фільтри</button>
+          ${activeCat ? `<span class="deal-count-pill">${esc(activeCat.nameUk)}</span>` : ""}
+          ${activeBrand ? `<span class="deal-count-pill">${esc(activeBrand.name)}</span>` : ""}
+          <button class="secondary-btn focusable" id="ytResetFilterBtn" type="button">× Скинути фільтри</button>
         </div>
       ` : ""}
 
@@ -447,15 +622,15 @@
       grid.className = "deals-grid";
       visibleCats.forEach((c) => {
         const count = publicProds.filter((p) => p.categoryId === c.id).length;
-        const grad = CAT_GRADIENTS[c.id] || CAT_GRADIENTS.video;
+        const imgUrl = resolveCategoryImage(c.id);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "cabinet-card focusable";
-        btn.style.cssText = "text-align:left;cursor:pointer;padding:0;overflow:hidden;border:1px solid var(--border,rgba(0,0,0,0.08));";
+        btn.style.cssText = "text-align:left;cursor:pointer;padding:0;overflow:hidden;border:1px solid var(--outline,rgba(0,0,0,0.1));";
         btn.innerHTML = `
-          <div style="background:${grad};color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:28px;">${esc(c.emoji || "⚡")}</span>
-            <span style="background:rgba(255,255,255,0.22);padding:3px 9px;border-radius:99px;font-size:0.78em;font-weight:700;">${count} поз.</span>
+          <div style="position:relative;height:120px;overflow:hidden;background:#111827;">
+            <img src="${esc(imgUrl)}" alt="${esc(c.nameUk)}" loading="lazy" style="width:100%;height:120px;object-fit:cover;display:block;" />
+            <span style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.68);color:#fff;padding:3px 9px;border-radius:99px;font-size:0.78em;font-weight:700;">${count} поз.</span>
           </div>
           <div style="padding:12px 14px;">
             <strong style="display:block;font-size:1.03em;margin-bottom:4px;">${esc(c.nameUk)}</strong>
@@ -500,7 +675,6 @@
       if (filtered.length === 0) {
         mainArea.innerHTML = `
           <div class="cabinet-card" style="text-align:center;">
-            <div style="font-size:34px;margin-bottom:6px;">🦝</div>
             <p style="margin:0 0 6px;"><strong>Нічого не знайдено</strong></p>
             <p style="margin:0 0 12px;color:var(--text-muted);font-size:0.9em;">Єнот усе перерив, але за таким фільтром порожньо. Спробуйте скинути фільтри або змінити запит.</p>
             <button class="secondary-btn focusable" id="ytEmptyResetBtn" type="button">Показати весь каталог</button>
@@ -577,18 +751,25 @@
       summary: "",
       description: "",
       imageUrl: "",
+      videoUrl: "",
+      hasLocalVideo: false,
       origin: "MANUAL",
       isPublished: true,
       isLinkApproved: true,
       isFeatured: false
     };
 
+    let pickedImageDataUrl = "";
+    let pickedVideoBlob = null;
+    let clearLocalVideo = false;
+    let previewObjectUrl = "";
+
     const catOpts = (catalog.categories || []).map((c) =>
-      `<option value="${esc(c.id)}" ${p.categoryId === c.id ? "selected" : ""}>${esc(c.emoji)} ${esc(c.nameUk)}</option>`
+      `<option value="${esc(c.id)}" ${p.categoryId === c.id ? "selected" : ""}>${esc(c.nameUk)}</option>`
     ).join("");
     const brandOpts = (catalog.brands || []).map((b) =>
       `<option value="${esc(b.id)}" ${p.brandId === b.id ? "selected" : ""}>${esc(b.name)}</option>`
-    ).join("");
+    ).join("") + `<option value="__NEW__">+ Інший бренд (вписати нижче)</option>`;
 
     openModal(isNew ? "Новий товар YaTech" : "Редагувати товар YaTech", `
       <form id="ytProdForm" style="display:flex;flex-direction:column;gap:10px;">
@@ -599,10 +780,13 @@
           <label class="field-lbl">Категорія
             <select class="form-input" name="categoryId">${catOpts}</select>
           </label>
-          <label class="field-lbl">Бренд
-            <select class="form-input" name="brandId">${brandOpts}</select>
+          <label class="field-lbl">Бренд зі списку
+            <select class="form-input" name="brandId" id="ytBrandSelect">${brandOpts}</select>
           </label>
         </div>
+        <label class="field-lbl">Або впишіть інший бренд (додасться у список брендів)
+          <input class="form-input" name="customBrand" id="ytCustomBrand" placeholder="Наприклад: Anker, Ubiquiti, Bosch..." />
+        </label>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
           <label class="field-lbl">Базова ціна (грн)
             <input class="form-input" name="priceUah" type="number" min="0" value="${p.priceUah || ""}" placeholder="По запиту" />
@@ -619,9 +803,29 @@
             </select>
           </label>
         </div>
-        <label class="field-lbl">Фото (https://...)
-          <input class="form-input" name="imageUrl" value="${esc(p.imageUrl || "")}" placeholder="Залиште порожнім для стильної картки" />
-        </label>
+
+        <div style="padding:10px;border:1px dashed var(--outline,#cbd5e1);border-radius:12px;background:rgba(0,0,0,0.02);">
+          <div style="font-weight:700;font-size:0.9em;margin-bottom:6px;">Фото або відео товару (з ПК / смартфона)</div>
+          <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <input type="file" id="ytMediaFileInput" accept="image/*,video/*" hidden />
+            <button class="secondary-btn focusable" id="ytPickMediaBtn" type="button">Завантажити фото або відео</button>
+            <button class="secondary-btn focusable" id="ytClearMediaBtn" type="button">Очистити медіа</button>
+          </div>
+          <div id="ytMediaStatus" style="font-size:0.8em;color:var(--text-muted);margin-bottom:6px;">
+            ${p.hasLocalVideo ? "Прикріплено локальне відео (збережено в браузері)." : "Можна вибрати фото (до стиснення) або відео (до 25 МБ)."}
+          </div>
+          <div id="ytMediaPreviewWrap" style="margin-bottom:8px;">
+            <img id="ytImgPreview" src="${esc(resolveProductImage(p))}" alt="Preview" style="width:100%;max-height:150px;object-fit:cover;border-radius:10px;display:block;" onerror="this.style.display='none';" />
+            <video id="ytVidPreview" controls playsinline style="width:100%;max-height:160px;border-radius:10px;display:none;background:#000;"></video>
+          </div>
+          <label class="field-lbl">Або посилання на фото (https://... чи assets/...)
+            <input class="form-input" name="imageUrl" id="ytImageUrlInput" value="${esc(p.imageUrl && !p.imageUrl.startsWith("data:") ? p.imageUrl : "")}" placeholder="Залиште порожнім для фото категорії" />
+          </label>
+          <label class="field-lbl" style="margin-top:6px;">Або посилання на відео (mp4/webm https://...)
+            <input class="form-input" name="videoUrl" id="ytVideoUrlInput" value="${esc(p.videoUrl || "")}" placeholder="https://.../video.mp4" />
+          </label>
+        </div>
+
         <label class="field-lbl">Короткий опис
           <input class="form-input" name="summary" value="${esc(p.summary || "")}" />
         </label>
@@ -635,26 +839,121 @@
         </div>
         <div class="btn-row" style="justify-content:flex-end;gap:8px;margin-top:6px;">
           <button class="secondary-btn focusable" id="ytProdCancelBtn" type="button">Скасувати</button>
-          <button class="primary-btn focusable" type="submit">💾 Зберегти</button>
+          <button class="primary-btn focusable" type="submit">Зберегти</button>
         </div>
       </form>
     `);
 
+    const brandSelect = document.getElementById("ytBrandSelect");
+    const customBrandInp = document.getElementById("ytCustomBrand");
+    const fileInput = document.getElementById("ytMediaFileInput");
+    const statusEl = document.getElementById("ytMediaStatus");
+    const imgPrev = document.getElementById("ytImgPreview");
+    const vidPrev = document.getElementById("ytVidPreview");
+
+    brandSelect?.addEventListener("change", () => {
+      if (brandSelect.value === "__NEW__" && customBrandInp) customBrandInp.focus();
+    });
+
+    document.getElementById("ytPickMediaBtn")?.addEventListener("click", () => {
+      if (fileInput) fileInput.click();
+    });
+
+    document.getElementById("ytClearMediaBtn")?.addEventListener("click", () => {
+      pickedImageDataUrl = "";
+      pickedVideoBlob = null;
+      clearLocalVideo = true;
+      const imgInp = document.getElementById("ytImageUrlInput");
+      const vidInp = document.getElementById("ytVideoUrlInput");
+      if (imgInp) imgInp.value = "";
+      if (vidInp) vidInp.value = "";
+      if (vidPrev) { vidPrev.pause(); vidPrev.src = ""; vidPrev.style.display = "none"; }
+      if (imgPrev) { imgPrev.src = resolveCategoryImage(p.categoryId); imgPrev.style.display = "block"; }
+      if (statusEl) statusEl.textContent = "Медіа очищено — буде використано стандартне фото категорії.";
+    });
+
+    fileInput?.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.type && file.type.startsWith("image/")) {
+        try {
+          if (statusEl) statusEl.textContent = "Стискаємо фото для швидкого завантаження...";
+          const dataUrl = await compressImageFile(file);
+          pickedImageDataUrl = dataUrl;
+          if (imgPrev) { imgPrev.src = dataUrl; imgPrev.style.display = "block"; }
+          if (statusEl) statusEl.textContent = "Фото готово: " + file.name;
+        } catch (err) {
+          if (statusEl) statusEl.textContent = "Помилка фото: " + (err.message || "невідомо");
+        }
+      } else if (file.type && file.type.startsWith("video/")) {
+        if (file.size > MAX_VIDEO_BYTES) {
+          if (statusEl) statusEl.textContent = "Відео завелике (макс. 25 МБ). Стисніть файл або вкажіть посилання https://...";
+          return;
+        }
+        pickedVideoBlob = file;
+        clearLocalVideo = false;
+        if (previewObjectUrl) { try { URL.revokeObjectURL(previewObjectUrl); } catch (_) {} }
+        previewObjectUrl = URL.createObjectURL(file);
+        if (vidPrev) { vidPrev.src = previewObjectUrl; vidPrev.style.display = "block"; }
+        if (statusEl) statusEl.textContent = "Відео готово: " + file.name + " (" + Math.round(file.size / 1024 / 1024 * 10) / 10 + " МБ)";
+      } else {
+        if (statusEl) statusEl.textContent = "Будь ласка, оберіть фото або відео.";
+      }
+    });
+
     document.getElementById("ytProdCancelBtn")?.addEventListener("click", closeModal);
-    document.getElementById("ytProdForm")?.addEventListener("submit", (e) => {
+    document.getElementById("ytProdForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const title = scrubSupplier(fd.get("title"));
       if (!title) return;
-      const brandId = String(fd.get("brandId") || "partner");
-      const brandObj = getBrand(brandId);
+      const catId = String(fd.get("categoryId") || "video");
+      const customBrandName = scrubSupplier(fd.get("customBrand") || "");
+      let brandId = String(fd.get("brandId") || "partner");
+      let brandObj = null;
+
+      if (customBrandName) {
+        brandObj = ensureBrand(customBrandName, catId);
+        brandId = brandObj ? brandObj.id : brandId;
+      } else if (brandId === "__NEW__") {
+        brandObj = ensureBrand("YaTech", catId);
+        brandId = brandObj ? brandObj.id : "partner";
+      } else {
+        brandObj = getBrand(brandId);
+      }
+
       const rawPrice = Number(fd.get("priceUah"));
-      const img = String(fd.get("imageUrl") || "").trim();
+      const rawImgInput = String(fd.get("imageUrl") || "").trim();
+      const rawVidInput = String(fd.get("videoUrl") || "").trim();
+
+      let finalImageUrl = p.imageUrl || "";
+      if (pickedImageDataUrl) {
+        finalImageUrl = pickedImageDataUrl;
+      } else if (rawImgInput && !/viatec/i.test(rawImgInput) && (/^https?:\/\//i.test(rawImgInput) || rawImgInput.startsWith("assets/"))) {
+        finalImageUrl = rawImgInput;
+      } else if (!finalImageUrl || clearLocalVideo) {
+        finalImageUrl = resolveCategoryImage(catId);
+      }
+
+      let hasLocalVideo = Boolean(p.hasLocalVideo);
+      if (pickedVideoBlob) {
+        try {
+          await saveVideoBlob("vid_" + p.id, pickedVideoBlob);
+          hasLocalVideo = true;
+        } catch (_) {
+          hasLocalVideo = false;
+          if (ctx.showToast) ctx.showToast("Не вдалося зберегти відео в пам'ять браузера.");
+        }
+      } else if (clearLocalVideo) {
+        await deleteVideoBlob("vid_" + p.id);
+        hasLocalVideo = false;
+      }
+
       const saved = {
         id: p.id,
         sku: scrubSupplier(fd.get("sku")),
         title,
-        categoryId: String(fd.get("categoryId") || "video"),
+        categoryId: catId,
         brandId,
         brandName: brandObj ? brandObj.name : "YaTech",
         priceUah: Number.isFinite(rawPrice) && rawPrice > 0 ? Math.round(rawPrice) : null,
@@ -662,7 +961,9 @@
         availability: String(fd.get("availability") || "ASK"),
         summary: scrubSupplier(fd.get("summary")),
         description: scrubSupplier(fd.get("description")),
-        imageUrl: /^https?:\/\//i.test(img) && !/viatec/i.test(img) ? img : "",
+        imageUrl: finalImageUrl,
+        videoUrl: /^https?:\/\//i.test(rawVidInput) && !/viatec/i.test(rawVidInput) ? rawVidInput : "",
+        hasLocalVideo,
         origin: isNew ? "MANUAL" : p.origin,
         isPublished: fd.get("isPublished") === "on",
         isLinkApproved: fd.get("isLinkApproved") === "on",
@@ -673,7 +974,7 @@
       else catalog.products.unshift(saved);
       persistCatalog();
       closeModal();
-      if (ctx.showToast) ctx.showToast("Товар YaTech збережено!");
+      if (ctx.showToast) ctx.showToast(customBrandName ? `Товар і бренд «${customBrandName}» збережено!` : "Товар YaTech збережено!");
       if (typeof onSaved === "function") onSaved();
     });
   }
@@ -683,7 +984,7 @@
     const isCat = kind === "category";
     const isNew = !existing;
     const item = existing || (isCat
-      ? { id: "cat_" + Date.now(), nameUk: "", emoji: "⚡", taglineUk: "", sortOrder: catalog.categories.length + 1, visible: true }
+      ? { id: "cat_" + Date.now(), nameUk: "", emoji: "", taglineUk: "", sortOrder: catalog.categories.length + 1, visible: true }
       : { id: "br_" + Date.now(), name: "", noteUk: "", categories: [], visible: true });
 
     openModal(
@@ -693,14 +994,13 @@
         <label class="field-lbl">${isCat ? "Назва категорії *" : "Назва бренду *"}
           <input class="form-input" name="name" required value="${esc(isCat ? item.nameUk : item.name)}" />
         </label>
-        ${isCat ? `<label class="field-lbl">Емодзі <input class="form-input" name="emoji" value="${esc(item.emoji || "⚡")}" /></label>` : ""}
         <label class="field-lbl">Короткий опис
           <input class="form-input" name="note" value="${esc(isCat ? (item.taglineUk || "") : (item.noteUk || ""))}" />
         </label>
         <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" name="visible" ${item.visible !== false ? "checked" : ""} /> Відображати на вітрині</label>
         <div class="btn-row" style="justify-content:flex-end;gap:8px;margin-top:6px;">
           <button class="secondary-btn focusable" id="ytSimpleCancel" type="button">Скасувати</button>
-          <button class="primary-btn focusable" type="submit">💾 Зберегти</button>
+          <button class="primary-btn focusable" type="submit">Зберегти</button>
         </div>
       </form>
       `
@@ -714,7 +1014,6 @@
       if (isCat) {
         const next = Object.assign({}, item, {
           nameUk: name,
-          emoji: String(fd.get("emoji") || "⚡").trim().slice(0, 4),
           taglineUk: scrubSupplier(fd.get("note")),
           visible: fd.get("visible") === "on"
         });
@@ -760,7 +1059,7 @@
 
     panel.innerHTML = `
       <div class="cabinet-card" style="margin-bottom:12px;">
-        <h3 style="margin:0 0 8px;">⚡ Керування вітриною YaTech</h3>
+        <h3 style="margin:0 0 8px;">Керування вітриною YaTech</h3>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px;">
           <div class="stat-pill"><strong>${total}</strong><small>Товарів</small></div>
           <div class="stat-pill"><strong>${catalog.brands.length}</strong><small>Брендів</small></div>
@@ -790,8 +1089,8 @@
           </label>
         </div>
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
-          <button class="primary-btn focusable" id="ytSaveSettingsBtn" type="button">💾 Зберегти налаштування</button>
-          <button class="secondary-btn focusable" id="ytAdminSyncBtn" type="button">🔄 Оновити каталог зараз</button>
+          <button class="primary-btn focusable" id="ytSaveSettingsBtn" type="button">Зберегти налаштування</button>
+          <button class="secondary-btn focusable" id="ytAdminSyncBtn" type="button">Оновити каталог зараз</button>
           <button class="secondary-btn focusable" id="ytApproveAllBtn" type="button">✓ Схвалити всі товари</button>
         </div>
         ${lastSyncNote ? `<div style="margin-top:8px;font-size:0.82em;color:var(--text-muted);">${esc(lastSyncNote)}</div>` : ""}
@@ -840,13 +1139,13 @@
     const sub = panel.querySelector("#ytAdminSubArea");
     if (adminSub === "products") {
       sub.innerHTML = `
-        <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;">
           <button class="primary-btn focusable" id="ytAddProdBtn" type="button">+ Додати товар</button>
-          <input class="form-input" id="ytAdminSearch" value="${esc(adminSearch)}" placeholder="Пошук за назвою, SKU, брендом..." style="flex:1;min-width:180px;" />
+          <input class="form-input" id="ytAdminSearch" value="${esc(adminSearch)}" placeholder="Пошук за назвою, SKU, брендом..." style="flex:1 1 240px;min-width:200px;" />
         </div>
         <div class="category-chips" style="margin-bottom:10px;">
           <button class="cat-chip focusable ${adminProdFilter === "ALL" ? "is-active" : ""}" data-yt-pf="ALL" type="button">Усі (${total})</button>
-          <button class="cat-chip focusable ${adminProdFilter === "REVIEW" ? "is-active" : ""}" data-yt-pf="REVIEW" type="button">🔒 На перевірці (${reviewCount})</button>
+          <button class="cat-chip focusable ${adminProdFilter === "REVIEW" ? "is-active" : ""}" data-yt-pf="REVIEW" type="button">На перевірці (${reviewCount})</button>
           <button class="cat-chip focusable ${adminProdFilter === "IN_STOCK" ? "is-active" : ""}" data-yt-pf="IN_STOCK" type="button">В наявності (${inStockCount})</button>
           <button class="cat-chip focusable ${adminProdFilter === "HIDDEN" ? "is-active" : ""}" data-yt-pf="HIDDEN" type="button">Приховані (${hiddenCount})</button>
         </div>
@@ -865,25 +1164,36 @@
 
       const listEl = sub.querySelector("#ytAdminList");
       list.forEach((p) => {
+        const imgUrl = resolveProductImage(p);
         const row = document.createElement("div");
         row.className = "cabinet-card";
-        row.style.cssText = "padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;";
+        row.style.cssText = "padding:10px 12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;";
         row.innerHTML = `
-          <div style="flex:1;min-width:200px;">
-            <strong>${esc(p.title)}</strong>
-            <div style="font-size:0.8em;color:var(--text-muted);margin-top:2px;">
-              ${esc(p.brandName)} • ${esc(formatPrice(p.priceUah))} • ${p.origin === "AUTO" ? "🤖 Авто" : p.origin === "MANUAL" ? "✍️ Ручний" : "⭐ Базовий"}
-              • ${p.isPublished ? "🟢 Увімк." : "⚪ Чернетка"}
-              • ${p.isLinkApproved ? "✓ Перевірено" : "🔒 На перевірці"}
+          <div style="display:flex;align-items:center;gap:10px;flex:1 1 260px;min-width:220px;">
+            <img src="${esc(imgUrl)}" alt="" style="width:56px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0;background:#f3f4f6;" onerror="this.onerror=null;this.src='${esc(resolveCategoryImage(p.categoryId))}';" />
+            <div style="min-width:0;">
+              <div style="font-weight:700;line-height:1.25;">${esc(p.title)}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;align-items:center;">
+                <span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:${p.isPublished ? "#00897B1F" : "#64748B22"};color:${p.isPublished ? "#00796B" : "#475569"};">${p.isPublished ? "Увімк." : "Прихов."}</span>
+                <span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:${p.isLinkApproved ? "#00897B1F" : "#F59E0B26"};color:${p.isLinkApproved ? "#00796B" : "#B45309"};">${p.isLinkApproved ? "✓ Перевірено" : "На перевірці"}</span>
+                ${(p.hasLocalVideo || p.videoUrl) ? `<span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:#0F172A1A;color:#0F172A;">▶ Відео</span>` : ""}
+              </div>
+              <div style="font-size:0.79em;color:var(--text-muted);margin-top:2px;">
+                ${esc(p.brandName)} • ${esc(formatPrice(p.priceUah))} • ${p.origin === "AUTO" ? "Авто" : p.origin === "MANUAL" ? "Ручний" : "Базовий"}
+              </div>
             </div>
           </div>
-          <div class="btn-row" style="flex-wrap:wrap;gap:6px;">
-            <button class="secondary-btn focusable" data-yt-act="approve" type="button">${p.isLinkApproved ? "🔒" : "✓ Схвалити"}</button>
-            <button class="secondary-btn focusable" data-yt-act="toggle" type="button">${p.isPublished ? "Приховати" : "Показати"}</button>
-            <button class="secondary-btn focusable" data-yt-act="edit" type="button">✏️ Ред.</button>
-            <button class="secondary-btn focusable" data-yt-act="del" type="button">🗑️</button>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end;">
+            <button class="secondary-btn focusable" data-yt-act="preview" type="button">Переглянути</button>
+            <button class="secondary-btn focusable" data-yt-act="approve" type="button">${p.isLinkApproved ? "Закрити" : "✓ Схвалити"}</button>
+            <button class="secondary-btn focusable" data-yt-act="toggle" type="button" style="${p.isPublished ? "background:#D6F5F0;color:#004D40;border-color:#00897B55;" : ""}">${p.isPublished ? "Приховати" : "Показати"}</button>
+            <button class="secondary-btn focusable" data-yt-act="edit" type="button">Ред.</button>
+            <button class="danger-btn focusable" data-yt-act="del" type="button" style="padding:7px 10px;">Вид.</button>
           </div>
         `;
+        row.querySelector('[data-yt-act="preview"]').addEventListener("click", () => {
+          openProductModal(p, ctx);
+        });
         row.querySelector('[data-yt-act="approve"]').addEventListener("click", () => {
           p.isLinkApproved = !p.isLinkApproved;
           if (p.isLinkApproved) p.isPublished = true;
@@ -896,7 +1206,8 @@
           renderAdminTab(panel, ctx);
         });
         row.querySelector('[data-yt-act="edit"]').addEventListener("click", () => openProductEditor(p, ctx, () => renderAdminTab(panel, ctx)));
-        row.querySelector('[data-yt-act="del"]').addEventListener("click", () => {
+        row.querySelector('[data-yt-act="del"]').addEventListener("click", async () => {
+          if (p.hasLocalVideo) await deleteVideoBlob("vid_" + p.id);
           catalog.products = catalog.products.filter((x) => x.id !== p.id);
           persistCatalog();
           if (ctx.showToast) ctx.showToast("Товар видалено");
@@ -911,8 +1222,16 @@
       catalog.categories.forEach((c) => {
         const row = document.createElement("div");
         row.className = "cabinet-card";
-        row.style.cssText = "padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;";
-        row.innerHTML = `<div><strong>${esc(c.emoji)} ${esc(c.nameUk)}</strong><div style="font-size:0.8em;color:var(--text-muted);">${esc(c.taglineUk || "")}</div></div><div class="btn-row" style="gap:6px;"><button class="secondary-btn" data-act="edit" type="button">✏️</button><button class="secondary-btn" data-act="del" type="button">🗑️</button></div>`;
+        row.style.cssText = "padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
+        row.innerHTML = `
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img src="${esc(resolveCategoryImage(c.id))}" alt="" style="width:46px;height:36px;object-fit:cover;border-radius:8px;" />
+            <div><strong>${esc(c.nameUk)}</strong><div style="font-size:0.8em;color:var(--text-muted);">${esc(c.taglineUk || "")}</div></div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="secondary-btn" data-act="edit" type="button">Ред.</button>
+            <button class="danger-btn" data-act="del" type="button">Вид.</button>
+          </div>`;
         row.querySelector('[data-act="edit"]').addEventListener("click", () => openSimpleEditor("category", c, ctx, () => renderAdminTab(panel, ctx)));
         row.querySelector('[data-act="del"]').addEventListener("click", () => {
           catalog.categories = catalog.categories.filter((x) => x.id !== c.id);
@@ -928,8 +1247,13 @@
       catalog.brands.forEach((b) => {
         const row = document.createElement("div");
         row.className = "cabinet-card";
-        row.style.cssText = "padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;";
-        row.innerHTML = `<div><strong>${esc(b.name)}</strong><div style="font-size:0.8em;color:var(--text-muted);">${esc(b.noteUk || "")}</div></div><div class="btn-row" style="gap:6px;"><button class="secondary-btn" data-act="edit" type="button">✏️</button><button class="secondary-btn" data-act="del" type="button">🗑️</button></div>`;
+        row.style.cssText = "padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
+        row.innerHTML = `
+          <div><strong>${esc(b.name)}</strong><div style="font-size:0.8em;color:var(--text-muted);">${esc(b.noteUk || "")}</div></div>
+          <div style="display:flex;gap:6px;">
+            <button class="secondary-btn" data-act="edit" type="button">Ред.</button>
+            <button class="danger-btn" data-act="del" type="button">Вид.</button>
+          </div>`;
         row.querySelector('[data-act="edit"]').addEventListener("click", () => openSimpleEditor("brand", b, ctx, () => renderAdminTab(panel, ctx)));
         row.querySelector('[data-act="del"]').addEventListener("click", () => {
           catalog.brands = catalog.brands.filter((x) => x.id !== b.id);

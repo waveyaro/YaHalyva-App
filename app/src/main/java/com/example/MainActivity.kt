@@ -1526,6 +1526,8 @@ fun YaHalyavaApp(
                                 onDeleteYaTechCategory = { id -> scope.launch { yaTechRepository.deleteCategory(id) } },
                                 onSaveYaTechBrand = { b -> scope.launch { yaTechRepository.upsertBrand(b) } },
                                 onDeleteYaTechBrand = { id -> scope.launch { yaTechRepository.deleteBrand(id) } },
+                                onEnsureYaTechBrand = { name, categoryId -> yaTechRepository.ensureBrand(name, categoryId) },
+                                onCopyYaTechMedia = { uri, productId -> yaTechRepository.copyPickedMediaToLocal(uri, productId) },
                                 adminFeedbackState = adminFeedbackState,
                                 localAdminFeedback = allLocalFeedbackAdmin,
                                 onReviewFeedback = { feedbackId, status, adminNote ->

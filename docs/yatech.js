@@ -406,19 +406,33 @@
     return `https://t.me/${encodeURIComponent(tg)}?text=${encodeURIComponent(msg)}`;
   }
 
-  function openModal(title, bodyHtml) {
+  function openModal(title, bodyHtml, extraClass) {
     const modal = document.getElementById("adminModal");
     const t = document.getElementById("adminModalTitle");
     const b = document.getElementById("adminModalBody");
     if (!modal || !t || !b) return;
+    modal.classList.remove("yt-wide-modal", "yt-expanded-modal");
+    if (extraClass) {
+      String(extraClass).split(/\s+/).filter(Boolean).forEach((cls) => modal.classList.add(cls));
+    }
     t.textContent = title;
     b.innerHTML = bodyHtml;
     modal.hidden = false;
+    const closeBtn = document.getElementById("adminModalCloseBtn");
+    if (closeBtn && !closeBtn.dataset.ytBound) {
+      closeBtn.dataset.ytBound = "1";
+      closeBtn.addEventListener("click", () => {
+        modal.classList.remove("yt-wide-modal", "yt-expanded-modal");
+      });
+    }
   }
 
   function closeModal() {
     const modal = document.getElementById("adminModal");
-    if (modal) modal.hidden = true;
+    if (modal) {
+      modal.classList.remove("yt-wide-modal", "yt-expanded-modal");
+      modal.hidden = true;
+    }
   }
 
   function openProductModal(product, ctx) {
@@ -460,8 +474,8 @@
       <h2 style="margin:8px 0 6px;font-size:1.25em;">${esc(product.title)}</h2>
       <div style="font-size:1.35em;font-weight:800;margin-bottom:4px;">${esc(priceLabel)}</div>
       <div style="font-size:0.84em;color:var(--text-muted);margin-bottom:10px;">${esc(av.fun)}</div>
-      ${product.summary ? `<p style="margin:0 0 8px;font-weight:600;">${esc(product.summary)}</p>` : ""}
-      ${product.description ? `<p style="margin:0 0 12px;color:var(--text-muted);line-height:1.45;">${esc(product.description)}</p>` : ""}
+      ${product.summary ? `<p style="margin:0 0 8px;font-weight:600;white-space:pre-line;">${esc(product.summary)}</p>` : ""}
+      ${product.description ? `<p style="margin:0 0 12px;color:var(--text-muted);line-height:1.45;white-space:pre-line;">${esc(product.description)}</p>` : ""}
       <div style="font-size:0.82em;padding:8px 10px;border-radius:10px;background:rgba(0,137,123,0.09);margin-bottom:12px;">
         ${esc(settings.orderNote || "Офіційний партнерський підбір YaTech")}
       </div>
@@ -772,30 +786,43 @@
     ).join("") + `<option value="__NEW__">+ Інший бренд (вписати нижче)</option>`;
 
     openModal(isNew ? "Новий товар YaTech" : "Редагувати товар YaTech", `
-      <form id="ytProdForm" style="display:flex;flex-direction:column;gap:10px;">
+      <form id="ytProdForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="yt-editor-toolbar">
+          <span class="yt-editor-hint">Поля на всю ширину • Потягніть нижній правий кут опису для збільшення</span>
+          <div class="btn-row" style="gap:8px;flex-wrap:wrap;">
+            <button class="secondary-btn focusable" id="ytTogglePreviewBtn" type="button">Перевірити вигляд</button>
+            <button class="secondary-btn focusable" id="ytToggleExpandBtn" type="button">Розгорнути на весь екран</button>
+          </div>
+        </div>
+
+        <div id="ytInlinePreviewBox" class="yt-inline-preview" hidden></div>
+
         <label class="field-lbl">Назва товару *
-          <input class="form-input" name="title" required value="${esc(p.title)}" placeholder="Наприклад: Камера 4 МП IP" />
+          <input class="form-input" name="title" id="ytTitleInput" required value="${esc(p.title)}" placeholder="Наприклад: Камера 4 МП IP" />
         </label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+
+        <div class="yt-form-grid-2">
           <label class="field-lbl">Категорія
-            <select class="form-input" name="categoryId">${catOpts}</select>
+            <select class="form-input" name="categoryId" id="ytCatSelect">${catOpts}</select>
           </label>
           <label class="field-lbl">Бренд зі списку
             <select class="form-input" name="brandId" id="ytBrandSelect">${brandOpts}</select>
           </label>
         </div>
-        <label class="field-lbl">Або впишіть інший бренд (додасться у список брендів)
+
+        <label class="field-lbl">Або впишіть інший бренд (автоматично додасться у список брендів)
           <input class="form-input" name="customBrand" id="ytCustomBrand" placeholder="Наприклад: Anker, Ubiquiti, Bosch..." />
         </label>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+
+        <div class="yt-form-grid-3">
           <label class="field-lbl">Базова ціна (грн)
-            <input class="form-input" name="priceUah" type="number" min="0" value="${p.priceUah || ""}" placeholder="По запиту" />
+            <input class="form-input" name="priceUah" id="ytPriceInput" type="number" min="0" value="${p.priceUah || ""}" placeholder="По запиту" />
           </label>
           <label class="field-lbl">Артикул (SKU)
-            <input class="form-input" name="sku" value="${esc(p.sku || "")}" />
+            <input class="form-input" name="sku" id="ytSkuInput" value="${esc(p.sku || "")}" placeholder="Наприклад: ECO-DELTA2-1K" />
           </label>
           <label class="field-lbl">Наявність
-            <select class="form-input" name="availability">
+            <select class="form-input" name="availability" id="ytAvailSelect">
               <option value="IN_STOCK" ${p.availability === "IN_STOCK" ? "selected" : ""}>В наявності</option>
               <option value="ON_ORDER" ${p.availability === "ON_ORDER" ? "selected" : ""}>Під замовлення</option>
               <option value="ASK" ${p.availability === "ASK" ? "selected" : ""}>Уточнюйте</option>
@@ -804,52 +831,142 @@
           </label>
         </div>
 
-        <div style="padding:10px;border:1px dashed var(--outline,#cbd5e1);border-radius:12px;background:rgba(0,0,0,0.02);">
-          <div style="font-weight:700;font-size:0.9em;margin-bottom:6px;">Фото або відео товару (з ПК / смартфона)</div>
-          <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-            <input type="file" id="ytMediaFileInput" accept="image/*,video/*" hidden />
-            <button class="secondary-btn focusable" id="ytPickMediaBtn" type="button">Завантажити фото або відео</button>
-            <button class="secondary-btn focusable" id="ytClearMediaBtn" type="button">Очистити медіа</button>
+        <div class="yt-media-box">
+          <div style="font-weight:700;font-size:0.92em;">Фото або відео товару (з ПК / смартфона)</div>
+          <div class="yt-media-grid">
+            <div>
+              <img id="ytImgPreview" src="${esc(resolveProductImage(p))}" alt="Preview" style="width:100%;height:190px;object-fit:cover;border-radius:10px;display:block;background:#e5e7eb;" onerror="this.style.display='none';" />
+              <video id="ytVidPreview" controls playsinline style="width:100%;max-height:200px;border-radius:10px;display:none;background:#000;margin-top:8px;"></video>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+                <input type="file" id="ytMediaFileInput" accept="image/*,video/*" hidden />
+                <button class="secondary-btn focusable" id="ytPickMediaBtn" type="button">Завантажити фото або відео</button>
+                <button class="secondary-btn focusable" id="ytClearMediaBtn" type="button">Очистити медіа</button>
+              </div>
+              <div id="ytMediaStatus" style="font-size:0.82em;color:var(--text-muted);">
+                ${p.hasLocalVideo ? "Прикріплено локальне відео (збережено в браузері)." : "Можна вибрати фото (автостиснення) або відео (до 25 МБ)."}
+              </div>
+              <label class="field-lbl">Посилання на фото (https://... чи assets/...)
+                <input class="form-input" name="imageUrl" id="ytImageUrlInput" value="${esc(p.imageUrl && !p.imageUrl.startsWith("data:") ? p.imageUrl : "")}" placeholder="Залиште порожнім для фото категорії" />
+              </label>
+              <label class="field-lbl">Посилання на відео (mp4/webm https://...)
+                <input class="form-input" name="videoUrl" id="ytVideoUrlInput" value="${esc(p.videoUrl || "")}" placeholder="https://.../video.mp4" />
+              </label>
+            </div>
           </div>
-          <div id="ytMediaStatus" style="font-size:0.8em;color:var(--text-muted);margin-bottom:6px;">
-            ${p.hasLocalVideo ? "Прикріплено локальне відео (збережено в браузері)." : "Можна вибрати фото (до стиснення) або відео (до 25 МБ)."}
-          </div>
-          <div id="ytMediaPreviewWrap" style="margin-bottom:8px;">
-            <img id="ytImgPreview" src="${esc(resolveProductImage(p))}" alt="Preview" style="width:100%;max-height:150px;object-fit:cover;border-radius:10px;display:block;" onerror="this.style.display='none';" />
-            <video id="ytVidPreview" controls playsinline style="width:100%;max-height:160px;border-radius:10px;display:none;background:#000;"></video>
-          </div>
-          <label class="field-lbl">Або посилання на фото (https://... чи assets/...)
-            <input class="form-input" name="imageUrl" id="ytImageUrlInput" value="${esc(p.imageUrl && !p.imageUrl.startsWith("data:") ? p.imageUrl : "")}" placeholder="Залиште порожнім для фото категорії" />
-          </label>
-          <label class="field-lbl" style="margin-top:6px;">Або посилання на відео (mp4/webm https://...)
-            <input class="form-input" name="videoUrl" id="ytVideoUrlInput" value="${esc(p.videoUrl || "")}" placeholder="https://.../video.mp4" />
-          </label>
         </div>
 
-        <label class="field-lbl">Короткий опис
-          <input class="form-input" name="summary" value="${esc(p.summary || "")}" />
+        <label class="field-lbl">
+          <span class="field-lbl-row"><span>Короткий опис (під заголовком картки)</span><span class="field-char-count" id="ytSummaryCount">${String(p.summary || "").length} симв.</span></span>
+          <textarea class="form-input yt-summary-textarea" name="summary" id="ytSummaryInput" rows="2" placeholder="Коротко: головна перевага та характеристики...">${esc(p.summary || "")}</textarea>
         </label>
-        <label class="field-lbl">Детальний опис / характеристики
-          <textarea class="form-input" name="description" rows="3">${esc(p.description || "")}</textarea>
+
+        <label class="field-lbl">
+          <span class="field-lbl-row"><span>Детальний опис / характеристики</span><span class="field-char-count" id="ytDescCount">${String(p.description || "").length} симв.</span></span>
+          <textarea class="form-input yt-desc-textarea" name="description" id="ytDescInput" rows="8" placeholder="Детальний опис товару, комплектація, характеристики...">${esc(p.description || "")}</textarea>
         </label>
-        <div style="display:flex;flex-wrap:wrap;gap:14px;">
-          <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" name="isPublished" ${p.isPublished ? "checked" : ""} /> Опубліковано</label>
-          <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" name="isLinkApproved" ${p.isLinkApproved ? "checked" : ""} /> Схвалено</label>
-          <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" name="isFeatured" ${p.isFeatured ? "checked" : ""} /> ТОП</label>
+
+        <div class="yt-flags-row">
+          <label class="yt-flag-label"><input type="checkbox" name="isPublished" ${p.isPublished ? "checked" : ""} /> Опубліковано</label>
+          <label class="yt-flag-label"><input type="checkbox" name="isLinkApproved" ${p.isLinkApproved ? "checked" : ""} /> Схвалено</label>
+          <label class="yt-flag-label"><input type="checkbox" name="isFeatured" ${p.isFeatured ? "checked" : ""} /> ТОП</label>
         </div>
-        <div class="btn-row" style="justify-content:flex-end;gap:8px;margin-top:6px;">
-          <button class="secondary-btn focusable" id="ytProdCancelBtn" type="button">Скасувати</button>
-          <button class="primary-btn focusable" type="submit">Зберегти</button>
+
+        <div class="yt-editor-footer">
+          <span style="font-size:0.8em;color:var(--text-muted);">Не забудьте натиснути «Зберегти» після змін</span>
+          <div class="btn-row" style="gap:8px;flex-wrap:wrap;">
+            <button class="secondary-btn focusable" id="ytProdCancelBtn" type="button">Скасувати</button>
+            <button class="primary-btn focusable" type="submit">Зберегти</button>
+          </div>
         </div>
       </form>
-    `);
+    `, "yt-wide-modal");
 
+    const modalEl = document.getElementById("adminModal");
     const brandSelect = document.getElementById("ytBrandSelect");
     const customBrandInp = document.getElementById("ytCustomBrand");
     const fileInput = document.getElementById("ytMediaFileInput");
     const statusEl = document.getElementById("ytMediaStatus");
     const imgPrev = document.getElementById("ytImgPreview");
     const vidPrev = document.getElementById("ytVidPreview");
+    const summaryInput = document.getElementById("ytSummaryInput");
+    const descInput = document.getElementById("ytDescInput");
+    const summaryCount = document.getElementById("ytSummaryCount");
+    const descCount = document.getElementById("ytDescCount");
+    const expandBtn = document.getElementById("ytToggleExpandBtn");
+    const previewBtn = document.getElementById("ytTogglePreviewBtn");
+    const previewBox = document.getElementById("ytInlinePreviewBox");
+
+    summaryInput?.addEventListener("input", () => {
+      if (summaryCount) summaryCount.textContent = summaryInput.value.length + " симв.";
+    });
+    descInput?.addEventListener("input", () => {
+      if (descCount) descCount.textContent = descInput.value.length + " симв.";
+    });
+
+    expandBtn?.addEventListener("click", () => {
+      if (!modalEl) return;
+      const expanded = modalEl.classList.toggle("yt-expanded-modal");
+      expandBtn.textContent = expanded ? "Звичайний розмір" : "Розгорнути на весь екран";
+    });
+
+    const renderInlinePreview = () => {
+      if (!previewBox) return;
+      const title = scrubSupplier(document.getElementById("ytTitleInput")?.value || "Без назви");
+      const catId = document.getElementById("ytCatSelect")?.value || p.categoryId;
+      const catObj = getCategory(catId);
+      const customBrand = scrubSupplier(customBrandInp?.value || "");
+      const brandSelObj = brandSelect && brandSelect.value !== "__NEW__" ? getBrand(brandSelect.value) : null;
+      const brandName = customBrand || (brandSelObj ? brandSelObj.name : p.brandName || "YaTech");
+      const priceVal = Number(document.getElementById("ytPriceInput")?.value || 0);
+      const skuVal = scrubSupplier(document.getElementById("ytSkuInput")?.value || "");
+      const availKey = document.getElementById("ytAvailSelect")?.value || "ASK";
+      const av = AVAIL_META[availKey] || AVAIL_META.ASK;
+      const sumVal = scrubSupplier(summaryInput?.value || "");
+      const descVal = scrubSupplier(descInput?.value || "");
+      const imgInput = String(document.getElementById("ytImageUrlInput")?.value || "").trim();
+      const previewImg = pickedImageDataUrl || (imgInput && !/viatec/i.test(imgInput) ? imgInput : resolveProductImage(Object.assign({}, p, { categoryId: catId })));
+
+      previewBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="font-size:0.9em;color:var(--coral);">Попередній перегляд (ще не збережено)</strong>
+          <button class="secondary-btn focusable" id="ytCloseInlinePreview" type="button" style="padding:4px 10px;font-size:0.82em;">Сховати</button>
+        </div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;">
+          <img src="${esc(previewImg)}" alt="${esc(title)}" style="width:180px;height:130px;object-fit:cover;border-radius:12px;background:#e5e7eb;" onerror="this.onerror=null;this.src='${esc(resolveCategoryImage(catId))}';" />
+          <div style="flex:1 1 240px;min-width:0;">
+            <div style="font-size:0.82em;font-weight:700;color:var(--coral);">${esc(brandName)} • ${esc(catObj ? catObj.nameUk : "YaTech")}</div>
+            <h3 style="margin:4px 0;">${esc(title)}</h3>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <strong style="font-size:1.15em;">${esc(formatPrice(priceVal > 0 ? Math.round(priceVal) : null))}</strong>
+              <span style="font-size:0.78em;font-weight:700;padding:2px 8px;border-radius:99px;background:${av.color}1F;color:${av.color};">${esc(av.label)}</span>
+              ${skuVal ? `<span style="font-size:0.78em;color:var(--text-muted);">SKU: ${esc(skuVal)}</span>` : ""}
+            </div>
+            ${sumVal ? `<p style="margin:0 0 6px;font-weight:600;white-space:pre-line;">${esc(sumVal)}</p>` : ""}
+            ${descVal ? `<p style="margin:0;color:var(--text-muted);line-height:1.45;white-space:pre-line;">${esc(descVal)}</p>` : `<p style="margin:0;color:var(--text-muted);font-style:italic;">Детальний опис поки порожній.</p>`}
+          </div>
+        </div>
+      `;
+      document.getElementById("ytCloseInlinePreview")?.addEventListener("click", () => {
+        previewBox.hidden = true;
+        if (previewBtn) previewBtn.textContent = "Перевірити вигляд";
+      });
+    };
+
+    previewBtn?.addEventListener("click", () => {
+      if (!previewBox) return;
+      const show = previewBox.hidden;
+      if (show) {
+        renderInlinePreview();
+        previewBox.hidden = false;
+        previewBtn.textContent = "Сховати перегляд";
+        previewBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } else {
+        previewBox.hidden = true;
+        previewBtn.textContent = "Перевірити вигляд";
+      }
+    });
 
     brandSelect?.addEventListener("change", () => {
       if (brandSelect.value === "__NEW__" && customBrandInp) customBrandInp.focus();

@@ -1046,9 +1046,9 @@ fun YaHalyavaStartupSplash(
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF0A1936),
-                        Color(0xFF13254B),
-                        Color(0xFF2A1626)
+                        Color(0xFF0D1B33),
+                        Color(0xFF14243D),
+                        Color(0xFF23182E)
                     )
                 )
             )
@@ -1059,7 +1059,7 @@ fun YaHalyavaStartupSplash(
             )
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(24.dp)
+            .padding(horizontal = 24.dp, vertical = 20.dp)
             .testTag("yahalyava_startup_splash")
     ) {
         Column(
@@ -1067,18 +1067,17 @@ fun YaHalyavaStartupSplash(
                 .align(Alignment.Center)
                 .alpha(contentAlpha),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(164.dp)
+                    .size(236.dp)
                     .scale(logoScale)
-                    .clip(CircleShape)
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                CoralPrimary.copy(alpha = 0.45f),
-                                AmberGold.copy(alpha = 0.18f),
+                                CoralPrimary.copy(alpha = 0.42f),
+                                AmberGold.copy(alpha = 0.22f),
                                 Color.Transparent
                             )
                         )
@@ -1089,23 +1088,23 @@ fun YaHalyavaStartupSplash(
                     painter = painterResource(id = R.drawable.splash_logo_circle),
                     contentDescription = stringResource(R.string.cd_brand_logo),
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(138.dp)
-                        .clip(CircleShape)
+                    modifier = Modifier.size(216.dp)
                 )
             }
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = PortalText.brandWorldTagline(language).uppercase(),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        letterSpacing = 2.2.sp,
-                        fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 14.sp,
+                        letterSpacing = 2.4.sp,
+                        fontWeight = FontWeight.ExtraBold
                     ),
-                    color = UkraineGold
+                    color = UkraineGold,
+                    textAlign = TextAlign.Center
                 )
 
                 Text(
@@ -1118,41 +1117,48 @@ fun YaHalyavaStartupSplash(
                         }
                     },
                     style = MaterialTheme.typography.displaySmall.copy(
-                        fontSize = 36.sp,
-                        letterSpacing = (-0.8).sp
-                    )
+                        fontSize = 40.sp,
+                        letterSpacing = (-0.6).sp
+                    ),
+                    textAlign = TextAlign.Center
                 )
 
                 Text(
                     text = PortalText.brandMotoTagline(language),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        letterSpacing = 1.1.sp,
-                        fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        letterSpacing = 1.2.sp,
+                        fontWeight = FontWeight.Bold
                     ),
-                    color = EmeraldSecondary
+                    color = Color(0xFF4ADE80),
+                    textAlign = TextAlign.Center
                 )
             }
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White.copy(alpha = 0.09f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                modifier = Modifier.padding(horizontal = 8.dp)
+                color = Color.White.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                modifier = Modifier.padding(horizontal = 4.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CircularProgressIndicator(
                         color = UkraineGold,
-                        strokeWidth = 2.2.dp,
-                        modifier = Modifier.size(18.dp)
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = wittySplashLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.92f),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            lineHeight = 21.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = Color.White,
                         textAlign = TextAlign.Start
                     )
                 }
@@ -1161,14 +1167,14 @@ fun YaHalyavaStartupSplash(
 
         Surface(
             shape = RoundedCornerShape(99.dp),
-            color = Color.White.copy(alpha = 0.1f),
-            border = BorderStroke(1.dp, UkraineGold.copy(alpha = 0.45f)),
+            color = Color.White.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, UkraineGold.copy(alpha = 0.65f)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp)
+                .padding(bottom = 14.dp)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -1183,8 +1189,10 @@ fun YaHalyavaStartupSplash(
                         fr = "made Yarovoy studio • Fabriqué en Ukraine",
                         ru = "made Yarovoy studio • Сделано в Украине"
                     ),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = Color.White
                 )
             }

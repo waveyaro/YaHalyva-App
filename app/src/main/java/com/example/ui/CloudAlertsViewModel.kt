@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface CloudStreamState<out T> {
     data object Loading : CloudStreamState<Nothing>
@@ -43,6 +45,7 @@ class CloudAlertsViewModel(
     private val seenPersonalizedIds = mutableSetOf<String>()
     private var initialBroadcastLoaded = false
     private val seenBroadcastIds = mutableSetOf<String>()
+    private val syncMutex = Mutex()
 
     private val _fcmToken = MutableStateFlow("")
     val fcmToken: StateFlow<String> = _fcmToken.asStateFlow()
@@ -195,8 +198,17 @@ class CloudAlertsViewModel(
 
     fun syncCurrentSubscription(localUser: UserAccountEntity?) {
         viewModelScope.launch {
-            val firebaseUser = Firebase.auth.currentUser ?: return@launch
-            if (firebaseUser.uid != currentUserId) return@launch
+            performSyncSubscription(localUser)
+                .onFailure { err ->
+                    Log.w(TAG, "Background subscription sync skipped: ${err.message}", err)
+                }
+        }
+    }
+
+    private suspend fun performSyncSubscription(localUser: UserAccountEntity?): Result<Unit> =
+        syncMutex.withLock {
+            val firebaseUser = Firebase.auth.currentUser ?: return@withLock Result.success(Unit)
+            if (firebaseUser.uid != currentUserId) return@withLock Result.success(Unit)
             val token = _fcmToken.value.ifBlank {
                 YaHalyavaNotificationHelper.fetchFcmToken().also {
                     if (it.isNotBlank()) {
@@ -223,11 +235,8 @@ class CloudAlertsViewModel(
                 giftInterests = localUser?.giftPreferences.orEmpty(),
                 birthdayDayMonth = localUser?.birthdayDayMonth.orEmpty(),
                 postalHint = localUser?.postalAddress.orEmpty()
-            ).onFailure { err ->
-                _cloudActionStatus.value = err.localizedMessage ?: "Failed to sync alert preferences"
-            }
+            )
         }
-    }
 
     fun updateTopicPreferences(
         newContent: Boolean,
@@ -238,8 +247,13 @@ class CloudAlertsViewModel(
         viewModelScope.launch {
             adminPrefs.saveFcmTopics(newContent, siteUpdates, giftAlerts)
             YaHalyavaNotificationHelper.syncTopicSubscriptions(newContent, siteUpdates, giftAlerts)
-            syncCurrentSubscription(localUser)
-            _cloudActionStatus.value = "FCM alert topics updated"
+            performSyncSubscription(localUser)
+                .onSuccess {
+                    _cloudActionStatus.value = "FCM alert topics updated"
+                }
+                .onFailure { err ->
+                    _cloudActionStatus.value = err.localizedMessage ?: "Failed to sync alert preferences"
+                }
         }
     }
 
@@ -249,8 +263,13 @@ class CloudAlertsViewModel(
             if (token.isNotBlank()) {
                 _fcmToken.value = token
                 adminPrefs.saveFcmToken(token)
-                syncCurrentSubscription(localUser)
-                _cloudActionStatus.value = "FCM device token synced"
+                performSyncSubscription(localUser)
+                    .onSuccess {
+                        _cloudActionStatus.value = "FCM device token synced"
+                    }
+                    .onFailure { err ->
+                        _cloudActionStatus.value = err.localizedMessage ?: "Failed to sync alert preferences"
+                    }
             } else {
                 _cloudActionStatus.value = "FCM token pending Play Services registration"
             }

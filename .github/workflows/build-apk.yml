@@ -76,15 +76,22 @@ jobs:
             keytool -genkeypair -noprompt -keystore debug.keystore -storetype PKCS12 -alias androiddebugkey -keyalg RSA -keysize 2048 -sigalg SHA256withRSA -startdate -1d -validity 10000 -storepass android -keypass android -dname "CN=YaHalyava,O=Android,C=UA"
           fi
           SIGN_INFO="$(keytool -J-Duser.language=en -list -v -keystore debug.keystore -storepass android -alias androiddebugkey)"
-          SHA1="$(printf '%s\n' "$SIGN_INFO" | awk '/SHA1:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          SHA256="$(printf '%s\n' "$SIGN_INFO" | awk '/SHA256:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          SHA1_COLON="$(printf '%s\n' "$SIGN_INFO" | awk '/SHA1:/ {print $2; exit}')"
+          SHA256_COLON="$(printf '%s\n' "$SIGN_INFO" | awk '/SHA256:/ {print $2; exit}')"
+          SHA1="$(printf '%s' "$SHA1_COLON" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          SHA256="$(printf '%s' "$SHA256_COLON" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if [ -z "$SHA256" ]; then
             echo "::error::Failed to verify androiddebugkey inside debug.keystore."
             exit 1
           fi
           echo "SIGNING_SHA1=$SHA1" >> "$GITHUB_ENV"
           echo "SIGNING_SHA256=$SHA256" >> "$GITHUB_ENV"
-          echo "Restored debug.keystore (SHA-1: $SHA1, SHA-256: $SHA256)"
+          echo "Restored debug.keystore (SHA-1: $SHA1_COLON, SHA-256: $SHA256_COLON)"
+          {
+            echo "### APK Signing Fingerprints"
+            echo "- **SHA-1 (Firebase):** \`$SHA1_COLON\`"
+            echo "- **SHA-256 (Firebase):** \`$SHA256_COLON\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Restore Firebase google-services.json
         env:

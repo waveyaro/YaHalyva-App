@@ -220,6 +220,33 @@ private fun resolveWebClientId(context: Context): String {
     }
 }
 
+fun getAppSigningSha1Colon(context: Context): String {
+    return try {
+        val pm = context.packageManager
+        val pkg = context.packageName
+        val certBytes: ByteArray? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+            val signingInfo = info.signingInfo
+            val sig = if (signingInfo?.hasMultipleSigners() == true) {
+                signingInfo.apkContentsSigners.firstOrNull()
+            } else {
+                signingInfo?.signingCertificateHistory?.firstOrNull()
+            }
+            sig?.toByteArray()
+        } else {
+            @Suppress("DEPRECATION")
+            val info = pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNATURES)
+            @Suppress("DEPRECATION")
+            info.signatures?.firstOrNull()?.toByteArray()
+        }
+        if (certBytes == null) return ""
+        val md = java.security.MessageDigest.getInstance("SHA-1")
+        md.digest(certBytes).joinToString(":") { "%02X".format(it) }
+    } catch (_: Throwable) {
+        ""
+    }
+}
+
 fun localizedGoogleUnavailableMessage(context: Context, reason: String = ""): String {
     val lang = runCatching {
         context.resources.configuration.locales[0]?.language?.lowercase().orEmpty()

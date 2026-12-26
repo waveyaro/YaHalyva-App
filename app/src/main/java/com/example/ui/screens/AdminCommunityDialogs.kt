@@ -162,10 +162,22 @@ fun AdminCommunityManagementTab(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val cloudEmails = remember(cloudUsers) { cloudUsers.mapNotNull { it.email.trim().lowercase().takeIf { e -> e.isNotBlank() } }.toSet() }
+                val cloudPhones = remember(cloudUsers) { cloudUsers.mapNotNull { it.phone.filter(Char::isDigit).takeIf { p -> p.length >= 6 } }.toSet() }
+                val unsyncedLocalCount = remember(users, cloudEmails, cloudPhones) {
+                    users.count { u ->
+                        val em = u.email.trim().lowercase()
+                        val ph = u.phone.filter(Char::isDigit)
+                        val matchEmail = em.isNotBlank() && em in cloudEmails
+                        val matchPhone = ph.length >= 6 && ph in cloudPhones
+                        !matchEmail && !matchPhone
+                    }
+                }
+                val totalUniqueUsers = cloudUsers.size + unsyncedLocalCount
                 FilterChip(
                     selected = section == 0,
                     onClick = { section = 0 },
-                    label = { Text("${PortalText.tr(language, "Користувачі", "Nutzer", "Users", "משתמשים", "Utilisateurs", "Пользователи")} (${if (cloudUsers.isNotEmpty()) cloudUsers.size else users.size})") },
+                    label = { Text("${PortalText.tr(language, "Користувачі", "Nutzer", "Users", "משתמשים", "Utilisateurs", "Пользователи")} ($totalUniqueUsers)") },
                     modifier = Modifier.testTag("admin_comm_tab_users")
                 )
                 FilterChip(

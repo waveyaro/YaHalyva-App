@@ -22,6 +22,7 @@
   let cloudUsersError = "";
   let cloudUsersNeedAdmin = false;
   let lastPubCommitUrl = "";
+  let lastUiRef = null;
 
   function authMethodLabel(code) {
     switch (String(code || "EMAIL_PHONE").toUpperCase()) {
@@ -69,6 +70,7 @@
   async function refreshCloudUsers(ui, force) {
     const CU = window.YaHalyavaCloudUsers;
     if (!CU) return;
+    if (ui) lastUiRef = ui;
     if (cloudUsersLoading && !force) return;
     cloudUsersLoading = true;
     cloudUsersError = "";
@@ -82,10 +84,19 @@
       cloudUsersNeedAdmin = Boolean(res.needAdminAuth);
       cloudUsersError = res.error || "";
     }
-    if (ui && typeof ui.rerender === "function") ui.rerender();
+    const targetUi = ui || lastUiRef;
+    if (targetUi && typeof targetUi.rerender === "function") targetUi.rerender();
+  }
+
+  function markCloudUsersStale(triggerRefresh) {
+    cloudUsersLoaded = false;
+    if (triggerRefresh && window.YaHalyavaCloudUsers && window.YaHalyavaCloudUsers.isAdminSignedIn()) {
+      refreshCloudUsers(lastUiRef, true);
+    }
   }
 
   function renderAccountsTab(panel, ctx, ui) {
+    if (ui) lastUiRef = ui;
     const st = S();
     const sub = ui.getCommunitySub();
     const users = mergeAllUsers(ctx);
@@ -1648,6 +1659,7 @@
   window.YaHalyavaAdminCommunity = {
     renderAccountsTab,
     renderSettingsTab,
-    renderFeedbackTab
+    renderFeedbackTab,
+    markCloudUsersStale
   };
 })();

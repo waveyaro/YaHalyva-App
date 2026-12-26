@@ -2061,6 +2061,9 @@ class YaHalyavaViewModel(
                 adminPrefs.setUserSessionId(user.id)
                 viewModelScope.launch {
                     portalUsersRepo.syncUserToCloud(user, "EMAIL_PHONE")
+                    if (Firebase.auth.currentUser?.email.equals("waveyaro@gmail.com", ignoreCase = true)) {
+                        refreshCloudPortalUsers()
+                    }
                 }
                 postStatusMessage(
                     PortalText.tr(
@@ -2191,6 +2194,9 @@ class YaHalyavaViewModel(
                     adminPrefs.setUserSessionId(user.id)
                     viewModelScope.launch {
                         portalUsersRepo.syncUserToCloud(user, "EMAIL_PHONE")
+                        if (Firebase.auth.currentUser?.email.equals("waveyaro@gmail.com", ignoreCase = true)) {
+                            refreshCloudPortalUsers()
+                        }
                     }
                 }
                 .onFailure { err ->

@@ -425,14 +425,28 @@
     const deviceId = getOrCreateDeviceId();
     const deviceLabel = getDeviceLabel();
     const fb = readFbSession();
-    const uid = String(user.firebaseUid || (fb && fb.uid) || "").trim();
+    const cleanEmail = String(user.email || "").trim().toLowerCase().slice(0, 160);
     const method = String(loginMethod || user.authProvider || "EMAIL_PHONE").toUpperCase();
     const regMethod = String(user.authProvider || method).toUpperCase();
 
-    let docId = user.docId ? makeSafeDocId(user.docId) : "";
+    // CRITICAL: Only bind firebaseUid when THIS account itself is the signed-in Google account.
+    // Otherwise a direct Email/Phone signup made while another Google account (e.g. admin)
+    // is signed in would overwrite that Google user's single uid_... document!
+    const matchesFbUser = Boolean(
+      fb && fb.uid && (
+        (method === "GOOGLE" && (!cleanEmail || !fb.email || fb.email === cleanEmail)) ||
+        (user.firebaseUid && user.firebaseUid === fb.uid && method === "GOOGLE")
+      )
+    );
+    const uid = matchesFbUser ? String(fb.uid).trim() : "";
+
+    let docId = "";
+    if (user.docId && (!user.docId.startsWith("uid_") || matchesFbUser)) {
+      docId = makeSafeDocId(user.docId);
+    }
     if (!docId) {
       if (uid) docId = makeSafeDocId("uid_" + uid);
-      else if (user.email) docId = makeSafeDocId("em_" + (await sha256Hex(String(user.email).trim().toLowerCase())).slice(0, 24));
+      else if (cleanEmail) docId = makeSafeDocId("em_" + (await sha256Hex(cleanEmail)).slice(0, 24));
       else if (user.phone) docId = makeSafeDocId("ph_" + (await sha256Hex(String(user.phone).replace(/[^\d+]/g, ""))).slice(0, 24));
       else docId = makeSafeDocId("web_" + String(user.id || Date.now()));
     }
@@ -442,7 +456,7 @@
       docId,
       firebaseUid: uid,
       fullName: String(user.fullName || "Користувач").trim().slice(0, 120),
-      email: String(user.email || "").trim().toLowerCase().slice(0, 160),
+      email: cleanEmail,
       phone: String(user.phone || "").trim().slice(0, 40),
       region: String(user.region || "UA").trim().slice(0, 16),
       bonusPoints: Math.max(0, Math.round(Number(user.bonusPoints) || 0)),
@@ -467,7 +481,6 @@
     const token = await getValidIdToken();
     try {
       if (isAdminSignedIn() || (token && uid)) {
-        // Try PATCH first (updates existing without touching admin moderation fields)
         const patchFields = {
           fullName: payload.fullName,
           email: payload.email,
@@ -483,24 +496,30 @@
           lastLoginAtMillis: payload.lastLoginAtMillis
         };
         const mask = Object.keys(patchFields).map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join("&");
-        const getRes = await fetch(`${FIRESTORE_BASE}/portal_users/${docId}`, { headers: authHeaders(token) });
+        const getRes = await fetch(`${FIRESTORE_BASE}/portal_users/${encodeURIComponent(docId)}`, { headers: authHeaders(token) });
         if (getRes.ok) {
-          await fetch(`${FIRESTORE_BASE}/portal_users/${docId}?${mask}`, {
+          const patchRes = await fetch(`${FIRESTORE_BASE}/portal_users/${encodeURIComponent(docId)}?${mask}`, {
             method: "PATCH",
             headers: authHeaders(token),
             body: JSON.stringify({ fields: toFsFields(patchFields) })
           });
-          return { docId, ip, deviceId, deviceLabel, firebaseUid: uid };
+          if (!patchRes.ok) console.warn("portal_users PATCH failed:", patchRes.status);
+          return { docId, ip, deviceId, deviceLabel, firebaseUid: uid, ok: patchRes.ok };
         }
       }
-      // Create new document (strictly validated as active by firestore.rules)
-      await fetch(`${FIRESTORE_BASE}/portal_users?documentId=${encodeURIComponent(docId)}`, {
+      const postRes = await fetch(`${FIRESTORE_BASE}/portal_users?documentId=${encodeURIComponent(docId)}`, {
         method: "POST",
         headers: authHeaders(token),
         body: JSON.stringify({ fields: toFsFields(payload) })
       });
-    } catch (_) {}
-    return { docId, ip, deviceId, deviceLabel, firebaseUid: uid };
+      if (!postRes.ok && postRes.status !== 409) {
+        console.warn("portal_users POST failed:", postRes.status, await postRes.text().catch(() => ""));
+      }
+      return { docId, ip, deviceId, deviceLabel, firebaseUid: uid, ok: postRes.ok || postRes.status === 409 };
+    } catch (e) {
+      console.warn("portal_users sync error:", e);
+    }
+    return { docId, ip, deviceId, deviceLabel, firebaseUid: uid, ok: false };
   }
 
   /* ---- Admin Cloud APIs (strictly requires verified waveyaro@gmail.com token) ---- */

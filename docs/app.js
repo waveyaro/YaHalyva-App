@@ -1073,6 +1073,9 @@
           state.currentUser = enriched;
           writeJsonStorage("yahalyava_current_user", enriched);
         }
+        if (window.YaHalyavaAdminCommunity && typeof window.YaHalyavaAdminCommunity.markCloudUsersStale === "function") {
+          window.YaHalyavaAdminCommunity.markCloudUsersStale(Boolean(CU.isAdminSignedIn()));
+        }
       }).catch(() => {});
     }
 
@@ -1332,6 +1335,9 @@
               });
               state.usersList = (state.usersList || []).map((u) => (String(u.id) === String(updatedLogin.id) ? enriched : u));
               writeJsonStorage("yahalyava_users_list", state.usersList);
+              if (window.YaHalyavaAdminCommunity && typeof window.YaHalyavaAdminCommunity.markCloudUsersStale === "function") {
+                window.YaHalyavaAdminCommunity.markCloudUsersStale(Boolean(CU.isAdminSignedIn()));
+              }
             }).catch(() => {});
           }
           showToast(`Вітаємо, ${matched.fullName}!`);
@@ -1433,6 +1439,9 @@
               if (state.currentUser && String(state.currentUser.id) === String(created.id)) {
                 state.currentUser = enriched;
                 writeJsonStorage("yahalyava_current_user", enriched);
+              }
+              if (window.YaHalyavaAdminCommunity && typeof window.YaHalyavaAdminCommunity.markCloudUsersStale === "function") {
+                window.YaHalyavaAdminCommunity.markCloudUsersStale(Boolean(CU.isAdminSignedIn()));
               }
             }).catch(() => {});
           }

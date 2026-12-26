@@ -241,8 +241,18 @@ class PortalUsersRepository(private val appContext: Context) {
             val deviceId = getOrCreateDeviceId()
             val deviceLabel = getDeviceLabel()
             val authUser = Firebase.auth.currentUser
-            val uid = authUser?.uid.orEmpty()
             val cleanEmail = user.email.trim().lowercase()
+            val authEmail = authUser?.email.orEmpty().trim().lowercase()
+            val normalizedMethod = loginMethod.ifBlank { user.authProvider }.uppercase()
+
+            // CRITICAL: Only bind Firebase UID when THIS user actually authenticated with that
+            // Firebase provider account. Otherwise registering a second Email/Phone account on
+            // the same device would overwrite the previously signed-in Google user's uid_ doc!
+            val matchesFirebaseUser = authUser != null &&
+                (normalizedMethod == "GOOGLE" || normalizedMethod == "FACEBOOK") &&
+                (cleanEmail.isBlank() || authEmail.isBlank() || authEmail == cleanEmail)
+            val uid = if (matchesFirebaseUser) authUser?.uid.orEmpty() else ""
+
             val docId = when {
                 uid.isNotBlank() -> makeSafeDocId("uid_$uid")
                 cleanEmail.isNotBlank() -> makeSafeDocId("em_${sha256Hex(cleanEmail).take(24)}")
@@ -252,7 +262,8 @@ class PortalUsersRepository(private val appContext: Context) {
             val now = System.currentTimeMillis()
             val docRef = db.collection(COLLECTION_USERS).document(docId)
 
-            val canTryRead = uid.isNotBlank()
+            val isAdmin = authEmail == "waveyaro@gmail.com"
+            val canTryRead = uid.isNotBlank() || isAdmin
             val existing = if (canTryRead) {
                 runCatching { docRef.get().await() }.getOrNull()
             } else null
@@ -263,7 +274,7 @@ class PortalUsersRepository(private val appContext: Context) {
                     "email" to cleanEmail.take(160),
                     "phone" to user.phone.trim().take(40),
                     "bonusPoints" to user.bonusPoints.coerceAtLeast(0),
-                    "lastLoginMethod" to loginMethod.ifBlank { user.authProvider },
+                    "lastLoginMethod" to normalizedMethod,
                     "platform" to "ANDROID",
                     "deviceId" to deviceId.take(128),
                     "deviceLabel" to deviceLabel,
@@ -282,8 +293,8 @@ class PortalUsersRepository(private val appContext: Context) {
                     "region" to "UA",
                     "bonusPoints" to user.bonusPoints.coerceAtLeast(0),
                     "hunterBadge" to "",
-                    "authProvider" to user.authProvider.ifBlank { loginMethod },
-                    "lastLoginMethod" to loginMethod.ifBlank { user.authProvider },
+                    "authProvider" to user.authProvider.ifBlank { normalizedMethod },
+                    "lastLoginMethod" to normalizedMethod,
                     "platform" to "ANDROID",
                     "deviceId" to deviceId.take(128),
                     "deviceLabel" to deviceLabel,

@@ -301,7 +301,12 @@ async function fetchYarPrintHighlight() {
 }
 
 const MAX_HUMANITARIAN_NEWS = 14;
-const TO4KA_NOVYNY_RSS = "https://to4ka.fun/category/novyny/feed/";
+const TO4KA_NOVYNY_RSS = "https://to4ka.fun/feed/";
+const TO4KA_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+  Accept: "application/json, application/rss+xml, application/xml, text/html;q=0.9",
+  "Accept-Language": "uk-UA,uk;q=0.9,en;q=0.8"
+};
 
 function cleanTo4kaText(text) {
   return decodeHtml(text)
@@ -315,9 +320,9 @@ function cleanTo4kaText(text) {
 }
 
 async function fetchTo4kaWpJson() {
-  let categoryId = "";
+  let categoryId = "449";
   try {
-    const catRes = await fetchWithTimeout("https://to4ka.fun/wp-json/wp/v2/categories?slug=novyny", {}, 8000);
+    const catRes = await fetchWithTimeout("https://to4ka.fun/wp-json/wp/v2/categories?slug=novyny", { headers: TO4KA_HEADERS }, 10000);
     if (catRes.ok) {
       const cats = await catRes.json();
       if (Array.isArray(cats) && cats[0] && cats[0].id) {
@@ -326,13 +331,30 @@ async function fetchTo4kaWpJson() {
     }
   } catch (_) {}
 
-  const postsUrl = categoryId
-    ? `https://to4ka.fun/wp-json/wp/v2/posts?categories=${encodeURIComponent(categoryId)}&per_page=${MAX_HUMANITARIAN_NEWS}&_embed`
-    : `https://to4ka.fun/wp-json/wp/v2/posts?per_page=${MAX_HUMANITARIAN_NEWS}&_embed`;
-  const res = await fetchWithTimeout(postsUrl, {}, 10000);
-  if (!res.ok) throw new Error(`to4ka WP JSON HTTP ${res.status}`);
-  const arr = await res.json();
-  if (!Array.isArray(arr) || arr.length === 0) return [];
+  let arr = null;
+  const urls = [
+    `https://to4ka.fun/wp-json/wp/v2/posts?categories=${encodeURIComponent(categoryId)}&per_page=${MAX_HUMANITARIAN_NEWS}&_embed`,
+    `https://to4ka.fun/wp-json/wp/v2/posts?categories=${encodeURIComponent(categoryId)}&per_page=${MAX_HUMANITARIAN_NEWS}`,
+    `https://to4ka.fun/wp-json/wp/v2/posts?per_page=${MAX_HUMANITARIAN_NEWS}`
+  ];
+  let lastErr = null;
+  for (const postsUrl of urls) {
+    try {
+      const res = await fetchWithTimeout(postsUrl, { headers: TO4KA_HEADERS }, 15000);
+      if (!res.ok) { lastErr = new Error(`to4ka WP JSON HTTP ${res.status}`); continue; }
+      const parsed = await res.json();
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        arr = parsed;
+        break;
+      }
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (!arr || arr.length === 0) {
+    if (lastErr) throw lastErr;
+    return [];
+  }
 
   const items = [];
   for (let idx = 0; idx < arr.length; idx++) {
@@ -379,9 +401,10 @@ async function fetchTo4kaWpJson() {
 }
 
 async function fetchTo4kaRss() {
-  const res = await fetchWithTimeout(TO4KA_NOVYNY_RSS, {}, 10000);
+  const res = await fetchWithTimeout(TO4KA_NOVYNY_RSS, { headers: TO4KA_HEADERS }, 15000);
   if (!res.ok) throw new Error(`to4ka RSS HTTP ${res.status}`);
   const xml = await res.text();
+  if (!/<item\b/i.test(xml)) throw new Error("to4ka RSS returned non-XML body");
   const itemMatches = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
   const limit = Math.min(MAX_HUMANITARIAN_NEWS, itemMatches.length);
   const items = [];
@@ -457,6 +480,21 @@ async function main() {
     } catch (err) {
       console.warn("to4ka RSS sync failed:", err && err.message ? err.message : err);
     }
+  }
+  if (aidItems.length === 0) {
+    try {
+      const prevRes = await fetchWithTimeout("https://yahalyva.pp.ua/live-deals.json", {}, 8000);
+      if (prevRes.ok) {
+        const prev = await prevRes.json();
+        const prevAid = Array.isArray(prev && prev.deals)
+          ? prev.deals.filter((d) => d && (d.category === "HUMANITARIAN" || String(d.syncKey || "").startsWith("aid_news_")))
+          : [];
+        if (prevAid.length > 0) {
+          aidItems = prevAid;
+          aidSourceUsed = "PREVIOUS_CACHE";
+        }
+      }
+    } catch (_) {}
   }
 
   const baseFeed = readLocalPortalFeed() || {};

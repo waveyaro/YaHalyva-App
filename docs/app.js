@@ -2266,9 +2266,12 @@
         if (aidCountPill) aidCountPill.textContent = String(aidItems.length);
         aidGrid.innerHTML = "";
         if (aidItems.length === 0) {
+          if (!aidLiveFetchStarted) {
+            fetchLiveHumanitarianFromBrowser(false);
+          }
           aidGrid.innerHTML = `<div class="cabinet-card" style="grid-column:1/-1;text-align:center;">
-            <p style="margin:0 0 8px;"><strong>Поки немає новин у цьому розділі</strong></p>
-            <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Новини підтягуються автоматично під час оновлення сайту (кожні 4 години) або через кнопку імпорту RSS в адмінці.</p>
+            <p style="margin:0 0 8px;"><strong>${aidLiveLoading ? "⏳ Завантаження новин гуманітарної допомоги..." : "Поки немає новин у цьому розділі"}</strong></p>
+            <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Новини підтягуються автоматично з відкритих джерел. Натисніть «Оновити», щоб перевірити зараз.</p>
           </div>`;
         } else {
           aidItems.forEach((d) => aidGrid.appendChild(createDealCardElement(d)));
@@ -2458,6 +2461,10 @@
     }
 
     recomputeDeals();
+    const hasAidNow = (state.deals || []).some((d) => d && (d.category === "HUMANITARIAN" || String(d.syncKey || "").indexOf("aid_news_") === 0));
+    if (!hasAidNow) {
+      fetchLiveHumanitarianFromBrowser(manual);
+    }
     if (gotFeed && gotLive) {
       state.syncSource = `GitHub v${state.feedVersion} + ${liveSourceLabel}`;
       if (badge) badge.textContent = `● ${state.deals.length} акцій`;
@@ -2481,6 +2488,132 @@
       refreshUser: false,
       refreshAdmin: manual || (gotFeed && state.nav === "admin" && !modalOpen)
     });
+  }
+
+  let aidLiveFetchStarted = false;
+  let aidLiveLoading = false;
+  const AID_CACHE_KEY = "yahalyava_aid_live_cache";
+
+  function stripHtmlAid(html) {
+    return String(html || "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#039;|&apos;|&rsquo;|&lsquo;/gi, "'")
+      .replace(/&laquo;/gi, "«")
+      .replace(/&raquo;/gi, "»")
+      .replace(/&mdash;/gi, "—")
+      .replace(/&ndash;/gi, "–")
+      .replace(/&hellip;/gi, "...")
+      .replace(/&#(\d+);/g, (_, n) => { try { return String.fromCodePoint(Number(n)); } catch (_) { return ""; } })
+      .replace(/https?:\/\/(?:www\.)?to4ka\.fun[^\s]*/gi, "")
+      .replace(/\bto4ka\.fun\b|\bto4ka\b/gi, "")
+      .replace(/Читати далі\s*»?/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function applyCachedAidDeals() {
+    try {
+      const cached = JSON.parse(localStorage.getItem(AID_CACHE_KEY) || "[]");
+      if (!Array.isArray(cached) || cached.length === 0) return false;
+      const existingKeys = new Set((state.liveDeals || []).map((d) => d && d.syncKey));
+      const extras = cached.filter((d) => d && d.syncKey && !existingKeys.has(d.syncKey));
+      if (extras.length > 0) {
+        state.liveDeals = (state.liveDeals || []).concat(extras);
+        recomputeDeals();
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async function fetchLiveHumanitarianFromBrowser(force) {
+    if (aidLiveLoading) return;
+    if (!force && aidLiveFetchStarted) return;
+    aidLiveFetchStarted = true;
+    if (!force && applyCachedAidDeals()) {
+      if (state.nav === "aid") render({ refreshUser: false, refreshAdmin: false });
+    }
+    aidLiveLoading = true;
+    try {
+      const urls = [
+        "https://to4ka.fun/wp-json/wp/v2/posts?categories=449&per_page=14&_embed",
+        "https://to4ka.fun/wp-json/wp/v2/posts?categories=449&per_page=14"
+      ];
+      let arr = null;
+      for (const u of urls) {
+        try {
+          const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+          const res = await fetch(u, { signal: ctrl ? ctrl.signal : undefined, cache: "no-store" });
+          if (timer) clearTimeout(timer);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            arr = data;
+            break;
+          }
+        } catch (_) {}
+      }
+      if (!arr || arr.length === 0) {
+        if (force) showToast("Не вдалося оновити новини допомоги — спробуйте пізніше");
+        return;
+      }
+      const mapped = arr.map((item, idx) => {
+        const title = stripHtmlAid(item && item.title && item.title.rendered);
+        if (!title) return null;
+        const summary = stripHtmlAid(item && item.excerpt && item.excerpt.rendered);
+        const description = stripHtmlAid(item && item.content && item.content.rendered);
+        let img = "";
+        try {
+          const fm = item && item._embedded && item._embedded["wp:featuredmedia"];
+          if (Array.isArray(fm) && fm[0] && fm[0].source_url) img = fm[0].source_url;
+        } catch (_) {}
+        if (!img && item && item.yoast_head_json && Array.isArray(item.yoast_head_json.og_image) && item.yoast_head_json.og_image[0]) {
+          img = item.yoast_head_json.og_image[0].url || "";
+        }
+        if (!img) {
+          const m = String((item && item.content && item.content.rendered) || "").match(/<img[^>]+src=["']([^"']+)["']/i);
+          if (m && m[1]) img = m[1];
+        }
+        const link = String((item && item.link) || "https://yahalyva.pp.ua/").trim();
+        const createdAt = Date.parse(item && item.date_gmt ? `${item.date_gmt}Z` : (item && item.date ? item.date : "")) || (Date.now() - idx * 1000);
+        return {
+          syncKey: "aid_news_" + String(item.id || idx),
+          title,
+          summary: summary || description.slice(0, 180) || "Новина про гуманітарну допомогу — очікує перевірки адміном.",
+          description: description || summary || title,
+          category: "HUMANITARIAN",
+          badge: idx < 2 ? "NEU" : "TOP",
+          brandName: "YaHalyava • Допомога",
+          promoCode: "",
+          targetUrl: /^https?:\/\//i.test(link) ? link : "",
+          previousTargetUrl: "",
+          isLinkApproved: false,
+          imageUri: img || "assets/img_deal_samples_1796315687202.jpg",
+          expiresAtLabel: "На перевірці",
+          isFeatured: false,
+          isPublished: true,
+          createdAt
+        };
+      }).filter(Boolean);
+
+      if (mapped.length > 0) {
+        try { localStorage.setItem(AID_CACHE_KEY, JSON.stringify(mapped)); } catch (_) {}
+        const existingKeys = new Set(mapped.map((d) => d.syncKey));
+        const keptLive = (state.liveDeals || []).filter((d) => d && !existingKeys.has(d.syncKey) && d.category !== "HUMANITARIAN" && String(d.syncKey || "").indexOf("aid_news_") !== 0);
+        state.liveDeals = keptLive.concat(mapped);
+        recomputeDeals();
+        if (force) showToast(`Оновлено ${mapped.length} новин гуманітарної допомоги!`);
+        render({ refreshUser: false, refreshAdmin: false });
+      }
+    } catch (_) {
+      if (force) showToast("Не вдалося оновити новини допомоги");
+    } finally {
+      aidLiveLoading = false;
+    }
   }
 
   document.addEventListener("visibilitychange", () => {
@@ -2619,7 +2752,8 @@
     render();
   });
   document.getElementById("aidSyncNowBtn")?.addEventListener("click", () => {
-    syncDealsFromAllSources(true);
+    fetchLiveHumanitarianFromBrowser(true);
+    syncDealsFromAllSources(false);
   });
   document.getElementById("aidAdminManageBtn")?.addEventListener("click", () => {
     state.nav = "admin";

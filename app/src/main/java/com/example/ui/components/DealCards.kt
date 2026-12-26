@@ -299,9 +299,13 @@ fun DealFeedCard(
                     }
                 }
 
+                val isAidDeal = category == DealCategory.HUMANITARIAN ||
+                    deal.syncKey.startsWith("aid_news_", ignoreCase = true) ||
+                    deal.syncKey.startsWith("to4ka_aid_", ignoreCase = true)
                 YaHalyavaLogoWatermarkStamp(
                     size = 52.dp,
                     alpha = 0.94f,
+                    logoResId = if (isAidDeal) R.drawable.yadopoboga_logo else R.drawable.yahalyava_badge_wm,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(8.dp)

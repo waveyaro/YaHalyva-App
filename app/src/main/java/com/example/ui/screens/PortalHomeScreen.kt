@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,9 +61,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -447,19 +450,25 @@ fun PortalHomeScreen(
                         .testTag("open_humanitarian_aid_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                     ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.yadopoboga_logo),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp)
+                        )
                         Text(
                             text = PortalText.tr(
                                 language,
-                                uk = "🤝 Гуманітарна допомога • новини",
-                                de = "🤝 Humanitäre Hilfe • News",
-                                en = "🤝 Humanitarian Aid • news",
-                                he = "🤝 סיוע הומניטרי • חדשות",
-                                fr = "🤝 Aide humanitaire • actus",
-                                ru = "🤝 Гуманитарная помощь • новости"
+                                uk = "Гуманітарна допомога • новини",
+                                de = "Humanitäre Hilfe • News",
+                                en = "Humanitarian Aid • news",
+                                he = "סיוע הומניטרי • חדשות",
+                                fr = "Aide humanitaire • actus",
+                                ru = "Гуманитарная помощь • новости"
                             ),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
@@ -485,19 +494,25 @@ fun PortalHomeScreen(
                             .testTag("open_yatech_home_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                         ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.yatech_logo),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(28.dp)
+                            )
                             Text(
                                 text = PortalText.tr(
                                     language,
-                                    uk = "⚡ YaTech • каталог техніки та бренди",
-                                    de = "⚡ YaTech • Technik-Katalog & Marken",
-                                    en = "⚡ YaTech • tech catalog & brands",
-                                    he = "⚡ YaTech • קטלוג טכנולוגיה",
-                                    fr = "⚡ YaTech • catalogue tech",
-                                    ru = "⚡ YaTech • каталог техники и бренды"
+                                    uk = "YaTech • каталог техніки та бренди",
+                                    de = "YaTech • Technik-Katalog & Marken",
+                                    en = "YaTech • tech catalog & brands",
+                                    he = "YaTech • קטלוג טכנולוגיה",
+                                    fr = "YaTech • catalogue tech",
+                                    ru = "YaTech • каталог техники и бренды"
                                 ),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,

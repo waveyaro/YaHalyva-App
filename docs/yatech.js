@@ -559,7 +559,7 @@
     const mediaHtml = `
       <div id="ytDetailMediaBox" style="position:relative;width:100%;border-radius:14px;overflow:hidden;background:${studioFit ? "#FFFFFF" : "#111827"};border:${studioFit ? "1px solid rgba(15,23,42,0.08)" : "none"};">
         <img id="ytDetailPoster" src="${esc(imgUrl)}" alt="${esc(product.title)}" style="width:100%;height:240px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "10px" : "0"};box-sizing:border-box;display:block;background:${studioFit ? "#FFFFFF" : "#f3f4f6"};" onerror="this.onerror=null;this.style.objectFit='cover';this.style.padding='0';this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
-        <img class="yh-logo-wm-stamp" src="assets/yahalyava-badge-wm.png" alt="" aria-hidden="true" style="position:absolute;left:10px;bottom:10px;width:44px;height:44px;object-fit:contain;opacity:0.46;pointer-events:none;" />
+        <img class="yh-logo-wm-stamp" src="assets/yatech-logo.png" alt="" aria-hidden="true" style="position:absolute;left:10px;bottom:10px;width:48px;height:48px;object-fit:contain;opacity:0.68;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(15,23,42,0.25));" />
         ${hasVideo ? `<div id="ytVideoHolder" style="display:none;background:#000;"><video id="ytDetailVideo" controls playsinline preload="metadata" style="width:100%;max-height:300px;display:block;"></video></div>` : ""}
       </div>
     `;
@@ -682,7 +682,7 @@
     card.innerHTML = `
       <div class="deal-visual" style="background:${studioFit ? "#FFFFFF" : grad};position:relative;height:164px;overflow:hidden;border-bottom:1px solid rgba(15,23,42,0.06);">
         <img src="${esc(imgUrl)}" alt="${esc(product.title)}" loading="lazy" style="width:100%;height:164px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "8px" : "0"};box-sizing:border-box;display:block;background:${studioFit ? "#FFFFFF" : "#f3f4f6"};" onerror="this.onerror=null;this.style.objectFit='cover';this.style.padding='0';this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
-        <img class="yh-logo-wm-stamp" src="assets/yahalyava-badge-wm.png" alt="" aria-hidden="true" style="position:absolute;left:7px;bottom:7px;width:34px;height:34px;object-fit:contain;opacity:0.42;pointer-events:none;" />
+        <img class="yh-logo-wm-stamp" src="assets/yatech-logo.png" alt="" aria-hidden="true" style="position:absolute;left:7px;bottom:7px;width:38px;height:38px;object-fit:contain;opacity:0.58;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(15,23,42,0.22));" />
         ${topLeftBadges}
         ${hasVideo ? `<span style="position:absolute;bottom:8px;right:8px;background:rgba(15,23,42,0.82);color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">▶ Відео</span>` : ""}
         <span style="position:absolute;top:8px;right:8px;background:${av.color};color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">${esc(av.label)}</span>
@@ -748,11 +748,14 @@
 
     container.innerHTML = `
       <div class="cabinet-card" style="margin-bottom:14px;background:linear-gradient(135deg, rgba(255,87,34,0.12) 0%, rgba(0,137,123,0.12) 100%);border-color:rgba(255,87,34,0.35);">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div style="display:inline-flex;align-items:center;gap:6px;background:#FF5722;color:#fff;font-size:0.75em;font-weight:800;padding:3px 10px;border-radius:99px;margin-bottom:6px;">YaTech • КАТАЛОГ ТЕХНІКИ</div>
-            <h2 style="margin:0 0 4px;">YaTech — каталог і бренди</h2>
-            <p style="margin:0;color:var(--text-muted);font-size:0.93em;">${esc(TECH_JOKES[jokeIdx % TECH_JOKES.length])}</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:220px;">
+            <img src="assets/yatech-logo.png" alt="YaTech" style="width:72px;height:72px;object-fit:contain;flex-shrink:0;filter:drop-shadow(0 2px 6px rgba(15,23,42,0.2));" />
+            <div>
+              <div style="display:inline-flex;align-items:center;gap:6px;background:#FF5722;color:#fff;font-size:0.75em;font-weight:800;padding:3px 10px;border-radius:99px;margin-bottom:6px;">YaTech • КАТАЛОГ ТЕХНІКИ</div>
+              <h2 style="margin:0 0 4px;">YaTech — каталог і бренди</h2>
+              <p style="margin:0;color:var(--text-muted);font-size:0.93em;">${esc(TECH_JOKES[jokeIdx % TECH_JOKES.length])}</p>
+            </div>
           </div>
           <span class="deal-count-pill">${publicProds.length} товарів • ${visibleCats.length} категорій • ${visibleBrands.length} брендів</span>
         </div>

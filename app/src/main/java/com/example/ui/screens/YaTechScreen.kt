@@ -271,13 +271,13 @@ fun YaTechScreen(
         TopAppBar(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Bolt,
-                        contentDescription = null,
-                        tint = CoralPrimary,
-                        modifier = Modifier.size(22.dp)
+                    Image(
+                        painter = painterResource(id = R.drawable.yatech_logo),
+                        contentDescription = "YaTech",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(32.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         text = "YaTech",
                         style = MaterialTheme.typography.titleLarge,
@@ -373,17 +373,31 @@ fun YaTechScreen(
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "YaTech — каталог і бренди",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = YaTechBrandGuard.techJokesUk[jokeIdx % YaTechBrandGuard.techJokesUk.size],
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.yatech_logo),
+                                    contentDescription = "YaTech",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(64.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "YaTech — каталог і бренди",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = YaTechBrandGuard.techJokesUk[jokeIdx % YaTechBrandGuard.techJokesUk.size],
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
@@ -875,8 +889,9 @@ private fun YaTechProductCard(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(6.dp),
-                    size = 38.dp,
-                    alpha = 0.42f
+                    size = 40.dp,
+                    alpha = 0.62f,
+                    logoResId = R.drawable.yatech_logo
                 )
                 if (product.condition != YaTechCondition.NEW || product.isFeatured) {
                     Row(
@@ -1075,8 +1090,9 @@ internal fun YaTechProductDetailDialog(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(8.dp),
-                                size = 48.dp,
-                                alpha = 0.45f
+                                size = 50.dp,
+                                alpha = 0.68f,
+                                logoResId = R.drawable.yatech_logo
                             )
                             if (product.videoUrl.isNotBlank()) {
                                 Surface(

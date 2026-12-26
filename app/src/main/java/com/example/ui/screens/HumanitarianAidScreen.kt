@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,13 +47,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.local.HumanitarianAidSync
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
@@ -172,6 +176,12 @@ fun HumanitarianAidScreen(
                                 )
                             )
                         }
+                        Image(
+                            painter = painterResource(id = R.drawable.yadopoboga_logo),
+                            contentDescription = "YaDopoboga",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(34.dp)
+                        )
                         Text(
                             text = PortalText.tr(
                                 language,
@@ -202,50 +212,56 @@ fun HumanitarianAidScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.VolunteerActivism,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary
+                                Image(
+                                    painter = painterResource(id = R.drawable.yadopoboga_logo),
+                                    contentDescription = "YaDopoboga",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(64.dp)
                                 )
-                                Text(
-                                    text = PortalText.tr(
-                                        language,
-                                        uk = "Новини про виплати, продукти й підтримку",
-                                        de = "News zu Hilfen, Zahlungen & Unterstützung",
-                                        en = "Aid, payments & support news",
-                                        he = "חדשות על סיוע ותמיכה",
-                                        fr = "Actualités d'aide et de soutien",
-                                        ru = "Новости о выплатах, продуктах и поддержке"
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = null,
-                                    tint = CoralPrimary,
-                                    modifier = Modifier.size(16.dp).padding(top = 2.dp)
-                                )
-                                Text(
-                                    text = PortalText.tr(
-                                        language,
-                                        uk = "Автоматично оновлюється з відкритих джерел та партнерів. Усі зовнішні посилання проходять перевірку адміністратором перед відкриттям.",
-                                        de = "Automatische Aktualisierung aus offenen Quellen. Alle externen Links werden vor Freigabe geprüft.",
-                                        en = "Auto-updated from open sources and partners. All external links stay locked until admin approval.",
-                                        he = "מתעדכן אוטומטית ממקורות פתוחים. כל הקישורים נעולים עד לאישור מנהל.",
-                                        fr = "Mis à jour automatiquement. Tous les liens restent verrouillés jusqu'à validation.",
-                                        ru = "Автоматически обновляется из открытых источников и от партнёров. Все внешние ссылки проходят проверку администратором перед открытием."
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Новини про виплати, продукти й підтримку",
+                                            de = "News zu Hilfen, Zahlungen & Unterstützung",
+                                            en = "Aid, payments & support news",
+                                            he = "חדשות על סיוע ותמיכה",
+                                            fr = "Actualités d'aide et de soutien",
+                                            ru = "Новости о выплатах, продуктах и поддержке"
+                                        ),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.Top,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = null,
+                                            tint = CoralPrimary,
+                                            modifier = Modifier.size(16.dp).padding(top = 2.dp)
+                                        )
+                                        Text(
+                                            text = PortalText.tr(
+                                                language,
+                                                uk = "Автоматично оновлюється з відкритих джерел та партнерів. Усі зовнішні посилання проходять перевірку адміністратором перед відкриттям.",
+                                                de = "Automatische Aktualisierung aus offenen Quellen. Alle externen Links werden vor Freigabe geprüft.",
+                                                en = "Auto-updated from open sources and partners. All external links stay locked until admin approval.",
+                                                he = "מתעדכן אוטומטית ממקורות פתוחים. כל הקישורים נעולים עד לאישור מנהל.",
+                                                fr = "Mis à jour automatiquement. Tous les liens restent verrouillés jusqu'à validation.",
+                                                ru = "Автоматически обновляется из открытых источников и от партнёров. Все внешние ссылки проходят проверку администратором перед открытием."
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
 
                             Row(

@@ -80,10 +80,11 @@ fun ContentProtectionFlagEffect(isAdminAuthenticated: Boolean) {
 fun YaHalyavaLogoWatermarkStamp(
     modifier: Modifier = Modifier,
     size: androidx.compose.ui.unit.Dp = 52.dp,
-    alpha: Float = 0.92f
+    alpha: Float = 0.92f,
+    @androidx.annotation.DrawableRes logoResId: Int = com.example.R.drawable.yahalyava_badge_wm
 ) {
     androidx.compose.foundation.Image(
-        painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.yahalyava_badge_wm),
+        painter = androidx.compose.ui.res.painterResource(id = logoResId),
         contentDescription = null,
         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
         alpha = alpha,

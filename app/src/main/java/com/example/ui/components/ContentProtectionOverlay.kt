@@ -52,48 +52,54 @@ private fun isRunningOnEmulator(): Boolean {
 }
 
 /**
- * Keeps FLAG_SECURE cleared so Microsoft Clarity session replays work cleanly and
- * users can share screenshots stamped with the diagonal yahalyva.pp.ua watermark.
- * (FLAG_SECURE disabled for Clarity — rollback 13-52)
+ * Blocks screenshots and screen recording on real Android devices for regular users
+ * via FLAG_SECURE, while allowing authenticated admins to capture freely.
+ * Note: FLAG_SECURE prevents OS-level capture (including Clarity screen video replays);
+ * rollback note 13-52 preserved if replays are ever preferred over capture blocking.
  */
 @Composable
 fun ContentProtectionFlagEffect(isAdminAuthenticated: Boolean) {
     val context = LocalContext.current
     DisposableEffect(context, isAdminAuthenticated) {
-        context.findActivity()?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val window = context.findActivity()?.window
+        if (isAdminAuthenticated || isRunningOnEmulator()) {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         onDispose { }
     }
 }
 
 /**
- * Subtle, non-interactive diagonal watermark overlay so even photos taken with
- * another camera or processed by AI OCR keep the yahalyva.pp.ua attribution.
+ * Visible, non-interactive diagonal watermark overlay so even filming one smartphone
+ * with another phone's camera or running OCR/AI always keeps yahalyva.pp.ua clearly stamped.
  */
 @Composable
 fun ContentProtectionWatermark(
     visible: Boolean,
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
-    watermarkText: String = "yahalyva.pp.ua"
+    watermarkText: String = "yahalyva.pp.ua • YaHalyava"
 ) {
     if (!visible) return
 
     val density = LocalDensity.current
     val textColor = if (isDarkTheme) {
-        Color.White.copy(alpha = 0.055f)
+        Color.White.copy(alpha = 0.16f)
     } else {
-        Color(0xFF1A1C1E).copy(alpha = 0.048f)
+        Color(0xFF1A1C1E).copy(alpha = 0.14f)
     }
     val paint = remember(textColor, density) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor.toArgb()
-            textSize = with(density) { 14.sp.toPx() }
+            textSize = with(density) { 15.sp.toPx() }
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            letterSpacing = 0.06f
+            letterSpacing = 0.05f
         }
     }
-    val stepX = with(density) { 210.dp.toPx() }
-    val stepY = with(density) { 150.dp.toPx() }
+    val stepX = with(density) { 235.dp.toPx() }
+    val stepY = with(density) { 125.dp.toPx() }
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
@@ -103,7 +109,7 @@ fun ContentProtectionWatermark(
         drawIntoCanvas { canvas ->
             val nativeCanvas = canvas.nativeCanvas
             nativeCanvas.save()
-            nativeCanvas.rotate(-24f, w / 2f, h / 2f)
+            nativeCanvas.rotate(-26f, w / 2f, h / 2f)
 
             val pad = maxOf(w, h)
             var row = 0

@@ -106,6 +106,9 @@ class YaHalyavaViewModel(
     private val _cloudUsersLoading = MutableStateFlow(false)
     val cloudUsersLoading: StateFlow<Boolean> = _cloudUsersLoading.asStateFlow()
 
+    private val _cloudUsersError = MutableStateFlow<String?>(null)
+    val cloudUsersError: StateFlow<String?> = _cloudUsersError.asStateFlow()
+
     val language: StateFlow<PortalLanguage> = adminPrefs.portalLanguage
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PortalLanguage.UK)
 
@@ -2571,24 +2574,50 @@ class YaHalyavaViewModel(
     fun refreshAccessGuardOnStartup() {
         viewModelScope.launch {
             val u = currentUser.value
+            val authUser = runCatching { Firebase.auth.currentUser }.getOrNull()
             portalUsersRepo.checkAccessBlocked(
                 email = u?.email.orEmpty(),
                 phone = u?.phone.orEmpty(),
-                uid = runCatching { Firebase.auth.currentUser?.uid.orEmpty() }.getOrDefault("")
+                uid = authUser?.uid.orEmpty()
             )
+            // Backfill existing logged-in user (e.g., registered on an earlier app version)
+            // so their IP, device label, and auth method appear in the shared cloud registry.
+            if (u != null) {
+                val isGoogleProvider = u.authProvider.equals("GOOGLE", ignoreCase = true)
+                val authEmailMatches = authUser?.email.equals(u.email, ignoreCase = true)
+                if (!isGoogleProvider || authEmailMatches) {
+                    portalUsersRepo.syncUserToCloud(u, u.authProvider.ifBlank { "EMAIL_PHONE" })
+                }
+                if (authUser?.email.equals("waveyaro@gmail.com", ignoreCase = true)) {
+                    refreshCloudPortalUsers()
+                }
+            }
         }
     }
 
     fun refreshCloudPortalUsers(showToastOnError: Boolean = false) {
         viewModelScope.launch {
             _cloudUsersLoading.value = true
+            _cloudUsersError.value = null
             portalUsersRepo.adminListPortalUsers()
                 .onSuccess { list ->
                     _cloudPortalUsers.value = list
+                    _cloudUsersError.value = null
                 }
                 .onFailure { err ->
+                    val email = runCatching { Firebase.auth.currentUser?.email.orEmpty() }.getOrDefault("")
+                    val reason = if (!email.equals("waveyaro@gmail.com", ignoreCase = true)) {
+                        if (email.isBlank()) {
+                            "Потрібен вхід через Google waveyaro@gmail.com"
+                        } else {
+                            "Зараз підключено $email — для перегляду всієї бази потрібен waveyaro@gmail.com"
+                        }
+                    } else {
+                        err.localizedMessage ?: "PERMISSION_DENIED"
+                    }
+                    _cloudUsersError.value = reason
                     if (showToastOnError) {
-                        postStatusMessage("☁️ Увійдіть через Google waveyaro@gmail.com для доступу до бази (${err.localizedMessage ?: "немає доступу"})")
+                        postStatusMessage("☁️ $reason")
                     }
                 }
             _cloudUsersLoading.value = false

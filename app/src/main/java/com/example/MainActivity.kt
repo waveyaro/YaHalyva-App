@@ -1447,6 +1447,21 @@ fun YaHalyavaApp(
                                 onAdminDeleteUser = viewModel::adminDeleteUser,
                                 cloudUsers = viewModel.cloudPortalUsers.collectAsStateWithLifecycle().value,
                                 cloudUsersLoading = viewModel.cloudUsersLoading.collectAsStateWithLifecycle().value,
+                                cloudUsersError = viewModel.cloudUsersError.collectAsStateWithLifecycle().value,
+                                onSignInGoogleAdmin = {
+                                    com.example.firebase.onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        scope = scope,
+                                        onAuthSuccess = {
+                                            viewModel.refreshCloudPortalUsers(showToastOnError = true)
+                                            viewModel.postStatusMessage("✓ Google-акаунт підключено")
+                                        },
+                                        onAuthError = { err ->
+                                            viewModel.postStatusMessage("Google вхід: $err")
+                                        }
+                                    )
+                                },
                                 onRefreshCloudUsers = { viewModel.refreshCloudPortalUsers(showToastOnError = true) },
                                 onAdminSaveCloudUser = viewModel::adminSaveCloudUser,
                                 onAdminModerateCloudUser = viewModel::adminModerateCloudUser,

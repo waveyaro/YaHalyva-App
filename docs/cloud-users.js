@@ -74,19 +74,23 @@
     }
     publicIpPromise = (async () => {
       const urls = [
-        "https://api.ipify.org?format=json",
-        "https://api64.ipify.org?format=json"
+        { u: "https://api.ipify.org?format=json", json: true },
+        { u: "https://api64.ipify.org?format=json", json: true },
+        { u: "https://checkip.amazonaws.com", json: false },
+        { u: "https://icanhazip.com", json: false }
       ];
-      for (const u of urls) {
+      for (const item of urls) {
         try {
           const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-          const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
-          const res = await fetch(u, { signal: ctrl ? ctrl.signal : undefined, cache: "no-store" });
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+          const res = await fetch(item.u, { signal: ctrl ? ctrl.signal : undefined, cache: "no-store" });
           if (timer) clearTimeout(timer);
           if (!res.ok) continue;
-          const data = await res.json();
-          const ip = String((data && data.ip) || "").trim().slice(0, 60);
-          if (ip) {
+          const raw = item.json
+            ? String(((await res.json()) || {}).ip || "")
+            : String((await res.text()) || "").split(/\r?\n/)[0];
+          const ip = raw.trim().slice(0, 60);
+          if (ip && (ip.includes(".") || ip.includes(":"))) {
             try { sessionStorage.setItem(IP_CACHE_KEY, ip); } catch (_) {}
             return ip;
           }

@@ -145,22 +145,30 @@ class PortalUsersRepository(private val appContext: Context) {
         if (!force && cachedIp.isNotBlank()) return cachedIp
         return withContext(Dispatchers.IO) {
             val urls = listOf(
-                "https://api.ipify.org?format=json",
-                "https://api64.ipify.org?format=json"
+                "https://api.ipify.org?format=json" to true,
+                "https://api64.ipify.org?format=json" to true,
+                "https://checkip.amazonaws.com" to false,
+                "https://icanhazip.com" to false
             )
-            for (endpoint in urls) {
+            for ((endpoint, isJson) in urls) {
                 try {
                     val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 3500
-                        readTimeout = 3500
+                        connectTimeout = 5000
+                        readTimeout = 5000
                         requestMethod = "GET"
                         useCaches = false
                     }
                     if (conn.responseCode in 200..299) {
-                        val text = conn.inputStream.bufferedReader().use { it.readText() }
-                        val ip = JSONObject(text).optString("ip").trim().take(60)
-                        if (ip.isNotBlank()) {
+                        val text = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+                        val rawIp = if (isJson) {
+                            JSONObject(text).optString("ip").trim()
+                        } else {
+                            text.lineSequence().firstOrNull().orEmpty().trim()
+                        }
+                        val ip = rawIp.take(60)
+                        if (ip.isNotBlank() && (ip.contains('.') || ip.contains(':'))) {
                             cachedIp = ip
+                            conn.disconnect()
                             return@withContext ip
                         }
                     }

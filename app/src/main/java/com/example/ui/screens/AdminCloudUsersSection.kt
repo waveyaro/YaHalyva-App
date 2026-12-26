@@ -71,56 +71,116 @@ private fun formatCloudTs(millis: Long): String {
 fun AdminCloudUsersHeaderCard(
     cloudCount: Int,
     isLoading: Boolean,
-    onRefresh: () -> Unit
+    googleEmail: String = "",
+    cloudError: String? = null,
+    onRefresh: () -> Unit,
+    onSignInGoogleAdmin: () -> Unit = {}
 ) {
+    val isAdminGoogle = googleEmail.equals("waveyaro@gmail.com", ignoreCase = true)
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+        color = if (isAdminGoogle && cloudError.isNullOrBlank()) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+        } else {
+            AmberGold.copy(alpha = 0.14f)
+        },
+        border = BorderStroke(
+            1.dp,
+            if (isAdminGoogle && cloudError.isNullOrBlank()) {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+            } else {
+                AmberGold.copy(alpha = 0.55f)
+            }
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Cloud,
-                    contentDescription = null,
-                    tint = CoralPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Cloud,
+                        contentDescription = null,
+                        tint = if (isAdminGoogle) EmeraldSecondary else CoralPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Хмарна база користувачів (Web + Android): $cloudCount",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isAdminGoogle) {
+                                "✓ Підключено: $googleEmail"
+                            } else if (googleEmail.isNotBlank()) {
+                                "Зараз Google: $googleEmail (потрібен waveyaro@gmail.com)"
+                            } else {
+                                "Немає входу Google (потрібен waveyaro@gmail.com)"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isAdminGoogle) EmeraldSecondary else MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.width(8.dp))
-                Column {
-                    Text(
-                        text = "Хмарна база користувачів (Web + Android): $cloudCount",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Реєстрація, спосіб входу, IP, пристрій і бан по IP/пристрою/посиланнях",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                OutlinedButton(
+                    onClick = onRefresh,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("admin_cloud_users_refresh_btn")
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(if (isLoading) "..." else "Оновити")
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            OutlinedButton(
-                onClick = onRefresh,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("admin_cloud_users_refresh_btn")
-            ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(if (isLoading) "..." else "Оновити")
+
+            if (!cloudError.isNullOrBlank()) {
+                Text(
+                    text = "⚠ $cloudError",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            if (!isAdminGoogle) {
+                Text(
+                    text = "Щоб побачити ВСІХ користувачів із сайту та всіх смартфонів (з IP, пристроєм і баном по IP/посиланнях), натисніть нижче та оберіть waveyaro@gmail.com.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = onSignInGoogleAdmin,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("admin_cloud_users_google_signin_btn")
+                ) {
+                    Text(
+                        text = if (googleEmail.isBlank()) {
+                            "G  Увійти Google (waveyaro@gmail.com)"
+                        } else {
+                            "G  Змінити Google на waveyaro@gmail.com"
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }

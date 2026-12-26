@@ -106,6 +106,9 @@ fun AdminCommunityManagementTab(
     onShowMessage: (String) -> Unit,
     cloudUsers: List<CloudPortalUser> = emptyList(),
     cloudUsersLoading: Boolean = false,
+    cloudUsersError: String? = null,
+    googleEmail: String = "",
+    onSignInGoogleAdmin: () -> Unit = {},
     onRefreshCloudUsers: () -> Unit = {},
     onSaveCloudUser: (CloudPortalUser) -> Unit = {},
     onModerateCloudUser: (CloudPortalUser, Boolean, Long?, String, Boolean, Boolean, Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
@@ -129,9 +132,20 @@ fun AdminCommunityManagementTab(
     var previewTarget by remember { mutableStateOf<AdminPreviewTarget?>(null) }
 
     val pendingSubsCount = submissions.count { it.status == SubmissionStatus.PENDING.name }
-    val filteredUsers = remember(users, userSearch) {
+    val cloudEmails = remember(cloudUsers) { cloudUsers.mapNotNull { it.email.trim().lowercase().takeIf { e -> e.isNotBlank() } }.toSet() }
+    val cloudPhones = remember(cloudUsers) { cloudUsers.mapNotNull { it.phone.filter(Char::isDigit).takeIf { p -> p.length >= 6 } }.toSet() }
+    val unsyncedLocalUsers = remember(users, cloudEmails, cloudPhones) {
+        users.filter { u ->
+            val em = u.email.trim().lowercase()
+            val ph = u.phone.filter(Char::isDigit)
+            val matchEmail = em.isNotBlank() && em in cloudEmails
+            val matchPhone = ph.length >= 6 && ph in cloudPhones
+            !matchEmail && !matchPhone
+        }
+    }
+    val filteredUsers = remember(unsyncedLocalUsers, userSearch) {
         val q = userSearch.trim()
-        if (q.isBlank()) users else users.filter {
+        if (q.isBlank()) unsyncedLocalUsers else unsyncedLocalUsers.filter {
             it.fullName.contains(q, ignoreCase = true) ||
                 it.email.contains(q, ignoreCase = true) ||
                 it.phone.contains(q, ignoreCase = true) ||
@@ -162,18 +176,7 @@ fun AdminCommunityManagementTab(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val cloudEmails = remember(cloudUsers) { cloudUsers.mapNotNull { it.email.trim().lowercase().takeIf { e -> e.isNotBlank() } }.toSet() }
-                val cloudPhones = remember(cloudUsers) { cloudUsers.mapNotNull { it.phone.filter(Char::isDigit).takeIf { p -> p.length >= 6 } }.toSet() }
-                val unsyncedLocalCount = remember(users, cloudEmails, cloudPhones) {
-                    users.count { u ->
-                        val em = u.email.trim().lowercase()
-                        val ph = u.phone.filter(Char::isDigit)
-                        val matchEmail = em.isNotBlank() && em in cloudEmails
-                        val matchPhone = ph.length >= 6 && ph in cloudPhones
-                        !matchEmail && !matchPhone
-                    }
-                }
-                val totalUniqueUsers = cloudUsers.size + unsyncedLocalCount
+                val totalUniqueUsers = cloudUsers.size + unsyncedLocalUsers.size
                 FilterChip(
                     selected = section == 0,
                     onClick = { section = 0 },
@@ -221,7 +224,10 @@ fun AdminCommunityManagementTab(
                     AdminCloudUsersHeaderCard(
                         cloudCount = cloudUsers.size,
                         isLoading = cloudUsersLoading,
-                        onRefresh = onRefreshCloudUsers
+                        googleEmail = googleEmail,
+                        cloudError = cloudUsersError,
+                        onRefresh = onRefreshCloudUsers,
+                        onSignInGoogleAdmin = onSignInGoogleAdmin
                     )
                 }
 

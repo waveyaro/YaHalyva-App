@@ -65,9 +65,11 @@ import com.example.data.model.YaTechAvailability
 import com.example.data.model.YaTechBrand
 import com.example.data.model.YaTechCatalogSnapshot
 import com.example.data.model.YaTechCategory
+import com.example.data.model.YaTechCondition
 import com.example.data.model.YaTechProduct
 import com.example.data.model.YaTechSettings
 import com.example.data.model.YaTechSpec
+import com.example.data.model.matchesCategory
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 import kotlinx.coroutines.launch
@@ -114,6 +116,9 @@ internal fun YaTechAdminTab(
     val categoryById = remember(catalog.categories) { catalog.categories.associateBy { it.id } }
     val reviewCount = catalog.products.count { !it.isPublished || !it.isLinkApproved }
     val inStockCount = catalog.products.count { it.availability == YaTechAvailability.IN_STOCK }
+    val newCondCount = catalog.products.count { it.condition == YaTechCondition.NEW }
+    val usedCondCount = catalog.products.count { it.condition == YaTechCondition.USED }
+    val discountedCondCount = catalog.products.count { it.condition == YaTechCondition.DISCOUNTED }
     val autoCount = catalog.products.count { it.origin.equals("AUTO", ignoreCase = true) }
     val editedCount = catalog.products.count { it.isEditedByAdmin }
     val manualCount = catalog.products.count { it.origin.equals("MANUAL", ignoreCase = true) }
@@ -122,10 +127,13 @@ internal fun YaTechAdminTab(
     val filteredProducts = remember(catalog.products, filterKey, selectedAdminCatId, searchQuery) {
         val q = searchQuery.trim().lowercase()
         catalog.products.filter { p ->
-            if (selectedAdminCatId != null && p.categoryId != selectedAdminCatId) return@filter false
+            if (selectedAdminCatId != null && !p.matchesCategory(selectedAdminCatId)) return@filter false
             val passesTab = when (filterKey) {
                 "REVIEW" -> !p.isPublished || !p.isLinkApproved
                 "IN_STOCK" -> p.availability == YaTechAvailability.IN_STOCK
+                "NEW" -> p.condition == YaTechCondition.NEW
+                "USED" -> p.condition == YaTechCondition.USED
+                "DISCOUNTED" -> p.condition == YaTechCondition.DISCOUNTED
                 "AUTO" -> p.origin.equals("AUTO", ignoreCase = true)
                 "EDITED" -> p.isEditedByAdmin
                 "MANUAL" -> p.origin.equals("MANUAL", ignoreCase = true)
@@ -345,6 +353,21 @@ internal fun YaTechAdminTab(
                                 label = { Text("В наявності ($inStockCount)") }
                             )
                             FilterChip(
+                                selected = filterKey == "NEW",
+                                onClick = { filterKey = "NEW" },
+                                label = { Text("Нові ($newCondCount)") }
+                            )
+                            FilterChip(
+                                selected = filterKey == "USED",
+                                onClick = { filterKey = "USED" },
+                                label = { Text("Б/У ($usedCondCount)") }
+                            )
+                            FilterChip(
+                                selected = filterKey == "DISCOUNTED",
+                                onClick = { filterKey = "DISCOUNTED" },
+                                label = { Text("Уцінка ($discountedCondCount)") }
+                            )
+                            FilterChip(
                                 selected = filterKey == "AUTO",
                                 onClick = { filterKey = "AUTO" },
                                 label = { Text("Авто ($autoCount)") }
@@ -401,7 +424,7 @@ internal fun YaTechAdminTab(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${p.brandName}" +
+                                        text = "${p.brandName} • ${p.condition.label(language)}" +
                                             (if (p.subCategory.isNotBlank()) " • ${p.subCategory}" else "") +
                                             " • ${settings.formatPrice(p.priceUah, language)} • " +
                                             (if (p.isLinkApproved) "✓ Перевірено" else "На перевірці") +
@@ -409,7 +432,15 @@ internal fun YaTechAdminTab(
                                             (if (p.isEditedByAdmin) " • Змінено" else "") +
                                             (if (p.videoUrl.isNotBlank()) " • Відео" else ""),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (p.isLinkApproved) EmeraldSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (p.condition == YaTechCondition.DISCOUNTED) {
+                                            Color(0xFFD97706)
+                                        } else if (p.condition == YaTechCondition.USED) {
+                                            Color(0xFF4F46E5)
+                                        } else if (p.isLinkApproved) {
+                                            EmeraldSecondary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
                                     )
                                 }
                                 Switch(
@@ -691,6 +722,7 @@ private fun YaTechProductEditorDialog(
     var brandId by remember { mutableStateOf(existing?.brandId ?: brands.firstOrNull()?.id ?: "hikvision") }
     var customBrandName by remember { mutableStateOf("") }
     var availability by remember { mutableStateOf(existing?.availability ?: YaTechAvailability.IN_STOCK) }
+    var condition by remember { mutableStateOf(existing?.condition ?: YaTechCondition.NEW) }
     var summary by remember { mutableStateOf(existing?.summary.orEmpty()) }
     var description by remember { mutableStateOf(existing?.description.orEmpty()) }
     var specsText by remember {
@@ -821,6 +853,30 @@ private fun YaTechProductEditorDialog(
                     )
                 }
                 item {
+                    Text(
+                        text = "Стан товару",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        YaTechCondition.entries.forEach { cond ->
+                            FilterChip(
+                                selected = condition == cond,
+                                onClick = { condition = cond },
+                                label = { Text(cond.labelUk) },
+                                modifier = Modifier.testTag("yatech_editor_condition_${cond.code.lowercase()}")
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Наявність",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -988,6 +1044,7 @@ private fun YaTechProductEditorDialog(
                                             brandName = resolvedBrand.name,
                                             priceUah = priceText.toIntOrNull()?.takeIf { it > 0 },
                                             availability = availability,
+                                            condition = condition,
                                             summary = summary.trim(),
                                             description = description.trim(),
                                             specs = parsedSpecs,

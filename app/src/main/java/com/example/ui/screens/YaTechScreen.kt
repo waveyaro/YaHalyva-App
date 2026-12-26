@@ -86,8 +86,10 @@ import com.example.data.model.YaTechBrand
 import com.example.data.model.YaTechBrandGuard
 import com.example.data.model.YaTechCatalogSnapshot
 import com.example.data.model.YaTechCategory
+import com.example.data.model.YaTechCondition
 import com.example.data.model.YaTechProduct
 import com.example.data.model.YaTechSettings
+import com.example.data.model.matchesCategory
 import com.example.ui.components.YaHalyavaLogoWatermarkStamp
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
@@ -96,14 +98,15 @@ import com.example.ui.theme.EmeraldSecondary
 private enum class YaTechViewMode { ALL, CATEGORIES, BRANDS, IN_STOCK }
 
 internal fun yaTechCategoryDrawable(categoryId: String): Int = when (categoryId) {
-    "energy", "tools", "home" -> R.drawable.img_yatech_energy
-    "alarm", "fire" -> R.drawable.img_yatech_alarm
-    "access" -> R.drawable.img_yatech_access
-    "network", "mounting" -> R.drawable.img_yatech_network
+    "special", "energy", "tools", "home" -> R.drawable.img_yatech_energy
+    "alarm", "fire", "equipment" -> R.drawable.img_yatech_alarm
+    "access", "audio" -> R.drawable.img_yatech_access
+    "network", "mounting", "software" -> R.drawable.img_yatech_network
     else -> R.drawable.img_yatech_video
 }
 
 internal fun yaTechCategoryGradient(categoryId: String): Brush = when (categoryId) {
+    "special" -> Brush.linearGradient(listOf(Color(0xFF78350F), Color(0xFFF59E0B)))
     "energy" -> Brush.linearGradient(listOf(Color(0xFF064E3B), Color(0xFFD97706)))
     "alarm" -> Brush.linearGradient(listOf(Color(0xFF7F1D1D), Color(0xFFFF5722)))
     "access" -> Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF6366F1)))
@@ -112,6 +115,9 @@ internal fun yaTechCategoryGradient(categoryId: String): Brush = when (categoryI
     "mounting" -> Brush.linearGradient(listOf(Color(0xFF1E293B), Color(0xFF0EA5E9)))
     "tools" -> Brush.linearGradient(listOf(Color(0xFF334155), Color(0xFFF97316)))
     "thermal" -> Brush.linearGradient(listOf(Color(0xFF172554), Color(0xFF06B6D4)))
+    "equipment" -> Brush.linearGradient(listOf(Color(0xFF3F3F46), Color(0xFF84CC16)))
+    "audio" -> Brush.linearGradient(listOf(Color(0xFF312E81), Color(0xFFEC4899)))
+    "software" -> Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF3B82F6)))
     "home" -> Brush.linearGradient(listOf(Color(0xFF065F46), Color(0xFF10B981)))
     else -> Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF0284C7)))
 }
@@ -129,6 +135,12 @@ internal fun yaTechAvailabilityColor(availability: YaTechAvailability): Color = 
     YaTechAvailability.ON_ORDER -> Color(0xFFB45309)
     YaTechAvailability.ASK -> Color(0xFF1D4ED8)
     YaTechAvailability.OUT_OF_STOCK -> Color(0xFF64748B)
+}
+
+internal fun yaTechConditionColor(condition: YaTechCondition): Color = when (condition) {
+    YaTechCondition.NEW -> EmeraldSecondary
+    YaTechCondition.USED -> Color(0xFF4F46E5)
+    YaTechCondition.DISCOUNTED -> Color(0xFFD97706)
 }
 
 @Composable
@@ -195,6 +207,7 @@ fun YaTechScreen(
     var selectedCategoryId by remember { mutableStateOf<String?>(null) }
     var selectedSubCategory by remember { mutableStateOf<String?>(null) }
     var selectedBrandId by remember { mutableStateOf<String?>(null) }
+    var selectedCondition by remember { mutableStateOf<YaTechCondition?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var jokeIdx by remember { mutableIntStateOf(0) }
     var detailProduct by remember { mutableStateOf<YaTechProduct?>(null) }
@@ -214,18 +227,36 @@ fun YaTechScreen(
     val brandById = remember(catalog.brands) {
         catalog.brands.associateBy { it.id }
     }
+    val newPublicCount = remember(publicProducts) {
+        publicProducts.count { it.condition == YaTechCondition.NEW }
+    }
+    val usedPublicCount = remember(publicProducts) {
+        publicProducts.count { it.condition == YaTechCondition.USED }
+    }
+    val discountedPublicCount = remember(publicProducts) {
+        publicProducts.count { it.condition == YaTechCondition.DISCOUNTED }
+    }
     val subCategoriesForSelected = remember(publicProducts, selectedCategoryId) {
         val cid = selectedCategoryId ?: return@remember emptyList()
-        publicProducts.filter { it.categoryId == cid && it.subCategory.isNotBlank() }
+        publicProducts.filter { it.matchesCategory(cid) && it.subCategory.isNotBlank() }
             .map { it.subCategory }
             .distinct()
     }
 
-    val filteredProducts = remember(publicProducts, viewMode, selectedCategoryId, selectedSubCategory, selectedBrandId, searchQuery) {
+    val filteredProducts = remember(
+        publicProducts,
+        viewMode,
+        selectedCategoryId,
+        selectedSubCategory,
+        selectedBrandId,
+        selectedCondition,
+        searchQuery
+    ) {
         val q = searchQuery.trim().lowercase()
         publicProducts.filter { p ->
             if (viewMode == YaTechViewMode.IN_STOCK && p.availability != YaTechAvailability.IN_STOCK) return@filter false
-            if (selectedCategoryId != null && p.categoryId != selectedCategoryId) return@filter false
+            if (selectedCondition != null && p.condition != selectedCondition) return@filter false
+            if (selectedCategoryId != null && !p.matchesCategory(selectedCategoryId)) return@filter false
             if (selectedSubCategory != null && p.subCategory != selectedSubCategory) return@filter false
             if (selectedBrandId != null && p.brandId != selectedBrandId) return@filter false
             if (q.isEmpty()) return@filter true
@@ -402,12 +433,13 @@ fun YaTechScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
-                            selected = viewMode == YaTechViewMode.ALL && selectedCategoryId == null && selectedBrandId == null,
+                            selected = viewMode == YaTechViewMode.ALL && selectedCategoryId == null && selectedBrandId == null && selectedCondition == null,
                             onClick = {
                                 viewMode = YaTechViewMode.ALL
                                 selectedCategoryId = null
                                 selectedSubCategory = null
                                 selectedBrandId = null
+                                selectedCondition = null
                             },
                             label = { Text("Усі (${publicProducts.size})") },
                             modifier = Modifier.testTag("yatech_chip_all")
@@ -440,6 +472,35 @@ fun YaTechScreen(
                             label = { Text("В наявності") },
                             modifier = Modifier.testTag("yatech_chip_instock")
                         )
+                        FilterChip(
+                            selected = selectedCondition == YaTechCondition.NEW,
+                            onClick = {
+                                selectedCondition = if (selectedCondition == YaTechCondition.NEW) null else YaTechCondition.NEW
+                                viewMode = YaTechViewMode.ALL
+                            },
+                            label = { Text("Нові ($newPublicCount)") },
+                            modifier = Modifier.testTag("yatech_chip_new")
+                        )
+                        if (usedPublicCount > 0) {
+                            FilterChip(
+                                selected = selectedCondition == YaTechCondition.USED,
+                                onClick = {
+                                    selectedCondition = if (selectedCondition == YaTechCondition.USED) null else YaTechCondition.USED
+                                    viewMode = YaTechViewMode.ALL
+                                },
+                                label = { Text("Б/У ($usedPublicCount)") },
+                                modifier = Modifier.testTag("yatech_chip_used")
+                            )
+                        }
+                        FilterChip(
+                            selected = selectedCondition == YaTechCondition.DISCOUNTED,
+                            onClick = {
+                                selectedCondition = if (selectedCondition == YaTechCondition.DISCOUNTED) null else YaTechCondition.DISCOUNTED
+                                viewMode = YaTechViewMode.ALL
+                            },
+                            label = { Text("Уцінка ($discountedPublicCount)") },
+                            modifier = Modifier.testTag("yatech_chip_discounted")
+                        )
                     }
                 }
 
@@ -467,7 +528,7 @@ fun YaTechScreen(
                     }
                 }
 
-                if (selectedCategoryId != null || selectedSubCategory != null || selectedBrandId != null) {
+                if (selectedCategoryId != null || selectedSubCategory != null || selectedBrandId != null || selectedCondition != null) {
                     item(key = "yatech_active_filter") {
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -514,11 +575,25 @@ fun YaTechScreen(
                                     }
                                 }
                             }
+                            selectedCondition?.let { cond ->
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = yaTechConditionColor(cond).copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = cond.label(language),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = yaTechConditionColor(cond),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
                             OutlinedButton(
                                 onClick = {
                                     selectedCategoryId = null
                                     selectedSubCategory = null
                                     selectedBrandId = null
+                                    selectedCondition = null
                                 }
                             ) {
                                 Text("× Скинути")
@@ -530,7 +605,7 @@ fun YaTechScreen(
                 when {
                     viewMode == YaTechViewMode.CATEGORIES && selectedCategoryId == null -> {
                         items(visibleCategories, key = { "cat_${it.id}" }) { cat ->
-                            val count = publicProducts.count { it.categoryId == cat.id }
+                            val count = publicProducts.count { it.matchesCategory(cat.id) }
                             YaTechCategoryCard(
                                 category = cat,
                                 language = language,
@@ -591,7 +666,9 @@ fun YaTechScreen(
                                     OutlinedButton(onClick = {
                                         searchQuery = ""
                                         selectedCategoryId = null
+                                        selectedSubCategory = null
                                         selectedBrandId = null
+                                        selectedCondition = null
                                         viewMode = YaTechViewMode.ALL
                                     }) {
                                         Text("Показати весь каталог")
@@ -801,20 +878,40 @@ private fun YaTechProductCard(
                     size = 38.dp,
                     alpha = 0.42f
                 )
-                if (product.isFeatured) {
-                    Surface(
-                        shape = RoundedCornerShape(99.dp),
-                        color = AmberGold,
+                if (product.condition != YaTechCondition.NEW || product.isFeatured) {
+                    Row(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(8.dp)
+                            .padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(
-                            text = "ТОП",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF1F1600),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        if (product.condition == YaTechCondition.DISCOUNTED || product.condition == YaTechCondition.USED) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = if (product.condition == YaTechCondition.DISCOUNTED) Color(0xFFF59E0B) else Color(0xFF4F46E5)
+                            ) {
+                                Text(
+                                    text = product.condition.label(language),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        if (product.isFeatured) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = AmberGold
+                            ) {
+                                Text(
+                                    text = "ТОП",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF1F1600),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                     }
                 }
                 if (product.videoUrl.isNotBlank()) {
@@ -1047,6 +1144,19 @@ internal fun YaTechProductDetailDialog(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
+                            }
+                            val condColor = yaTechConditionColor(product.condition)
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = condColor.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = product.condition.label(language),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = condColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
                             }
                             Surface(
                                 shape = RoundedCornerShape(99.dp),

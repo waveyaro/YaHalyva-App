@@ -51,6 +51,34 @@ enum class YaTechAvailability(
     }
 }
 
+enum class YaTechCondition(
+    val code: String,
+    val labelUk: String,
+    val labelRu: String,
+    val labelEn: String
+) {
+    NEW(code = "NEW", labelUk = "Новий", labelRu = "Новый", labelEn = "New"),
+    USED(code = "USED", labelUk = "Б/У", labelRu = "Б/У", labelEn = "Used"),
+    DISCOUNTED(code = "DISCOUNTED", labelUk = "Уцінка", labelRu = "Уценка", labelEn = "Discounted");
+
+    fun label(lang: PortalLanguage): String = when (lang) {
+        PortalLanguage.RU -> labelRu
+        PortalLanguage.EN -> labelEn
+        else -> labelUk
+    }
+
+    companion object {
+        fun fromCode(raw: String): YaTechCondition =
+            entries.firstOrNull { it.code.equals(raw.trim(), ignoreCase = true) } ?: NEW
+    }
+}
+
+fun YaTechProduct.matchesCategory(catId: String?): Boolean {
+    if (catId.isNullOrBlank()) return true
+    if (catId == "special") return condition == YaTechCondition.DISCOUNTED || categoryId == "special"
+    return categoryId == catId
+}
+
 data class YaTechCategory(
     val id: String,
     val nameUk: String,
@@ -92,6 +120,7 @@ data class YaTechProduct(
     val priceUah: Int? = null,
     val currency: String = "UAH",
     val availability: YaTechAvailability = YaTechAvailability.ASK,
+    val condition: YaTechCondition = YaTechCondition.NEW,
     val summary: String = "",
     val description: String = "",
     val specs: List<YaTechSpec> = emptyList(),

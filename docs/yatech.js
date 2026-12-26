@@ -9,6 +9,7 @@
   const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 
   const CATEGORY_IMAGES = {
+    special: "assets/yatech_energy.jpg",
     video: "assets/yatech_video.jpg",
     energy: "assets/yatech_energy.jpg",
     alarm: "assets/yatech_alarm.jpg",
@@ -18,6 +19,9 @@
     mounting: "assets/yatech_network.jpg",
     tools: "assets/yatech_energy.jpg",
     thermal: "assets/yatech_video.jpg",
+    equipment: "assets/yatech_alarm.jpg",
+    audio: "assets/yatech_access.jpg",
+    software: "assets/yatech_network.jpg",
     home: "assets/yatech_energy.jpg"
   };
 
@@ -37,7 +41,25 @@
     OUT_OF_STOCK: { label: "Немає в наявності", fun: "Розібрали, як павербанки взимку", color: "#64748B" }
   };
 
+  const CONDITION_META = {
+    NEW: { label: "Новий", color: "#00897B", bg: "#00897B1F" },
+    USED: { label: "Б/У", color: "#4F46E5", bg: "#6366F124" },
+    DISCOUNTED: { label: "Уцінка", color: "#B45309", bg: "#F59E0B2E", solid: "#F59E0B" }
+  };
+
+  function normalizeCondition(raw) {
+    const k = String(raw || "").trim().toUpperCase();
+    return CONDITION_META[k] ? k : "NEW";
+  }
+
+  function matchesCategory(product, catId) {
+    if (!catId) return true;
+    if (catId === "special") return product.condition === "DISCOUNTED" || product.categoryId === "special";
+    return product.categoryId === catId;
+  }
+
   const CAT_GRADIENTS = {
+    special: "linear-gradient(135deg, #78350F 0%, #F59E0B 100%)",
     video: "linear-gradient(135deg, #0F172A 0%, #0284C7 100%)",
     energy: "linear-gradient(135deg, #064E3B 0%, #F59E0B 100%)",
     alarm: "linear-gradient(135deg, #7F1D1D 0%, #FF5722 100%)",
@@ -47,6 +69,9 @@
     mounting: "linear-gradient(135deg, #1E293B 0%, #0EA5E9 100%)",
     tools: "linear-gradient(135deg, #334155 0%, #F97316 100%)",
     thermal: "linear-gradient(135deg, #172554 0%, #06B6D4 100%)",
+    equipment: "linear-gradient(135deg, #3F3F46 0%, #84CC16 100%)",
+    audio: "linear-gradient(135deg, #312E81 0%, #EC4899 100%)",
+    software: "linear-gradient(135deg, #0F172A 0%, #3B82F6 100%)",
     home: "linear-gradient(135deg, #065F46 0%, #10B981 100%)"
   };
 
@@ -251,6 +276,7 @@
       if (raw && Array.isArray(raw.products) && Array.isArray(raw.categories) && Array.isArray(raw.brands)) {
         // Backfill missing studio images on older cached catalogs
         raw.products = raw.products.map((p) => Object.assign({}, p, {
+          condition: normalizeCondition(p.condition),
           imageUrl: resolveProductImage(p),
           videoUrl: String(p.videoUrl || "").trim(),
           hasLocalVideo: Boolean(p.hasLocalVideo)
@@ -283,10 +309,11 @@
   let selectedCatId = "";
   let selectedSubCat = "";
   let selectedBrandId = "";
+  let conditionFilter = "ALL"; // ALL | NEW | USED | DISCOUNTED
   let searchQuery = "";
   let visibleLimit = 36;
   let adminSub = "products"; // products | categories | brands
-  let adminProdFilter = "ALL"; // ALL | REVIEW | IN_STOCK | AUTO | MANUAL | EDITED | HIDDEN
+  let adminProdFilter = "ALL"; // ALL | REVIEW | IN_STOCK | NEW | USED | DISCOUNTED | AUTO | MANUAL | EDITED | HIDDEN
   let adminCatFilter = "";
   let adminSearch = "";
   let adminVisibleLimit = 40;
@@ -352,6 +379,9 @@
           taglineUk: scrubSupplier(c.taglineUk || ""),
           visible: c.visible !== false
         }));
+      } else if (typeof c.sortOrder === "number") {
+        const curCat = catMap.get(c.id);
+        curCat.sortOrder = c.sortOrder;
       }
     });
 
@@ -371,6 +401,7 @@
     prevProds.forEach((p) => {
       prodMap.set(p.id, Object.assign({}, p, {
         subCategory: scrubSupplier(p.subCategory || ""),
+        condition: normalizeCondition(p.condition),
         specs: sanitizeSpecs(p.specs),
         isEditedByAdmin: Boolean(p.isEditedByAdmin),
         imageUrl: resolveProductImage(p)
@@ -383,18 +414,19 @@
       const id = String(rp.id || ("yt_" + rp.title.toLowerCase().slice(0, 16)));
       const remoteImg = typeof rp.imageUrl === "string" && !/viatec/i.test(rp.imageUrl) ? rp.imageUrl : "";
       const remoteSpecs = sanitizeSpecs(rp.specs);
+      const remoteCond = normalizeCondition(rp.condition);
       if (prodMap.has(id)) {
         const cur = prodMap.get(id);
         if (cur.isEditedByAdmin) {
           if (!cur.imageUrl && remoteImg) cur.imageUrl = remoteImg;
           return;
         }
-        // Auto-refresh price, availability, specs, photo & description for unedited AUTO items
+        // Auto-refresh price, availability, condition, specs, photo & description for unedited AUTO items
         if (rp.origin === "AUTO" || cur.origin === "AUTO") {
           const nextPrice = typeof rp.priceUah === "number" && rp.priceUah > 0 ? Math.round(rp.priceUah) : cur.priceUah;
           const nextAvail = AVAIL_META[rp.availability] ? rp.availability : cur.availability;
           const nextImg = isProductStudioPhoto(remoteImg) ? remoteImg : (cur.imageUrl || remoteImg || resolveCategoryImage(rp.categoryId || cur.categoryId));
-          const changed = cur.priceUah !== nextPrice || cur.availability !== nextAvail || cur.imageUrl !== nextImg || (remoteSpecs.length > 0 && (!cur.specs || cur.specs.length === 0));
+          const changed = cur.priceUah !== nextPrice || cur.availability !== nextAvail || cur.condition !== remoteCond || cur.imageUrl !== nextImg || (remoteSpecs.length > 0 && (!cur.specs || cur.specs.length === 0));
           cur.sku = scrubSupplier(rp.sku || cur.sku || "");
           cur.categoryId = rp.categoryId || cur.categoryId;
           cur.subCategory = scrubSupplier(rp.subCategory || cur.subCategory || "");
@@ -402,6 +434,7 @@
           cur.brandName = scrubSupplier(rp.brandName || cur.brandName || "YaTech") || "YaTech";
           cur.priceUah = nextPrice;
           cur.availability = nextAvail;
+          cur.condition = remoteCond;
           cur.imageUrl = nextImg;
           if (remoteSpecs.length > 0) cur.specs = remoteSpecs;
           if (rp.summary && rp.summary.length > (cur.summary || "").length) cur.summary = scrubSupplier(rp.summary);
@@ -424,6 +457,7 @@
         priceUah: typeof rp.priceUah === "number" && rp.priceUah > 0 ? Math.round(rp.priceUah) : null,
         currency: "UAH",
         availability: AVAIL_META[rp.availability] ? rp.availability : "ASK",
+        condition: remoteCond,
         summary: scrubSupplier(rp.summary || ""),
         description: scrubSupplier(rp.description || ""),
         specs: remoteSpecs,
@@ -560,12 +594,16 @@
       `
       : "";
 
+    const condKey = normalizeCondition(product.condition);
+    const condMeta = CONDITION_META[condKey];
+    const condBadge = `<span style="font-size:0.8em;font-weight:800;padding:4px 10px;border-radius:99px;background:${condMeta.bg};color:${condMeta.color};">${esc(condMeta.label)}</span>`;
     const bodyHtml = `
       ${mediaHtml}
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;">
         <span style="font-size:0.86em;font-weight:700;color:var(--primary,#FF5722);">${esc(product.brandName)} • ${esc(cat ? cat.nameUk : "YaTech")}${product.subCategory ? ` • ${esc(product.subCategory)}` : ""}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${statusBadge}
+          ${condBadge}
           <span style="font-size:0.8em;font-weight:700;padding:4px 10px;border-radius:99px;background:${av.color}1F;color:${av.color};">${esc(av.label)}</span>
         </div>
       </div>
@@ -632,11 +670,20 @@
     card.className = "deal-card focusable";
     card.tabIndex = 0;
     card.style.cursor = "pointer";
+    const condKey = normalizeCondition(product.condition);
+    const condPill = condKey === "DISCOUNTED"
+      ? `<span style="background:#F59E0B;color:#fff;font-size:0.7em;font-weight:800;padding:3px 8px;border-radius:99px;">Уцінка</span>`
+      : condKey === "USED"
+        ? `<span style="background:#4F46E5;color:#fff;font-size:0.7em;font-weight:800;padding:3px 8px;border-radius:99px;">Б/У</span>`
+        : "";
+    const topLeftBadges = (condPill || product.isFeatured)
+      ? `<div style="position:absolute;top:8px;left:8px;display:flex;gap:5px;flex-wrap:wrap;">${condPill}${product.isFeatured ? `<span style="background:#FFB300;color:#1F1600;font-size:0.72em;font-weight:800;padding:3px 8px;border-radius:99px;">ТОП</span>` : ""}</div>`
+      : "";
     card.innerHTML = `
       <div class="deal-visual" style="background:${studioFit ? "#FFFFFF" : grad};position:relative;height:164px;overflow:hidden;border-bottom:1px solid rgba(15,23,42,0.06);">
         <img src="${esc(imgUrl)}" alt="${esc(product.title)}" loading="lazy" style="width:100%;height:164px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "8px" : "0"};box-sizing:border-box;display:block;background:${studioFit ? "#FFFFFF" : "#f3f4f6"};" onerror="this.onerror=null;this.style.objectFit='cover';this.style.padding='0';this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
         <img class="yh-logo-wm-stamp" src="assets/yahalyava-badge-wm.png" alt="" aria-hidden="true" style="position:absolute;left:7px;bottom:7px;width:34px;height:34px;object-fit:contain;opacity:0.42;pointer-events:none;" />
-        ${product.isFeatured ? `<span style="position:absolute;top:8px;left:8px;background:#FFB300;color:#1F1600;font-size:0.72em;font-weight:800;padding:3px 8px;border-radius:99px;">ТОП</span>` : ""}
+        ${topLeftBadges}
         ${hasVideo ? `<span style="position:absolute;bottom:8px;right:8px;background:rgba(15,23,42,0.82);color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">▶ Відео</span>` : ""}
         <span style="position:absolute;top:8px;right:8px;background:${av.color};color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">${esc(av.label)}</span>
       </div>
@@ -676,12 +723,17 @@
     const q = searchQuery.trim().toLowerCase();
 
     const subCatsForActive = selectedCatId
-      ? Array.from(new Set(publicProds.filter((p) => p.categoryId === selectedCatId && p.subCategory).map((p) => p.subCategory)))
+      ? Array.from(new Set(publicProds.filter((p) => matchesCategory(p, selectedCatId) && p.subCategory).map((p) => p.subCategory)))
       : [];
+
+    const discountedPublicCount = publicProds.filter((p) => p.condition === "DISCOUNTED").length;
+    const usedPublicCount = publicProds.filter((p) => p.condition === "USED").length;
+    const newPublicCount = publicProds.filter((p) => normalizeCondition(p.condition) === "NEW").length;
 
     const filtered = publicProds.filter((p) => {
       if (viewMode === "instock" && p.availability !== "IN_STOCK") return false;
-      if (selectedCatId && p.categoryId !== selectedCatId) return false;
+      if (conditionFilter !== "ALL" && normalizeCondition(p.condition) !== conditionFilter) return false;
+      if (selectedCatId && !matchesCategory(p, selectedCatId)) return false;
       if (selectedSubCat && p.subCategory !== selectedSubCat) return false;
       if (selectedBrandId && p.brandId !== selectedBrandId) return false;
       if (!q) return true;
@@ -721,10 +773,13 @@
       </div>
 
       <div class="category-chips" style="margin-bottom:10px;">
-        <button class="cat-chip focusable ${viewMode === "all" && !selectedCatId && !selectedBrandId ? "is-active" : ""}" data-yt-mode="all" type="button">Усі (${publicProds.length})</button>
+        <button class="cat-chip focusable ${viewMode === "all" && !selectedCatId && !selectedBrandId && conditionFilter === "ALL" ? "is-active" : ""}" data-yt-mode="all" type="button">Усі (${publicProds.length})</button>
         <button class="cat-chip focusable ${viewMode === "categories" ? "is-active" : ""}" data-yt-mode="categories" type="button">Категорії (${visibleCats.length})</button>
         <button class="cat-chip focusable ${viewMode === "brands" ? "is-active" : ""}" data-yt-mode="brands" type="button">Бренди (${visibleBrands.length})</button>
         <button class="cat-chip focusable ${viewMode === "instock" ? "is-active" : ""}" data-yt-mode="instock" type="button">В наявності</button>
+        <button class="cat-chip focusable ${conditionFilter === "NEW" ? "is-active" : ""}" data-yt-cond="NEW" type="button">Нові (${newPublicCount})</button>
+        ${usedPublicCount > 0 ? `<button class="cat-chip focusable ${conditionFilter === "USED" ? "is-active" : ""}" data-yt-cond="USED" type="button">Б/У (${usedPublicCount})</button>` : ""}
+        <button class="cat-chip focusable ${conditionFilter === "DISCOUNTED" ? "is-active" : ""}" data-yt-cond="DISCOUNTED" type="button">Уцінка (${discountedPublicCount})</button>
       </div>
 
       ${subCatsForActive.length > 1 ? `
@@ -734,11 +789,12 @@
         </div>
       ` : ""}
 
-      ${(activeCat || activeBrand || selectedSubCat) ? `
+      ${(activeCat || activeBrand || selectedSubCat || conditionFilter !== "ALL") ? `
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;">
           ${activeCat ? `<span class="deal-count-pill">${esc(activeCat.nameUk)}</span>` : ""}
           ${selectedSubCat ? `<span class="deal-count-pill">${esc(selectedSubCat)}</span>` : ""}
           ${activeBrand ? `<span class="deal-count-pill">${esc(activeBrand.name)}</span>` : ""}
+          ${conditionFilter !== "ALL" ? `<span class="deal-count-pill">${esc((CONDITION_META[conditionFilter] || CONDITION_META.NEW).label)}</span>` : ""}
           <button class="secondary-btn focusable" id="ytResetFilterBtn" type="button">× Скинути фільтри</button>
         </div>
       ` : ""}
@@ -751,7 +807,7 @@
       const grid = document.createElement("div");
       grid.className = "deals-grid";
       visibleCats.forEach((c) => {
-        const count = publicProds.filter((p) => p.categoryId === c.id).length;
+        const count = publicProds.filter((p) => matchesCategory(p, c.id)).length;
         const imgUrl = resolveCategoryImage(c.id);
         const btn = document.createElement("button");
         btn.type = "button";
@@ -819,6 +875,7 @@
           selectedCatId = "";
           selectedSubCat = "";
           selectedBrandId = "";
+          conditionFilter = "ALL";
           visibleLimit = 36;
           viewMode = "all";
           renderStorefront(container, ctx);
@@ -873,8 +930,18 @@
       selectedCatId = "";
       selectedSubCat = "";
       selectedBrandId = "";
+      conditionFilter = "ALL";
       visibleLimit = 36;
       renderStorefront(container, ctx);
+    });
+    container.querySelectorAll("[data-yt-cond]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextCond = btn.dataset.ytCond || "ALL";
+        conditionFilter = conditionFilter === nextCond ? "ALL" : nextCond;
+        viewMode = "all";
+        visibleLimit = 36;
+        renderStorefront(container, ctx);
+      });
     });
     container.querySelectorAll("[data-yt-subcat]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -887,6 +954,7 @@
       btn.addEventListener("click", () => {
         viewMode = btn.dataset.ytMode;
         visibleLimit = 36;
+        if (viewMode === "all") { selectedCatId = ""; selectedSubCat = ""; selectedBrandId = ""; conditionFilter = "ALL"; }
         if (viewMode === "categories") { selectedCatId = ""; selectedSubCat = ""; selectedBrandId = ""; }
         if (viewMode === "brands") { selectedBrandId = ""; selectedCatId = ""; selectedSubCat = ""; }
         renderStorefront(container, ctx);
@@ -906,6 +974,7 @@
       brandName: (catalog.brands[0] && catalog.brands[0].name) || "Hikvision",
       priceUah: null,
       availability: "IN_STOCK",
+      condition: "NEW",
       summary: "",
       description: "",
       imageUrl: "",
@@ -963,7 +1032,7 @@
           </label>
         </div>
 
-        <div class="yt-form-grid-3">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;">
           <label class="field-lbl">Базова ціна (грн)
             <input class="form-input" name="priceUah" id="ytPriceInput" type="number" min="0" value="${p.priceUah || ""}" placeholder="По запиту" />
           </label>
@@ -976,6 +1045,13 @@
               <option value="ON_ORDER" ${p.availability === "ON_ORDER" ? "selected" : ""}>Під замовлення</option>
               <option value="ASK" ${p.availability === "ASK" ? "selected" : ""}>Уточнюйте</option>
               <option value="OUT_OF_STOCK" ${p.availability === "OUT_OF_STOCK" ? "selected" : ""}>Немає</option>
+            </select>
+          </label>
+          <label class="field-lbl">Стан товару
+            <select class="form-input" name="condition" id="ytConditionSelect">
+              <option value="NEW" ${normalizeCondition(p.condition) === "NEW" ? "selected" : ""}>Новий</option>
+              <option value="USED" ${normalizeCondition(p.condition) === "USED" ? "selected" : ""}>Б/У</option>
+              <option value="DISCOUNTED" ${normalizeCondition(p.condition) === "DISCOUNTED" ? "selected" : ""}>Уцінка</option>
             </select>
           </label>
         </div>
@@ -1077,6 +1153,8 @@
       const skuVal = scrubSupplier(document.getElementById("ytSkuInput")?.value || "");
       const availKey = document.getElementById("ytAvailSelect")?.value || "ASK";
       const av = AVAIL_META[availKey] || AVAIL_META.ASK;
+      const condKey = normalizeCondition(document.getElementById("ytConditionSelect")?.value);
+      const condMeta = CONDITION_META[condKey];
       const sumVal = scrubSupplier(summaryInput?.value || "");
       const descVal = scrubSupplier(descInput?.value || "");
       const imgInput = String(document.getElementById("ytImageUrlInput")?.value || "").trim();
@@ -1094,6 +1172,7 @@
             <h3 style="margin:4px 0;">${esc(title)}</h3>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
               <strong style="font-size:1.15em;">${esc(formatPrice(priceVal > 0 ? Math.round(priceVal) : null))}</strong>
+              <span style="font-size:0.78em;font-weight:800;padding:2px 8px;border-radius:99px;background:${condMeta.bg};color:${condMeta.color};">${esc(condMeta.label)}</span>
               <span style="font-size:0.78em;font-weight:700;padding:2px 8px;border-radius:99px;background:${av.color}1F;color:${av.color};">${esc(av.label)}</span>
               ${skuVal ? `<span style="font-size:0.78em;color:var(--text-muted);">SKU: ${esc(skuVal)}</span>` : ""}
             </div>
@@ -1231,6 +1310,7 @@
         priceUah: Number.isFinite(rawPrice) && rawPrice > 0 ? Math.round(rawPrice) : null,
         currency: "UAH",
         availability: String(fd.get("availability") || "ASK"),
+        condition: normalizeCondition(fd.get("condition")),
         summary: scrubSupplier(fd.get("summary")),
         description: scrubSupplier(fd.get("description")),
         specs: parseSpecsTextarea(fd.get("specsText") || ""),
@@ -1320,6 +1400,9 @@
     const total = catalog.products.length;
     const reviewCount = catalog.products.filter((p) => !p.isPublished || !p.isLinkApproved).length;
     const inStockCount = catalog.products.filter((p) => p.availability === "IN_STOCK").length;
+    const newCondCount = catalog.products.filter((p) => normalizeCondition(p.condition) === "NEW").length;
+    const usedCondCount = catalog.products.filter((p) => normalizeCondition(p.condition) === "USED").length;
+    const discountedCondCount = catalog.products.filter((p) => normalizeCondition(p.condition) === "DISCOUNTED").length;
     const hiddenCount = catalog.products.filter((p) => !p.isPublished).length;
     const autoCount = catalog.products.filter((p) => p.origin === "AUTO").length;
     const manualCount = catalog.products.filter((p) => p.origin === "MANUAL").length;
@@ -1328,9 +1411,12 @@
 
     const q = adminSearch.trim().toLowerCase();
     const list = catalog.products.filter((p) => {
-      if (adminCatFilter && p.categoryId !== adminCatFilter) return false;
+      if (adminCatFilter && !matchesCategory(p, adminCatFilter)) return false;
       if (adminProdFilter === "REVIEW" && p.isPublished && p.isLinkApproved) return false;
       if (adminProdFilter === "IN_STOCK" && p.availability !== "IN_STOCK") return false;
+      if (adminProdFilter === "NEW" && normalizeCondition(p.condition) !== "NEW") return false;
+      if (adminProdFilter === "USED" && normalizeCondition(p.condition) !== "USED") return false;
+      if (adminProdFilter === "DISCOUNTED" && normalizeCondition(p.condition) !== "DISCOUNTED") return false;
       if (adminProdFilter === "AUTO" && p.origin !== "AUTO") return false;
       if (adminProdFilter === "MANUAL" && p.origin !== "MANUAL") return false;
       if (adminProdFilter === "EDITED" && !p.isEditedByAdmin) return false;
@@ -1432,6 +1518,9 @@
           <button class="cat-chip focusable ${adminProdFilter === "ALL" ? "is-active" : ""}" data-yt-pf="ALL" type="button">Усі (${total})</button>
           <button class="cat-chip focusable ${adminProdFilter === "REVIEW" ? "is-active" : ""}" data-yt-pf="REVIEW" type="button">На перевірці (${reviewCount})</button>
           <button class="cat-chip focusable ${adminProdFilter === "IN_STOCK" ? "is-active" : ""}" data-yt-pf="IN_STOCK" type="button">В наявності (${inStockCount})</button>
+          <button class="cat-chip focusable ${adminProdFilter === "NEW" ? "is-active" : ""}" data-yt-pf="NEW" type="button">Нові (${newCondCount})</button>
+          <button class="cat-chip focusable ${adminProdFilter === "USED" ? "is-active" : ""}" data-yt-pf="USED" type="button">Б/У (${usedCondCount})</button>
+          <button class="cat-chip focusable ${adminProdFilter === "DISCOUNTED" ? "is-active" : ""}" data-yt-pf="DISCOUNTED" type="button">Уцінка (${discountedCondCount})</button>
           <button class="cat-chip focusable ${adminProdFilter === "AUTO" ? "is-active" : ""}" data-yt-pf="AUTO" type="button">Авто (${autoCount})</button>
           <button class="cat-chip focusable ${adminProdFilter === "EDITED" ? "is-active" : ""}" data-yt-pf="EDITED" type="button">Редаговані (${editedCount})</button>
           <button class="cat-chip focusable ${adminProdFilter === "MANUAL" ? "is-active" : ""}" data-yt-pf="MANUAL" type="button">Ручні (${manualCount})</button>
@@ -1461,6 +1550,7 @@
         const imgUrl = resolveProductImage(p);
         const studioFit = isProductStudioPhoto(imgUrl);
         const specCount = sanitizeSpecs(p.specs).length;
+        const condMeta = CONDITION_META[normalizeCondition(p.condition)];
         const row = document.createElement("div");
         row.className = "cabinet-card";
         row.style.cssText = "padding:10px 12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;";
@@ -1471,6 +1561,7 @@
               <div style="font-weight:700;line-height:1.25;">${esc(p.title)}</div>
               <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;align-items:center;">
                 <span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:${p.isPublished ? "#00897B1F" : "#64748B22"};color:${p.isPublished ? "#00796B" : "#475569"};">${p.isPublished ? "Увімк." : "Прихов."}</span>
+                <span style="font-size:0.74em;font-weight:800;padding:2px 7px;border-radius:99px;background:${condMeta.bg};color:${condMeta.color};">${esc(condMeta.label)}</span>
                 <span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:${p.isLinkApproved ? "#00897B1F" : "#F59E0B26"};color:${p.isLinkApproved ? "#00796B" : "#B45309"};">${p.isLinkApproved ? "✓ Перевірено" : "На перевірці"}</span>
                 ${p.isEditedByAdmin ? `<span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:#3B82F61F;color:#1D4ED8;">Змінено адміном</span>` : ""}
                 ${specCount > 0 ? `<span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:#0F172A12;color:#334155;">${specCount} хар-к</span>` : ""}

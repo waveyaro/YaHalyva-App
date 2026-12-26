@@ -7,6 +7,7 @@ import com.example.data.model.YaTechBrand
 import com.example.data.model.YaTechBrandGuard
 import com.example.data.model.YaTechCatalogSnapshot
 import com.example.data.model.YaTechCategory
+import com.example.data.model.YaTechCondition
 import com.example.data.model.YaTechProduct
 import com.example.data.model.YaTechSettings
 import com.example.data.model.YaTechSpec
@@ -271,7 +272,14 @@ class YaTechRepository(private val context: Context) {
     ): Pair<YaTechCatalogSnapshot, Int> {
         val catMap = linkedMapOf<String, YaTechCategory>()
         current.categories.forEach { catMap[it.id] = it }
-        remote.categories.forEach { if (!catMap.containsKey(it.id)) catMap[it.id] = it }
+        remote.categories.forEach { rc ->
+            val existing = catMap[rc.id]
+            if (existing == null) {
+                catMap[rc.id] = rc
+            } else if (existing.sortOrder != rc.sortOrder) {
+                catMap[rc.id] = existing.copy(sortOrder = rc.sortOrder)
+            }
+        }
 
         val brandMap = linkedMapOf<String, YaTechBrand>()
         current.brands.forEach { brandMap[it.id] = it }
@@ -290,7 +298,7 @@ class YaTechRepository(private val context: Context) {
                     isLinkApproved = if (isAuto) false else rp.isLinkApproved
                 )
             } else if (!cur.isEditedByAdmin && (rp.origin.equals("AUTO", ignoreCase = true) || cur.origin.equals("AUTO", ignoreCase = true))) {
-                // Auto-refresh unedited AUTO items with latest price, availability, photo & specs
+                // Auto-refresh unedited AUTO items with latest price, availability, condition, photo & specs
                 val nextImg = if (rp.imageUrl.contains("yatech_") || cur.imageUrl.isBlank()) {
                     rp.imageUrl.ifBlank { cur.imageUrl }
                 } else {
@@ -304,6 +312,7 @@ class YaTechRepository(private val context: Context) {
                     brandName = rp.brandName.ifBlank { cur.brandName },
                     priceUah = rp.priceUah ?: cur.priceUah,
                     availability = rp.availability,
+                    condition = rp.condition,
                     summary = if (rp.summary.length >= cur.summary.length) rp.summary else cur.summary,
                     description = if (rp.description.length >= cur.description.length) rp.description else cur.description,
                     specs = if (rp.specs.isNotEmpty()) rp.specs else cur.specs,
@@ -444,6 +453,7 @@ class YaTechRepository(private val context: Context) {
                 priceUah = rawPrice.takeIf { it > 0 },
                 currency = "UAH",
                 availability = YaTechAvailability.fromCode(p.optString("availability", "ASK")),
+                condition = YaTechCondition.fromCode(p.optString("condition", "NEW")),
                 summary = YaTechBrandGuard.scrub(p.optString("summary", "")),
                 description = YaTechBrandGuard.scrub(p.optString("description", "")),
                 specs = specList,
@@ -527,6 +537,7 @@ class YaTechRepository(private val context: Context) {
                 put("priceUah", p.priceUah ?: JSONObject.NULL)
                 put("currency", "UAH")
                 put("availability", p.availability.code)
+                put("condition", p.condition.code)
                 put("summary", p.summary)
                 put("description", p.description)
                 put("specs", specArr)

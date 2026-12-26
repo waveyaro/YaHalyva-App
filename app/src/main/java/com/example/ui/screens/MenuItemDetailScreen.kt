@@ -180,6 +180,13 @@ fun MenuItemDetailScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
+                            com.example.ui.components.YaHalyavaLogoWatermarkStamp(
+                                size = 60.dp,
+                                alpha = 0.94f,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(10.dp)
+                            )
                             Surface(
                                 shape = CircleShape,
                                 color = Color.Black.copy(alpha = 0.55f),

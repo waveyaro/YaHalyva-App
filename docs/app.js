@@ -626,7 +626,7 @@
     const visual = document.getElementById("modalVisual");
     const modalLocalFallback = resolveLocalDrawableFallbackUrl(deal.imageUri);
     const modalRawFallback = resolveRawFallbackUrl(deal.imageUri);
-    visual.innerHTML = `<img src="${escapeHtml(resolveImageUrl(deal.imageUri))}" referrerpolicy="no-referrer" data-local-fallback="${escapeHtml(modalLocalFallback)}" data-raw-fallback="${escapeHtml(modalRawFallback)}" alt="${escapeHtml(deal.title)}" onerror="window.handleYaHalyavaImgError(this)" />`;
+    visual.innerHTML = `<img src="${escapeHtml(resolveImageUrl(deal.imageUri))}" referrerpolicy="no-referrer" data-local-fallback="${escapeHtml(modalLocalFallback)}" data-raw-fallback="${escapeHtml(modalRawFallback)}" alt="${escapeHtml(deal.title)}" onerror="window.handleYaHalyavaImgError(this)" /><img class="yh-logo-wm-stamp is-modal" src="assets/yahalyava-badge-wm.png" alt="" aria-hidden="true" />`;
 
     document.getElementById("modalBrand").textContent = deal.brandName || "YaHalyava";
     document.getElementById("modalExpiry").textContent = deal.expiresAtLabel || "";
@@ -733,7 +733,10 @@
             <button class="bookmark-btn focusable ${isSaved ? "is-saved" : ""}" type="button" aria-label="Зберегти">${isSaved ? "★" : "☆"}</button>
           </div>
         </div>
-        <span class="visual-brand-pill">${escapeHtml(deal.brandName || "YaHalyava")}</span>
+        <div class="visual-bottom-left">
+          <img class="yh-logo-wm-stamp" src="assets/yahalyava-badge-wm.png" alt="" aria-hidden="true" />
+          <span class="visual-brand-pill">${escapeHtml(deal.brandName || "YaHalyava")}</span>
+        </div>
         <span class="watermark-pill">YaHalyava</span>
       </div>
       <div class="card-body">

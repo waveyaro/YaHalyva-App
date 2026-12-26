@@ -161,6 +161,13 @@ fun HeroSpotlightCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            YaHalyavaLogoWatermarkStamp(
+                size = 52.dp,
+                alpha = 0.90f,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp)
+            )
         }
     }
 }
@@ -291,6 +298,14 @@ fun DealFeedCard(
                         }
                     }
                 }
+
+                YaHalyavaLogoWatermarkStamp(
+                    size = 52.dp,
+                    alpha = 0.94f,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                )
 
                 YaHalyavaWatermarkBadge(
                     modifier = Modifier

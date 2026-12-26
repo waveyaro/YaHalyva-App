@@ -53,6 +53,20 @@
       wm.id = "yhWatermarkLayer";
       wm.className = "yh-watermark-layer";
       wm.setAttribute("aria-hidden", "true");
+      var grid = document.createElement("div");
+      grid.className = "yh-wm-badges";
+      for (var i = 0; i < 12; i++) {
+        if (i % 2 === 0) {
+          var badge = document.createElement("img");
+          badge.src = "assets/yahalyava-badge-wm.png";
+          badge.alt = "";
+          badge.setAttribute("aria-hidden", "true");
+          grid.appendChild(badge);
+        } else {
+          grid.appendChild(document.createElement("span"));
+        }
+      }
+      wm.appendChild(grid);
       document.body.appendChild(wm);
     }
     if (!document.getElementById("yhPrintBanner")) {

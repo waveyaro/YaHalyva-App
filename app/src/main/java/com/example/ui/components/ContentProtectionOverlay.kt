@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -72,8 +73,28 @@ fun ContentProtectionFlagEffect(isAdminAuthenticated: Boolean) {
 }
 
 /**
- * Visible, non-interactive diagonal watermark overlay so even filming one smartphone
- * with another phone's camera or running OCR/AI always keeps yahalyva.pp.ua clearly stamped.
+ * Crisp transparent YaHalyava raccoon badge stamped on deal images & hero banners
+ * (bottom-left by default) so shared visuals always preserve clean brand attribution.
+ */
+@Composable
+fun YaHalyavaLogoWatermarkStamp(
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 52.dp,
+    alpha: Float = 0.92f
+) {
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.yahalyava_badge_wm),
+        contentDescription = null,
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        alpha = alpha,
+        modifier = modifier.size(size)
+    )
+}
+
+/**
+ * Balanced, non-interactive diagonal watermark overlay combining slightly brighter
+ * yahalyva.pp.ua text with faint transparent raccoon logo emblems so captures and
+ * phone-to-phone videos keep clear attribution without interfering with main text.
  */
 @Composable
 fun ContentProtectionWatermark(
@@ -84,22 +105,42 @@ fun ContentProtectionWatermark(
 ) {
     if (!visible) return
 
+    val context = LocalContext.current
     val density = LocalDensity.current
     val textColor = if (isDarkTheme) {
-        Color.White.copy(alpha = 0.16f)
+        Color.White.copy(alpha = 0.11f)
     } else {
-        Color(0xFF1A1C1E).copy(alpha = 0.14f)
+        Color(0xFF1A1C1E).copy(alpha = 0.095f)
     }
     val paint = remember(textColor, density) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor.toArgb()
-            textSize = with(density) { 15.sp.toPx() }
+            textSize = with(density) { 14.5.sp.toPx() }
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             letterSpacing = 0.05f
         }
     }
-    val stepX = with(density) { 235.dp.toPx() }
-    val stepY = with(density) { 125.dp.toPx() }
+    val badgeSizePx = with(density) { 64.dp.toPx() }.toInt().coerceAtLeast(32)
+    val badgeBitmap = remember(context, badgeSizePx) {
+        runCatching {
+            val raw = android.graphics.BitmapFactory.decodeResource(
+                context.resources,
+                com.example.R.drawable.yahalyava_badge_wm
+            )
+            if (raw != null) {
+                val scaled = android.graphics.Bitmap.createScaledBitmap(raw, badgeSizePx, badgeSizePx, true)
+                if (scaled !== raw) raw.recycle()
+                scaled
+            } else null
+        }.getOrNull()
+    }
+    val badgePaint = remember(isDarkTheme) {
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            alpha = if (isDarkTheme) 22 else 18 // ~7–8.5% subtle emblem alpha
+        }
+    }
+    val stepX = with(density) { 240.dp.toPx() }
+    val stepY = with(density) { 140.dp.toPx() }
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
@@ -109,7 +150,7 @@ fun ContentProtectionWatermark(
         drawIntoCanvas { canvas ->
             val nativeCanvas = canvas.nativeCanvas
             nativeCanvas.save()
-            nativeCanvas.rotate(-26f, w / 2f, h / 2f)
+            nativeCanvas.rotate(-25f, w / 2f, h / 2f)
 
             val pad = maxOf(w, h)
             var row = 0
@@ -117,9 +158,19 @@ fun ContentProtectionWatermark(
             while (y < h + pad * 0.6f) {
                 val xOffset = if (row % 2 == 0) 0f else stepX * 0.5f
                 var x = -pad * 0.5f + xOffset
+                var col = 0
                 while (x < w + pad * 0.6f) {
                     nativeCanvas.drawText(watermarkText, x, y, paint)
+                    if (badgeBitmap != null && (row + col) % 2 == 0) {
+                        nativeCanvas.drawBitmap(
+                            badgeBitmap,
+                            x + stepX * 0.25f,
+                            y + stepY * 0.18f,
+                            badgePaint
+                        )
+                    }
                     x += stepX
+                    col += 1
                 }
                 y += stepY
                 row += 1

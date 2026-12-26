@@ -37,11 +37,39 @@ html.yh-guard-active img {
   background-size: 240px 150px;
   opacity: 0;
   display: none;
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='150'%3E%3Ctext x='12' y='88' transform='rotate(-26 120 75)' fill='%231A1C1E' fill-opacity='0.14' font-family='Arial,sans-serif' font-size='16' font-weight='700' letter-spacing='0.8'%3Eyahalyva.pp.ua • YaHalyava%3C/text%3E%3C/svg%3E");
+  overflow: hidden;
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='150'%3E%3Ctext x='12' y='88' transform='rotate(-25 120 75)' fill='%231A1C1E' fill-opacity='0.095' font-family='Arial,sans-serif' font-size='15' font-weight='700' letter-spacing='0.7'%3Eyahalyva.pp.ua • YaHalyava%3C/text%3E%3C/svg%3E");
 }
 
 html[data-theme="dark"] .yh-watermark-layer {
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='150'%3E%3Ctext x='12' y='88' transform='rotate(-26 120 75)' fill='%23FFFFFF' fill-opacity='0.15' font-family='Arial,sans-serif' font-size='16' font-weight='700' letter-spacing='0.8'%3Eyahalyva.pp.ua • YaHalyava%3C/text%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='150'%3E%3Ctext x='12' y='88' transform='rotate(-25 120 75)' fill='%23FFFFFF' fill-opacity='0.105' font-family='Arial,sans-serif' font-size='15' font-weight='700' letter-spacing='0.7'%3Eyahalyva.pp.ua • YaHalyava%3C/text%3E%3C/svg%3E");
+}
+
+.yh-wm-badges {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  align-items: center;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.yh-wm-badges img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  opacity: 0.075;
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .yh-wm-badges img {
+  opacity: 0.09;
 }
 
 html.yh-guard-active .yh-watermark-layer {

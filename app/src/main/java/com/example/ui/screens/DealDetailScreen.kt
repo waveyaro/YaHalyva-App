@@ -235,6 +235,14 @@ fun DealDetailScreen(
                         }
                     }
 
+                    com.example.ui.components.YaHalyavaLogoWatermarkStamp(
+                        size = 68.dp,
+                        alpha = 0.95f,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(10.dp)
+                    )
+
                     YaHalyavaWatermarkBadge(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)

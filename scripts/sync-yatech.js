@@ -8,9 +8,20 @@ const path = require("path");
 const OUT_DIR = path.resolve(process.argv[2] || "_site");
 const OUT_FILE = path.join(OUT_DIR, "yatech-catalog.json");
 const BASE_HOST = "viatec.ua";
-const BASE_URL = `https://${BASE_HOST}/ru`;
-const MAX_PRODUCTS = 90;
+const BASE_URL = `https://${BASE_HOST}`;
+const REMOTE_FALLBACK_URL = "https://yahalyva.pp.ua/yatech-catalog.json";
+const MAX_PRODUCTS = Number(process.env.YATECH_MAX_PRODUCTS || 240);
+const MAX_PER_SUBCATEGORY = Number(process.env.YATECH_PER_SUBCAT || 8);
+const MAX_DETAIL_FETCH = Number(process.env.YATECH_MAX_DETAILS || 200);
+const SKIP_DETAILS = process.env.YATECH_SKIP_DETAILS === "1";
+const SKIP_IMAGES = process.env.YATECH_SKIP_IMAGES === "1";
+const CONCURRENCY = 6;
 const REQUEST_TIMEOUT_MS = 10000;
+const DETAIL_TIMEOUT_MS = 8000;
+const MAX_IMAGE_BYTES = 500 * 1024;
+const ASSETS_DIR = path.join(OUT_DIR, "assets");
+const USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 // Strictly remove supplier brand/domain from every public-facing field
 function scrubSupplier(text) {
@@ -27,6 +38,7 @@ function scrubSupplier(text) {
 function decodeHtml(str) {
   if (!str) return "";
   return String(str)
+    .replace(/<br\s*\/?>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -53,16 +65,27 @@ function safePublicId(prefix, seed) {
   return `${prefix}_${crypto.createHash("sha1").update(String(seed)).digest("hex").slice(0, 12)}`;
 }
 
+function slugifyId(name) {
+  const s = String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9а-яіїєґ]+/gi, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 28);
+  return s || safePublicId("br", name);
+}
+
 const CATEGORY_IMAGE_MAP = {
   video: "assets/yatech_video.jpg",
   energy: "assets/yatech_energy.jpg",
   alarm: "assets/yatech_alarm.jpg",
   access: "assets/yatech_access.jpg",
   network: "assets/yatech_network.jpg",
-  fire: "assets/yatech_alarm.jpg"
+  fire: "assets/yatech_alarm.jpg",
+  mounting: "assets/yatech_network.jpg",
+  tools: "assets/yatech_energy.jpg",
+  thermal: "assets/yatech_video.jpg",
+  home: "assets/yatech_energy.jpg"
 };
-const MAX_IMAGE_BYTES = 1500 * 1024;
-const ASSETS_DIR = path.join(OUT_DIR, "assets");
 
 function categoryFallbackImage(categoryId) {
   return CATEGORY_IMAGE_MAP[categoryId] || CATEGORY_IMAGE_MAP.video;
@@ -79,17 +102,45 @@ function safeImageUrl(raw) {
   return "";
 }
 
+async function mapPool(items, limit, worker) {
+  const out = new Array(items.length);
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(limit, Math.max(1, items.length)) }, async () => {
+    while (true) {
+      const idx = cursor++;
+      if (idx >= items.length) return;
+      out[idx] = await worker(items[idx], idx);
+    }
+  });
+  await Promise.all(runners);
+  return out;
+}
+
 async function downloadProductImage(rawUrl, productId) {
+  if (SKIP_IMAGES) return "";
   const clean = String(rawUrl || "").trim();
   if (!clean) return "";
   if (/^assets\/[a-zA-Z0-9._-]+$/.test(clean)) return clean;
   if (!/^https?:\/\//i.test(clean)) return "";
+
+  const hash = crypto.createHash("sha1").update(String(productId)).digest("hex").slice(0, 12);
+  const existingExts = [".webp", ".jpg", ".png"];
+  for (const ext of existingExts) {
+    const fname = `yatech_${hash}${ext}`;
+    if (fs.existsSync(path.join(ASSETS_DIR, fname))) {
+      return `assets/${fname}`;
+    }
+  }
+
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(clean, {
       signal: ctrl.signal,
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; YaTechCatalogSync/1.1; +https://yahalyva.pp.ua)" }
+      headers: {
+        "User-Agent": USER_AGENT,
+        Accept: "image/webp,image/avif,image/apng,image/*,*/*;q=0.8"
+      }
     });
     if (!res.ok) return "";
     const ct = String(res.headers.get("content-type") || "").toLowerCase();
@@ -98,7 +149,7 @@ async function downloadProductImage(rawUrl, productId) {
     if (!buf.length || buf.length > MAX_IMAGE_BYTES) return "";
     const ext = ct.includes("webp") ? ".webp" : ct.includes("png") ? ".png" : ".jpg";
     fs.mkdirSync(ASSETS_DIR, { recursive: true });
-    const fileName = `yatech_${crypto.createHash("sha1").update(String(productId)).digest("hex").slice(0, 12)}${ext}`;
+    const fileName = `yatech_${hash}${ext}`;
     fs.writeFileSync(path.join(ASSETS_DIR, fileName), buf);
     return `assets/${fileName}`;
   } catch (_) {
@@ -115,7 +166,7 @@ const DEFAULT_CATEGORIES = [
     nameRu: "Видеонаблюдение",
     nameEn: "Video Surveillance",
     emoji: "📹",
-    taglineUk: "Щоб навіть кіт сусіда не прослизнув непоміченим",
+    taglineUk: "Камери, реєстратори й PTZ — щоб навіть кіт сусіда не прослизнув",
     sortOrder: 1,
     visible: true
   },
@@ -125,7 +176,7 @@ const DEFAULT_CATEGORIES = [
     nameRu: "Энергетика и питание",
     nameEn: "Energy & Backup",
     emoji: "⚡",
-    taglineUk: "Інвертори, акумулятори й сонце — блэкаути відпочивають",
+    taglineUk: "Інвертори, LiFePO4, сонце та генератори — блекаути відпочивають",
     sortOrder: 2,
     visible: true
   },
@@ -135,7 +186,7 @@ const DEFAULT_CATEGORIES = [
     nameRu: "Охранная сигнализация",
     nameEn: "Alarm Systems",
     emoji: "🚨",
-    taglineUk: "Розумний захист, який спить чуткіше за тещу",
+    taglineUk: "Розумний захист, датчики руху та антипотоп",
     sortOrder: 3,
     visible: true
   },
@@ -145,7 +196,7 @@ const DEFAULT_CATEGORIES = [
     nameRu: "Домофония и СКУД",
     nameEn: "Intercoms & Access",
     emoji: "🚪",
-    taglineUk: "Знайте, хто дзвонить, ще до того як підійдете до дверей",
+    taglineUk: "Відеодомофони, термінали обличчя, контролери й замки",
     sortOrder: 4,
     visible: true
   },
@@ -155,7 +206,7 @@ const DEFAULT_CATEGORIES = [
     nameRu: "Сетевое оборудование",
     nameEn: "Networking",
     emoji: "📡",
-    taglineUk: "Wi-Fi та PoE, що пробивають навіть бетонний оптимізм",
+    taglineUk: "Комутатори, роутери, Wi-Fi мости та PoE-інжектори",
     sortOrder: 5,
     visible: true
   },
@@ -165,20 +216,62 @@ const DEFAULT_CATEGORIES = [
     nameRu: "Пожарная безопасность",
     nameEn: "Fire Safety",
     emoji: "🔥",
-    taglineUk: "Чутливіші за кухонний тостер у понеділок зранку",
+    taglineUk: "Пожежні ПКП, датчики диму, сирени й табло",
     sortOrder: 6,
+    visible: true
+  },
+  {
+    id: "mounting",
+    nameUk: "Все для монтажу та кабелі",
+    nameRu: "Все для монтажа",
+    nameEn: "Mounting & Cables",
+    emoji: "🔌",
+    taglineUk: "Кабелі, тестери мереж і монтажні бокси",
+    sortOrder: 7,
+    visible: true
+  },
+  {
+    id: "tools",
+    nameUk: "Електрика та інструменти",
+    nameRu: "Электрика и инструменты",
+    nameEn: "Electrical & Tools",
+    emoji: "🛠",
+    taglineUk: "Ручний і електроінструмент, автоматика й щитки",
+    sortOrder: 8,
+    visible: true
+  },
+  {
+    id: "thermal",
+    nameUk: "Тепловізори та оптика",
+    nameRu: "Тепловизоры и оптика",
+    nameEn: "Thermal & Optics",
+    emoji: "🔭",
+    taglineUk: "Тепловізійні камери, монокуляри та ліхтарі",
+    sortOrder: 9,
+    visible: true
+  },
+  {
+    id: "home",
+    nameUk: "Пристрої для дому",
+    nameRu: "Устройства для дома",
+    nameEn: "Home Devices",
+    emoji: "🏠",
+    taglineUk: "Освітлення, обігрівачі та корисні гаджети для комфорту",
+    sortOrder: 10,
     visible: true
   }
 ];
 
 const DEFAULT_BRANDS = [
-  { id: "hikvision", name: "Hikvision", categories: ["video", "access"], noteUk: "Світовий лідер IP-камер і реєстраторів", visible: true },
-  { id: "dahua", name: "Dahua", categories: ["video", "access", "network"], noteUk: "Камери, NVR та домофонія з розумною аналітикою", visible: true },
-  { id: "ajax", name: "Ajax", categories: ["alarm", "fire", "video"], noteUk: "Українська легенда розумного захисту", visible: true },
+  { id: "hikvision", name: "Hikvision", categories: ["video", "access", "network", "thermal"], noteUk: "Світовий лідер IP-камер, реєстраторів і СКУД", visible: true },
+  { id: "dahua", name: "Dahua", categories: ["video", "access", "network", "thermal"], noteUk: "Камери, NVR та домофонія з розумною аналітикою", visible: true },
+  { id: "ajax", name: "Ajax", categories: ["alarm", "fire", "video", "home"], noteUk: "Українська легенда розумного захисту", visible: true },
   { id: "u-prox", name: "U-Prox", categories: ["alarm", "access"], noteUk: "Українські бездротові системи охорони та СКУД", visible: true },
-  { id: "ezviz", name: "Ezviz", categories: ["video"], noteUk: "Стильні камери для дому, квартири та двору", visible: true },
-  { id: "imou", name: "IMOU", categories: ["video"], noteUk: "Домашнє відеоспостереження без складнощів", visible: true },
+  { id: "ezviz", name: "Ezviz", categories: ["video", "access", "home"], noteUk: "Стильні камери для дому, квартири та двору", visible: true },
+  { id: "imou", name: "IMOU", categories: ["video", "home"], noteUk: "Домашнє відеоспостереження без складнощів", visible: true },
   { id: "bas-ip", name: "BAS-IP", categories: ["access"], noteUk: "Преміум IP-домофони та панелі виклику", visible: true },
+  { id: "dnake", name: "Dnake", categories: ["access"], noteUk: "Сучасні термінали та IP-домофонія", visible: true },
+  { id: "zkteco", name: "ZKTeco", categories: ["access"], noteUk: "Біометричні термінали та контроль доступу", visible: true },
   { id: "arny", name: "ARNY", categories: ["access"], noteUk: "Доступні відеодомофони та електрозамки", visible: true },
   { id: "atis", name: "Atis", categories: ["access", "video"], noteUk: "Практична домофонія та аксесуари СКУД", visible: true },
   { id: "commax", name: "Commax", categories: ["access"], noteUk: "Класика перевіреної часом домофонії", visible: true },
@@ -186,361 +279,190 @@ const DEFAULT_BRANDS = [
   { id: "seven-systems", name: "SEVEN Systems", categories: ["access", "alarm"], noteUk: "Блоки живлення, контролери та замки", visible: true },
   { id: "dsc", name: "DSC", categories: ["alarm"], noteUk: "Надійна провідна й гібридна сигналізація", visible: true },
   { id: "jablotron", name: "Jablotron", categories: ["alarm"], noteUk: "Європейська система безпеки для дому та офісу", visible: true },
+  { id: "tiras", name: "Tiras", categories: ["alarm", "fire"], noteUk: "Українські охоронні та пожежні ПКП", visible: true },
   { id: "deye", name: "Deye", categories: ["energy"], noteUk: "Гібридні інвертори для резервного живлення", visible: true },
   { id: "dyness", name: "Dyness", categories: ["energy"], noteUk: "LiFePO4 акумулятори для дому й бізнесу", visible: true },
   { id: "ecoflow", name: "EcoFlow", categories: ["energy"], noteUk: "Портативні зарядні станції та сонячні комплекти", visible: true },
+  { id: "bluetti", name: "Bluetti", categories: ["energy"], noteUk: "Надійні портативні станції живлення", visible: true },
   { id: "victron", name: "Victron Energy", categories: ["energy"], noteUk: "Професійна енергетика для автономних об'єктів", visible: true },
   { id: "pylontech", name: "Pylontech", categories: ["energy"], noteUk: "Еталонні літієві модулі накопичення енергії", visible: true },
+  { id: "growatt", name: "Growatt", categories: ["energy"], noteUk: "Мережеві та гібридні сонячні інвертори", visible: true },
+  { id: "solis", name: "Solis", categories: ["energy"], noteUk: "Високоефективні інвертори для СЕС", visible: true },
   { id: "aiko-solar", name: "Aiko Solar", categories: ["energy"], noteUk: "Високоефективні сонячні панелі нового покоління", visible: true },
   { id: "jinko-solar", name: "Jinko Solar", categories: ["energy"], noteUk: "Перевірені PV-модулі для приватних і комерційних СЕС", visible: true },
+  { id: "longi", name: "LONGi", categories: ["energy"], noteUk: "Надійні сонячні модулі Tier-1", visible: true },
   { id: "risen", name: "Risen", categories: ["energy"], noteUk: "Сонячні панелі з відмінною генерацією взимку", visible: true },
   { id: "logicpower", name: "LogicPower", categories: ["energy"], noteUk: "ДБЖ, стабілізатори та батареї на кожен день", visible: true },
   { id: "altek", name: "Altek", categories: ["energy"], noteUk: "Сонячні системи та інверторні комплекти", visible: true },
+  { id: "ritar", name: "Ritar", categories: ["energy"], noteUk: "Акумулятори та ДБЖ для резерву", visible: true },
+  { id: "full-energy", name: "Full Energy", categories: ["energy", "access"], noteUk: "Блоки живлення та АКБ для систем безпеки", visible: true },
   { id: "mikrotik", name: "MikroTik", categories: ["network"], noteUk: "Маршрутизатори й Wi-Fi для тих, хто любить контроль", visible: true },
+  { id: "ubiquiti", name: "Ubiquiti", categories: ["network"], noteUk: "UniFi точки доступу, мости та маршрутизатори", visible: true },
   { id: "ruijie", name: "Ruijie", categories: ["network"], noteUk: "Корпоративні комутатори й хмарні точки доступу", visible: true },
   { id: "reyee", name: "Reyee", categories: ["network"], noteUk: "Швидкі Mesh Wi-Fi та PoE-свічі з додатком", visible: true },
   { id: "utepo", name: "Utepo", categories: ["network"], noteUk: "Спеціалізовані PoE-комутатори для камер", visible: true },
-  { id: "tp-link", name: "TP-Link", categories: ["network"], noteUk: "Надійні роутери, адаптери й свічі для дому", visible: true }
+  { id: "tp-link", name: "TP-Link", categories: ["network"], noteUk: "Надійні роутери, адаптери й свічі для дому", visible: true },
+  { id: "hikmicro", name: "Hikmicro", categories: ["thermal"], noteUk: "Професійні тепловізори та монокуляри", visible: true },
+  { id: "nitecore", name: "Nitecore", categories: ["thermal", "energy"], noteUk: "Потужні ліхтарі та портативні зарядні рішення", visible: true },
+  { id: "yato", name: "Yato", categories: ["tools"], noteUk: "Надійний ручний і монтажний інструмент", visible: true },
+  { id: "bosch", name: "Bosch", categories: ["tools"], noteUk: "Електроінструмент і вимірювальна техніка", visible: true },
+  { id: "makita", name: "Makita", categories: ["tools"], noteUk: "Акумуляторний та мережевий електроінструмент", visible: true },
+  { id: "schneider", name: "Schneider Electric", categories: ["tools", "energy"], noteUk: "Автоматика, щитки та захист електромереж", visible: true }
 ];
 
+// Real verified Ukrainian catalog endpoints on viatec.ua
+const PUBLIC_CATEGORY_PATHS = [
+  // Video surveillance
+  { id: "video", slug: "cameras", label: "Камери", limit: 10 },
+  { id: "video", slug: "dvr", label: "Реєстратори", limit: 6 },
+  { id: "video", slug: "ptz", label: "PTZ-камери", limit: 6 },
+  // Energy & backup
+  { id: "energy", slug: "invertori", label: "Інвертори", limit: 8 },
+  { id: "energy", slug: "litievi-akumuliatori", label: "Літієві акумулятори", limit: 8 },
+  { id: "energy", slug: "soniachni-paneli", label: "Сонячні панелі", limit: 6 },
+  { id: "energy", slug: "generatori", label: "Генератори", limit: 6 },
+  { id: "energy", slug: "poverbanki", label: "Повербанки та зарядки", limit: 6 },
+  { id: "energy", slug: "istochniki-bespereboinogo-pitania-220v", label: "ДБЖ та стабілізатори", limit: 6 },
+  { id: "energy", slug: "avtonomni-sistemi-zhivlennia", label: "Автономні системи живлення", limit: 6 },
+  // Alarms
+  { id: "alarm", slug: "alarm-ppk", label: "Охоронні ПКП", limit: 6 },
+  { id: "alarm", slug: "alarm-detector", label: "Сповіщувачі", limit: 8 },
+  { id: "alarm", slug: "alarm-siren", label: "Охоронні сирени", limit: 4 },
+  { id: "alarm", slug: "zashita-ot-potopa", label: "Захист від потопу", limit: 6 },
+  // Intercoms & Access
+  { id: "access", slug: "access-terminal", label: "Термінали", limit: 8 },
+  { id: "access", slug: "intercom-kits", label: "Комплекти домофонії", limit: 6 },
+  { id: "access", slug: "access-controller", label: "Контролери СКУД", limit: 6 },
+  { id: "access", slug: "access-control-lock", label: "Замки", limit: 6 },
+  // Networking
+  { id: "network", slug: "switches", label: "Комутатори", limit: 8 },
+  { id: "network", slug: "network-routers", label: "Маршрутизатори", limit: 8 },
+  { id: "network", slug: "wi-fi-mosti", label: "Wi-Fi мости", limit: 4 },
+  { id: "network", slug: "network-ap", label: "Точки доступу", limit: 6 },
+  { id: "network", slug: "network-injectors", label: "Інжектори та медіаконвертори", limit: 4 },
+  // Fire safety
+  { id: "fire", slug: "pozharnie-priemno-kontrolnie-pribori", label: "Пожежні ПКП", limit: 6 },
+  { id: "fire", slug: "pozharnie-systemi-i-tablo", label: "Сирени і табло", limit: 4 },
+  // Mounting & Cables
+  { id: "mounting", slug: "equipment-cable", label: "Кабель", limit: 6 },
+  { id: "mounting", slug: "equipment-testers", label: "Тестери мереж", limit: 4 },
+  { id: "mounting", slug: "boksi-montazhni", label: "Монтажні бокси", limit: 4 },
+  // Tools & Electrical
+  { id: "tools", slug: "ruchnii-instrument", label: "Ручний інструмент", limit: 6 },
+  { id: "tools", slug: "elektroinstrumenti", label: "Електроінструменти", limit: 6 },
+  { id: "tools", slug: "avtomatichni-vimikachi", label: "Автоматичні вимикачі", limit: 6 },
+  // Thermal & Flashlights
+  { id: "thermal", slug: "termal-handheld", label: "Тепловізори", limit: 6 },
+  { id: "thermal", slug: "termal-cameras", label: "Тепловізійні камери", limit: 4 },
+  { id: "thermal", slug: "lihtari", label: "Ліхтарі", limit: 6 },
+  // Home devices
+  { id: "home", slug: "for-home", label: "Пристрої для дому", limit: 6 },
+  { id: "home", slug: "osvitlennia", label: "Освітлення", limit: 6 },
+  { id: "home", slug: "obigrivachi", label: "Обігрівачі", limit: 4 }
+];
+
+// Compact curated fallback in case remote source is unreachable
 const CURATED_PRODUCTS = [
   {
     id: "yt_ajax_hub2",
     sku: "AJX-HUB2-4G",
     title: "Централь охорони Ajax Hub 2 Plus",
     categoryId: "alarm",
+    subCategory: "Охоронні ПКП",
     brandId: "ajax",
     brandName: "Ajax",
     priceUah: 13999,
     currency: "UAH",
     availability: "IN_STOCK",
     summary: "Керує безпекою через Ethernet, Wi-Fi та дві SIM-карти LTE.",
-    description: "Флагманський мозок системи Ajax: підтримує до 200 пристроїв, фотопідтвердження тривог за 9 секунд і працює без світла до 15 годин. Навіть коли Wi-Fi пішов у відпустку — Hub тримає оборону.",
+    description: "Флагманський мозок системи Ajax: підтримує до 200 пристроїв, фотопідтвердження тривог за 9 секунд і працює без світла до 15 годин.",
+    specs: [
+      { label: "Макс. пристроїв", value: "до 200" },
+      { label: "Канали зв'язку", value: "Ethernet, Wi-Fi, 2×LTE" },
+      { label: "Автономність", value: "до 15 год" }
+    ],
     imageUrl: "",
     origin: "CURATED",
     isPublished: true,
     isLinkApproved: false,
     isFeatured: true
-  },
-  {
-    id: "yt_ajax_motioncam",
-    sku: "AJX-MCAM-OUT",
-    title: "Вуличний датчик руху Ajax MotionCam Outdoor",
-    categoryId: "alarm",
-    brandId: "ajax",
-    brandName: "Ajax",
-    priceUah: 7499,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "Робить фото тривоги й не реагує на сусідського кота.",
-    description: "Подвійна оптика, інтелектуальний фільтр LISA та фотоверифікація вдень і вночі. Датчик чесно скаже: це злодій чи просто єнот прийшов на шашлик.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
   },
   {
     id: "yt_hik_ip4mp",
     sku: "HIK-2CD2043G2",
     title: "IP-камера Hikvision 4 МП AcuSense (PoE)",
     categoryId: "video",
+    subCategory: "Камери",
     brandId: "hikvision",
     brandName: "Hikvision",
     priceUah: 4250,
     currency: "UAH",
     availability: "IN_STOCK",
     summary: "Розпізнає людей і авто, нічне підсвічування до 40 м.",
-    description: "Всепогодна циліндрична камера IP67 з мікрофоном і розумним детектором AcuSense. Забуваєте про 100500 тривог через дощ, тіні та гілку абрикоси.",
+    description: "Всепогодна циліндрична камера IP67 з мікрофоном і розумним детектором AcuSense.",
+    specs: [
+      { label: "Роздільна здатність", value: "4 МП" },
+      { label: "Захист", value: "IP67" },
+      { label: "Живлення", value: "PoE / 12V DC" }
+    ],
     imageUrl: "",
     origin: "CURATED",
     isPublished: true,
     isLinkApproved: false,
     isFeatured: true
-  },
-  {
-    id: "yt_dahua_nvr8",
-    sku: "DAH-NVR4108HS",
-    title: "Мережевий відеореєстратор Dahua 8-канальний",
-    categoryId: "video",
-    brandId: "dahua",
-    brandName: "Dahua",
-    priceUah: 5890,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "Підтримка камер до 8 МП, Smart H.265+, HDMI/VGA.",
-    description: "Тихий і витривалий реєстратор для дому, магазину чи офісу. Поки ви п'єте каву, він уважно пише архів і не плутає вчорашній день із сьогоднішнім.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
-  },
-  {
-    id: "yt_ezviz_h8c",
-    sku: "EZV-H8C-2K",
-    title: "Поворотна Wi-Fi камера Ezviz H8c (2K)",
-    categoryId: "video",
-    brandId: "ezviz",
-    brandName: "Ezviz",
-    priceUah: 2499,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "Огляд 360°, автостеження та кольорове нічне бачення.",
-    description: "Крутиться спритніше за турбіну вітру, бачить двір у 2K і сама надсилає сповіщення прямо у смартфон. Просте підключення за 5 хвилин.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
-  },
-  {
-    id: "yt_imou_ranger2",
-    sku: "IMU-RANGER2-4MP",
-    title: "Кімнатна Wi-Fi камера IMOU Ranger 2 (4 МП)",
-    categoryId: "video",
-    brandId: "imou",
-    brandName: "IMOU",
-    priceUah: 1599,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "Двосторонній звук, режим приватності, сирена.",
-    description: "Ідеальна для квартири, дитячої чи нагляду за улюбленцем. Можете сказати собаці «Фу, капці не їж!» навіть із іншого кінця міста.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
   },
   {
     id: "yt_deye_6kw",
     sku: "DEYE-SUN-6K",
     title: "Гібридний інвертор Deye 6 кВт (48V)",
     categoryId: "energy",
+    subCategory: "Інвертори",
     brandId: "deye",
     brandName: "Deye",
     priceUah: 49900,
     currency: "UAH",
     availability: "IN_STOCK",
     summary: "2 MPPT-трекери, робота з LiFePO4, Wi-Fi моніторинг.",
-    description: "Улюбленець українських будинків: тягне котел, холодильник, світло й кавомашину. Перемикання на резерв за мілісекунди — навіть роутер не кліпне.",
+    description: "Тягне котел, холодильник, світло й кавомашину. Швидке перемикання на резерв.",
+    specs: [
+      { label: "Потужність", value: "6 кВт" },
+      { label: "Напруга АКБ", value: "48 В" },
+      { label: "MPPT", value: "2 трекери" }
+    ],
     imageUrl: "",
     origin: "CURATED",
     isPublished: true,
     isLinkApproved: false,
     isFeatured: true
-  },
-  {
-    id: "yt_dyness_b4850",
-    sku: "DYN-B4850-24",
-    title: "Акумулятор LiFePO4 Dyness 2.4 кВт·год (48V)",
-    categoryId: "energy",
-    brandId: "dyness",
-    brandName: "Dyness",
-    priceUah: 24500,
-    currency: "UAH",
-    availability: "ON_ORDER",
-    summary: "Понад 6000 циклів, вбудована BMS, модульність.",
-    description: "Довговічна літієва батарея з розумним захистом і можливістю нарощувати ємність у стійку. Спокійний сон під час будь-яких графіків відключень.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
-  },
-  {
-    id: "yt_ecoflow_d2",
-    sku: "ECO-DELTA2-1K",
-    title: "Зарядна станція EcoFlow DELTA 2 (1024 Вт·год)",
-    categoryId: "energy",
-    brandId: "ecoflow",
-    brandName: "EcoFlow",
-    priceUah: 34999,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "1800 Вт, LiFePO4, зарядка 0–80% за 50 хвилин.",
-    description: "Бліц-зарядка від розетки, підтримка сонячних панелей і керування з додатку. Коли у сусідів темрява — у вас чайник і мемчики.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: true
-  },
-  {
-    id: "yt_victron_mppt",
-    sku: "VIC-MPPT-100-30",
-    title: "Контролер заряду Victron SmartSolar 100/30",
-    categoryId: "energy",
-    brandId: "victron",
-    brandName: "Victron Energy",
-    priceUah: 8200,
-    currency: "UAH",
-    availability: "ON_ORDER",
-    summary: "Надточний MPPT, Bluetooth, європейська якість.",
-    description: "Витискає максимум сонця навіть у похмурий день. Нідерландська інженерія, що служить роками без зайвих танців із бубном.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
-  },
-  {
-    id: "yt_aiko_455",
-    sku: "AIKO-455W-N",
-    title: "Сонячна панель Aiko Solar 455 Вт (N-Type)",
-    categoryId: "energy",
-    brandId: "aiko-solar",
-    brandName: "Aiko Solar",
-    priceUah: 4950,
-    currency: "UAH",
-    availability: "ASK",
-    summary: "ККД понад 22%, технологія ABC, висока надійність.",
-    description: "Елегантна чорна панель, що дає більше кіловатів із кожного метра даху. Сонце працює на вас абсолютно на шару.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
-  },
-  {
-    id: "yt_basip_at07",
-    sku: "BAS-AT07L-BLK",
-    title: "IP-відеодомофон BAS-IP AT-07L (7\")",
-    categoryId: "access",
-    brandId: "bas-ip",
-    brandName: "BAS-IP",
-    priceUah: 11200,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "IPS-дисплей, Android-меню, переадресація на смартфон.",
-    description: "Стильний екран у передпокій: відкриває двері, показує камери двору й дозволяє відповісти кур'єру навіть тоді, коли ви ще їдете додому.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
-  },
-  {
-    id: "yt_arny_kit",
-    sku: "ARN-AVD740-KIT",
-    title: "Комплект домофона ARNY AVD-740 + панель",
-    categoryId: "access",
-    brandId: "arny",
-    brandName: "ARNY",
-    priceUah: 4750,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "7-дюймовий екран, запис фото/відео, металева панель.",
-    description: "Готове рішення «дістав із коробки — поставив — спокійно живеш». Не боїться дощу й непроханих візитерів.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
   },
   {
     id: "yt_mikrotik_hapax2",
     sku: "MTK-HAP-AX2",
     title: "Роутер MikroTik hAP ax² (Wi-Fi 6)",
     categoryId: "network",
+    subCategory: "Маршрутизатори",
     brandId: "mikrotik",
     brandName: "MikroTik",
     priceUah: 4299,
     currency: "UAH",
     availability: "IN_STOCK",
     summary: "Wi-Fi 6, 5×Gigabit LAN, PoE In/Out, RouterOS v7.",
-    description: "Маленький звір із серйозним характером: тягне VPN, роздільні мережі та гігабіт без перегріву й регулярних перезавантажень.",
+    description: "Тягне VPN, роздільні мережі та гігабіт без перегріву.",
+    specs: [
+      { label: "Wi-Fi", value: "Wi-Fi 6 (AX)" },
+      { label: "Порти", value: "5 × 1 Гбіт/с" }
+    ],
     imageUrl: "",
     origin: "CURATED",
     isPublished: true,
     isLinkApproved: false,
     isFeatured: true
-  },
-  {
-    id: "yt_reyee_poe8",
-    sku: "REY-ES209GC-P",
-    title: "PoE-комутатор Ruijie Reyee 8 портів + Uplink",
-    categoryId: "network",
-    brandId: "reyee",
-    brandName: "Reyee",
-    priceUah: 3890,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "Бюджет PoE 120 Вт, хмарне керування, автоперезапуск камер.",
-    description: "Дає камерам і живлення, і інтернет по одному кабелю. Якщо якась камера задумається — сам її акуратно перезавантажить.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
-  },
-  {
-    id: "yt_tplink_ax53",
-    sku: "TPL-ARCHER-AX53",
-    title: "Дводіапазонний Wi-Fi 6 роутер TP-Link Archer AX53",
-    categoryId: "network",
-    brandId: "tp-link",
-    brandName: "TP-Link",
-    priceUah: 2399,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "AX3000, гігабітні порти, OneMesh, захист HomeShield.",
-    description: "Стабільний сигнал для фільмів у 4K, ігор і Zoom-дзвінків, коли всі вдома одночасно сидять онлайн.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
-  },
-  {
-    id: "yt_ajax_fireprotect",
-    sku: "AJX-FIRE2-HEAT",
-    title: "Датчик диму й тепла Ajax FireProtect 2 RB",
-    categoryId: "fire",
-    brandId: "ajax",
-    brandName: "Ajax",
-    priceUah: 2899,
-    currency: "UAH",
-    availability: "IN_STOCK",
-    summary: "Захищена камера диму, сирена 85 дБ, батарея до 7 років.",
-    description: "Ловить реальний дим і різкий стрибок температури, не ображаючись на пару від борщу. Бездротове кріплення за пару хвилин.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
-  },
-  {
-    id: "yt_uprox_mp",
-    sku: "UPX-MP-WIFI-S",
-    title: "Охоронний центр U-Prox MP Wi-Fi",
-    categoryId: "alarm",
-    brandId: "u-prox",
-    brandName: "U-Prox",
-    priceUah: 5200,
-    currency: "UAH",
-    availability: "ON_ORDER",
-    summary: "Українська розробка, Wi-Fi + GSM, керування в додатку.",
-    description: "Зручний і надійний центр охорони для дому, дачі чи невеликого магазину. Гнучкі сценарії та швидке налаштування.",
-    imageUrl: "",
-    origin: "CURATED",
-    isPublished: true,
-    isLinkApproved: false,
-    isFeatured: false
   }
 ];
 
-const PUBLIC_CATEGORY_PATHS = [
-  { id: "video", url: `${BASE_URL}/catalog/videonablyudenie` },
-  { id: "energy", url: `${BASE_URL}/catalog/energetika` },
-  { id: "alarm", url: `${BASE_URL}/catalog/ohrannaya-signalizaciya` },
-  { id: "access", url: `${BASE_URL}/catalog/domofoniya` },
-  { id: "network", url: `${BASE_URL}/catalog/setevoe-oborudovanie` }
-];
-
-function guessBrand(title) {
+function guessBrand(title, brandsList) {
   const low = String(title || "").toLowerCase();
-  for (const b of DEFAULT_BRANDS) {
+  for (const b of brandsList) {
     if (low.includes(b.name.toLowerCase()) || low.includes(b.id.replace(/-/g, " "))) {
       return b;
     }
@@ -548,14 +470,39 @@ function guessBrand(title) {
   return { id: "partner", name: "YaTech", categories: [] };
 }
 
-async function fetchHtml(url) {
+function registerBrand(brandsMap, name, categoryId) {
+  const clean = scrubSupplier(name).slice(0, 48);
+  if (!clean || /^yatech$/i.test(clean)) return { id: "partner", name: "YaTech", categories: [] };
+  const low = clean.toLowerCase();
+  for (const b of brandsMap.values()) {
+    if (b.name.toLowerCase() === low) {
+      if (categoryId && Array.isArray(b.categories) && !b.categories.includes(categoryId)) {
+        b.categories.push(categoryId);
+      }
+      return b;
+    }
+  }
+  const id = slugifyId(clean);
+  const created = {
+    id,
+    name: clean,
+    categories: categoryId ? [categoryId] : [],
+    noteUk: "Партнерський бренд каталогу YaTech",
+    visible: true
+  };
+  brandsMap.set(id, created);
+  return created;
+}
+
+async function fetchHtml(url, timeoutMs = REQUEST_TIMEOUT_MS) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       signal: ctrl.signal,
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; YaTechCatalogSync/1.0; +https://yahalyva.pp.ua)",
+        "User-Agent": USER_AGENT,
+        "Accept-Language": "uk,ru;q=0.9,en;q=0.8",
         Accept: "text/html,application/xhtml+xml"
       }
     });
@@ -568,103 +515,206 @@ async function fetchHtml(url) {
   }
 }
 
-function extractProductsFromHtml(html, categoryId) {
+function parseAvailability(rawAvail, price) {
+  const availStr = String(rawAvail || "").toLowerCase();
+  if (availStr.includes("instock")) return "IN_STOCK";
+  if (availStr.includes("preorder") || availStr.includes("backorder")) return "ON_ORDER";
+  if (availStr.includes("outofstock") || availStr.includes("soldout")) return "OUT_OF_STOCK";
+  return price > 0 ? "IN_STOCK" : "ASK";
+}
+
+function extractProductsFromHtml(html, catDef, brandsMap) {
   const found = [];
   if (!html) return found;
+  const maxItems = Math.min(catDef.limit || MAX_PER_SUBCATEGORY, MAX_PER_SUBCATEGORY);
 
-  // Attempt 1: JSON-LD Product / ItemList blocks (most resilient to CSS changes)
   const ldMatches = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) || [];
   for (const rawBlock of ldMatches) {
     const inner = rawBlock.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "").trim();
     try {
       const parsed = JSON.parse(inner);
-      const list = Array.isArray(parsed)
-        ? parsed
-        : parsed["@type"] === "ItemList" && Array.isArray(parsed.itemListElement)
-          ? parsed.itemListElement.map((x) => x.item || x)
-          : [parsed];
+      let list = [];
+      let subLabel = catDef.label || "";
+      if (Array.isArray(parsed)) {
+        list = parsed;
+      } else if (parsed && parsed["@type"] === "CollectionPage" && parsed.mainEntity) {
+        subLabel = scrubSupplier(decodeHtml(parsed.mainEntity.name || subLabel));
+        if (Array.isArray(parsed.mainEntity.itemListElement)) {
+          list = parsed.mainEntity.itemListElement.map((x) => (x && x.item ? x.item : x));
+        }
+      } else if (parsed && parsed["@type"] === "ItemList" && Array.isArray(parsed.itemListElement)) {
+        list = parsed.itemListElement.map((x) => (x && x.item ? x.item : x));
+      } else if (parsed && parsed["@type"] === "Product") {
+        list = [parsed];
+      }
+
       for (const node of list) {
         if (!node || typeof node !== "object") continue;
         if (node["@type"] !== "Product") continue;
         const title = scrubSupplier(decodeHtml(node.name || ""));
         if (!title || title.length < 4) continue;
-        const brandObj = guessBrand(title + " " + (node.brand && (node.brand.name || node.brand) || ""));
         const offers = Array.isArray(node.offers) ? node.offers[0] : (node.offers || {});
         const rawPrice = Number(String(offers.price || "").replace(/[^\d.]/g, ""));
-        const availStr = String(offers.availability || "").toLowerCase();
-        const availability = availStr.includes("instock")
-          ? "IN_STOCK"
-          : availStr.includes("preorder") || availStr.includes("backorder")
-            ? "ON_ORDER"
-            : rawPrice > 0 ? "IN_STOCK" : "ASK";
+        const sku = scrubSupplier(decodeHtml(offers.sku || node.sku || node.mpn || "")).slice(0, 32);
+        const rawBrand = node.brand && (typeof node.brand === "string" ? node.brand : node.brand.name);
+        const brandObj = rawBrand
+          ? registerBrand(brandsMap, rawBrand, catDef.id)
+          : guessBrand(title, Array.from(brandsMap.values()));
         const imgRaw = Array.isArray(node.image) ? node.image[0] : node.image;
+        const detailUrl = typeof node["@id"] === "string" && /^https:\/\/viatec\.ua\/product\//i.test(node["@id"])
+          ? node["@id"]
+          : "";
+        const stableKey = sku || detailUrl || `${catDef.id}_${title}`;
+
         found.push({
-          id: safePublicId("yt_auto", `${categoryId}_${title}`),
-          sku: scrubSupplier(decodeHtml(node.sku || node.mpn || "")).slice(0, 32),
-          title: title.slice(0, 110),
-          categoryId,
+          id: safePublicId("yt_vt", stableKey),
+          sku,
+          title: title.slice(0, 120),
+          categoryId: catDef.id,
+          subCategory: subLabel.slice(0, 60),
           brandId: brandObj.id,
           brandName: brandObj.name,
           priceUah: Number.isFinite(rawPrice) && rawPrice > 0 ? Math.round(rawPrice) : null,
           currency: "UAH",
-          availability,
-          summary: scrubSupplier(decodeHtml(node.description || "")).slice(0, 180) || "Додано автоматично — очікує перевірки адміністратором.",
-          description: scrubSupplier(decodeHtml(node.description || title)).slice(0, 600),
+          availability: parseAvailability(offers.availability, rawPrice),
+          summary: scrubSupplier(decodeHtml(node.description || "")).slice(0, 180) || subLabel,
+          description: scrubSupplier(decodeHtml(node.description || "")).slice(0, 900),
+          specs: [],
           _rawImageUrl: String(imgRaw || "").trim(),
+          _detailUrl: detailUrl,
           imageUrl: safeImageUrl(imgRaw),
           origin: "AUTO",
-          isPublished: false,      // Hidden draft until admin review by default
-          isLinkApproved: false,   // External link always locked until approved
-          isFeatured: false
+          isPublished: true,       // Visible on storefront with local photo & specs
+          isLinkApproved: false,   // External link strictly locked until admin review
+          isFeatured: found.length === 0 && rawPrice > 0
         });
-        if (found.length >= 12) break;
+        if (found.length >= maxItems) break;
       }
     } catch (_) {}
-  }
-
-  // Attempt 2: Generic data-product / product-title card fallback
-  if (found.length === 0) {
-    const titleRegex = /<a[^>]+class=["'][^"']*(?:product|item)[^"']*(?:title|name)[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi;
-    let m;
-    while ((m = titleRegex.exec(html)) !== null && found.length < 10) {
-      const title = scrubSupplier(decodeHtml(m[1]));
-      if (!title || title.length < 6) continue;
-      const brandObj = guessBrand(title);
-      found.push({
-        id: safePublicId("yt_auto", `${categoryId}_${title}`),
-        sku: "",
-        title: title.slice(0, 110),
-        categoryId,
-        brandId: brandObj.id,
-        brandName: brandObj.name,
-        priceUah: null,
-        currency: "UAH",
-        availability: "ASK",
-        summary: "Нова позиція з автозбору — очікує перевірки адміністратором.",
-        description: `${title}. Перевірте ціну, наявність та опис перед публікацією у вітрині YaTech.`,
-        imageUrl: "",
-        origin: "AUTO",
-        isPublished: false,
-        isLinkApproved: false,
-        isFeatured: false
-      });
-    }
+    if (found.length >= maxItems) break;
   }
 
   return found;
 }
 
-function readPreviousCatalog() {
+function extractProductSpecs(html) {
+  const specs = [];
+  if (!html) return specs;
+  const itemRegex = /<div[^>]*class=["'][^"']*card-tabs__characteristic-content-item[^"']*["'][^>]*>\s*<span[^>]*>([\s\S]*?)<\/span>\s*<span[^>]*>([\s\S]*?)<\/span>/gi;
+  let m;
+  const seen = new Set();
+  while ((m = itemRegex.exec(html)) !== null && specs.length < 16) {
+    const label = scrubSupplier(decodeHtml(m[1])).slice(0, 64);
+    const value = scrubSupplier(decodeHtml(m[2])).slice(0, 140);
+    if (!label || !value) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    specs.push({ label, value });
+  }
+  return specs;
+}
+
+function extractDetailJsonLd(html) {
+  if (!html) return null;
+  const ldMatches = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) || [];
+  for (const rawBlock of ldMatches) {
+    const inner = rawBlock.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "").trim();
+    try {
+      const parsed = JSON.parse(inner);
+      if (parsed && parsed["@type"] === "ItemPage" && parsed.mainEntity) {
+        return parsed.mainEntity;
+      }
+      if (parsed && parsed["@type"] === "Product") return parsed;
+    } catch (_) {}
+  }
+  return null;
+}
+
+async function enrichProductDetail(item, brandsMap) {
+  if (SKIP_DETAILS || !item._detailUrl) return;
+  const html = await fetchHtml(item._detailUrl, DETAIL_TIMEOUT_MS);
+  if (!html) return;
+
+  const specs = extractProductSpecs(html);
+  if (specs.length > 0) {
+    item.specs = specs;
+  }
+
+  const prod = extractDetailJsonLd(html);
+  if (prod) {
+    const rawBrand = prod.brand && (typeof prod.brand === "string" ? prod.brand : prod.brand.name);
+    if (rawBrand) {
+      const b = registerBrand(brandsMap, rawBrand, item.categoryId);
+      if (b && b.id !== "partner") {
+        item.brandId = b.id;
+        item.brandName = b.name;
+      }
+    }
+    const desc = scrubSupplier(decodeHtml(prod.description || ""));
+    if (desc && desc.length > (item.description || "").length) {
+      item.description = desc.slice(0, 900);
+    }
+    const offers = Array.isArray(prod.offers) ? prod.offers[0] : prod.offers;
+    if (offers) {
+      const pVal = Number(String(offers.price || "").replace(/[^\d.]/g, ""));
+      if (Number.isFinite(pVal) && pVal > 0) item.priceUah = Math.round(pVal);
+      item.availability = parseAvailability(offers.availability, pVal || item.priceUah || 0);
+      if (!item.sku && offers.sku) item.sku = scrubSupplier(decodeHtml(offers.sku)).slice(0, 32);
+    }
+  }
+
+  if (specs.length > 0) {
+    const topSpecLine = specs.slice(0, 3).map((s) => `${s.label}: ${s.value}`).join(" • ");
+    if (!item.summary || item.summary === item.subCategory || item.summary.length < 24) {
+      item.summary = topSpecLine.slice(0, 180);
+    }
+    if (!item.description || item.description.length < 40) {
+      item.description = specs.map((s) => `${s.label}: ${s.value}`).join("\n").slice(0, 900);
+    }
+  }
+}
+
+async function readPreviousCatalog() {
   try {
     if (fs.existsSync(OUT_FILE)) {
       const raw = JSON.parse(fs.readFileSync(OUT_FILE, "utf8"));
-      if (raw && Array.isArray(raw.products)) return raw;
+      if (raw && Array.isArray(raw.products) && raw.products.length > 0) return raw;
+    }
+  } catch (_) {}
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(REMOTE_FALLBACK_URL, {
+        signal: ctrl.signal,
+        headers: { "User-Agent": USER_AGENT }
+      });
+      if (res.ok) {
+        const raw = await res.json();
+        if (raw && Array.isArray(raw.products) && raw.products.length > 0) return raw;
+      }
+    } finally {
+      clearTimeout(timer);
     }
   } catch (_) {}
   return null;
 }
 
-function sanitizeCatalog(catalog) {
+function sanitizeSpecs(rawSpecs) {
+  if (!Array.isArray(rawSpecs)) return [];
+  const out = [];
+  for (const s of rawSpecs) {
+    if (!s || typeof s !== "object") continue;
+    const label = scrubSupplier(s.label || "").slice(0, 64);
+    const value = scrubSupplier(s.value || "").slice(0, 140);
+    if (label && value) out.push({ label, value });
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+
+function sanitizeCatalog(catalog, brandsMap) {
   const cleanProducts = [];
   const seen = new Set();
   for (const p of catalog.products || []) {
@@ -678,13 +728,17 @@ function sanitizeCatalog(catalog) {
       sku: scrubSupplier(p.sku || ""),
       title,
       categoryId: p.categoryId || "video",
+      subCategory: scrubSupplier(p.subCategory || "").slice(0, 60),
       brandId: p.brandId || "partner",
       brandName: scrubSupplier(p.brandName || "YaTech") || "YaTech",
       priceUah: typeof p.priceUah === "number" && p.priceUah > 0 ? Math.round(p.priceUah) : null,
       currency: "UAH",
-      availability: ["IN_STOCK", "ON_ORDER", "ASK", "OUT_OF_STOCK"].includes(p.availability) ? p.availability : "ASK",
+      availability: ["IN_STOCK", "ON_ORDER", "ASK", "OUT_OF_STOCK"].includes(p.availability)
+        ? p.availability
+        : "ASK",
       summary: scrubSupplier(p.summary || ""),
       description: scrubSupplier(p.description || ""),
+      specs: sanitizeSpecs(p.specs),
       imageUrl: safeImageUrl(p.imageUrl || "") || categoryFallbackImage(p.categoryId || "video"),
       origin: p.origin === "AUTO" ? "AUTO" : (p.origin === "MANUAL" ? "MANUAL" : "CURATED"),
       isPublished: Boolean(p.isPublished),
@@ -693,34 +747,82 @@ function sanitizeCatalog(catalog) {
     });
     if (cleanProducts.length >= MAX_PRODUCTS) break;
   }
+
+  const brands = Array.from(brandsMap.values())
+    .map((b) => ({
+      id: b.id,
+      name: scrubSupplier(b.name),
+      categories: Array.isArray(b.categories) ? b.categories : [],
+      noteUk: scrubSupplier(b.noteUk || "Партнерський бренд каталогу YaTech"),
+      visible: b.visible !== false
+    }))
+    .filter((b) => b.name && b.id !== "partner")
+    .sort((a, b) => a.name.localeCompare(b.name, "uk"));
+
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     storeName: "YaTech",
     sellerLabel: "YaTech • Партнер YaHalyava",
     updatedAt: new Date().toISOString(),
     syncMode: catalog.syncMode || "CURATED_FALLBACK",
     autoCollectedCount: catalog.autoCollectedCount || 0,
     categories: DEFAULT_CATEGORIES,
-    brands: DEFAULT_BRANDS,
+    brands,
     products: cleanProducts
   };
 }
 
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  const prev = readPreviousCatalog();
-  const autoItems = [];
+  const prev = await readPreviousCatalog();
+  const brandsMap = new Map();
+  for (const b of DEFAULT_BRANDS) {
+    brandsMap.set(b.id, Object.assign({}, b, { categories: [...(b.categories || [])] }));
+  }
 
-  for (const cat of PUBLIC_CATEGORY_PATHS) {
-    const html = await fetchHtml(cat.url);
-    const parsed = extractProductsFromHtml(html, cat.id);
-    for (const item of parsed) {
+  // 1) Fetch all category pages in parallel batches
+  const perCatLists = await mapPool(PUBLIC_CATEGORY_PATHS, CONCURRENCY, async (cat) => {
+    const html = await fetchHtml(`${BASE_URL}/catalog/${cat.slug}`);
+    return extractProductsFromHtml(html, cat, brandsMap);
+  });
+
+  // Deduplicate collected items in round-robin order so every category is balanced
+  const autoItems = [];
+  const seenIds = new Set();
+  const maxListLen = perCatLists.reduce((acc, list) => Math.max(acc, (list && list.length) || 0), 0);
+  for (let round = 0; round < maxListLen && autoItems.length < MAX_PRODUCTS; round++) {
+    for (const list of perCatLists) {
+      if (!list || round >= list.length) continue;
+      const item = list[round];
+      if (!item || seenIds.has(item.id)) continue;
+      seenIds.add(item.id);
+      autoItems.push(item);
+      if (autoItems.length >= MAX_PRODUCTS) break;
+    }
+  }
+
+  // 2) Enrich top batch with real product specs, descriptions & brand metadata
+  if (!SKIP_DETAILS && autoItems.length > 0) {
+    const detailTargets = autoItems.slice(0, MAX_DETAIL_FETCH);
+    await mapPool(detailTargets, CONCURRENCY, async (item) => {
+      await enrichProductDetail(item, brandsMap);
+    });
+  }
+
+  // 3) Download product images locally (zero external supplier leaks)
+  if (!SKIP_IMAGES && autoItems.length > 0) {
+    await mapPool(autoItems, CONCURRENCY, async (item) => {
       if (!item.imageUrl && item._rawImageUrl) {
         const localized = await downloadProductImage(item._rawImageUrl, item.id);
         if (localized) item.imageUrl = localized;
       }
       delete item._rawImageUrl;
-      autoItems.push(item);
+      delete item._detailUrl;
+    });
+  } else {
+    for (const item of autoItems) {
+      delete item._rawImageUrl;
+      delete item._detailUrl;
     }
   }
 
@@ -728,32 +830,40 @@ async function main() {
   let merged = [];
   if (autoItems.length > 0) {
     syncMode = "AUTO_LIVE_MERGED";
-    merged = [...autoItems, ...(prev ? prev.products : []), ...CURATED_PRODUCTS];
-  } else if (prev && prev.products && prev.products.length > 0) {
+    merged = [...autoItems, ...CURATED_PRODUCTS];
+  } else if (prev && Array.isArray(prev.products) && prev.products.length > 0) {
     syncMode = "PREVIOUS_SNAPSHOT_KEPT";
     merged = [...prev.products, ...CURATED_PRODUCTS];
   } else {
     merged = [...CURATED_PRODUCTS];
   }
 
-  const finalCatalog = sanitizeCatalog({
-    products: merged,
-    syncMode,
-    autoCollectedCount: autoItems.length
-  });
+  const finalCatalog = sanitizeCatalog(
+    {
+      products: merged,
+      syncMode,
+      autoCollectedCount: autoItems.length
+    },
+    brandsMap
+  );
 
   // Final hard safety check: ensure zero supplier mentions slip into output JSON
   let jsonText = JSON.stringify(finalCatalog, null, 2);
   jsonText = jsonText
+    .replace(/https?:\/\/(?:www\.)?viatec\.ua[^\s"'<>)]*/gi, "")
     .replace(/viatec\.ua/gi, "YaTech")
     .replace(/\bviatec\b/gi, "YaTech")
     .replace(/віатек|виатек/gi, "YaTech");
 
   fs.writeFileSync(OUT_FILE, jsonText, "utf8");
-  console.log(`[YaTech Sync] Saved ${finalCatalog.products.length} products (${finalCatalog.categories.length} categories, ${finalCatalog.brands.length} brands), auto=${autoItems.length}, mode=${syncMode} -> ${OUT_FILE}`);
+  const withImg = finalCatalog.products.filter((p) => /yatech_[0-9a-f]{12}\./.test(p.imageUrl)).length;
+  const withSpecs = finalCatalog.products.filter((p) => Array.isArray(p.specs) && p.specs.length > 0).length;
+  console.log(
+    `[YaTech Sync] Saved ${finalCatalog.products.length} products (${finalCatalog.categories.length} categories, ${finalCatalog.brands.length} brands), auto=${autoItems.length}, photos=${withImg}, specs=${withSpecs}, mode=${syncMode} -> ${OUT_FILE}`
+  );
 }
 
 main().catch((err) => {
-  console.error("[YaTech Sync] Error (preserving fallback):", err && err.message || err);
+  console.error("[YaTech Sync] Error (preserving fallback):", (err && err.message) || err);
   process.exit(0);
 });

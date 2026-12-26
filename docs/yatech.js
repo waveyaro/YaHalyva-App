@@ -14,7 +14,11 @@
     alarm: "assets/yatech_alarm.jpg",
     access: "assets/yatech_access.jpg",
     network: "assets/yatech_network.jpg",
-    fire: "assets/yatech_alarm.jpg"
+    fire: "assets/yatech_alarm.jpg",
+    mounting: "assets/yatech_network.jpg",
+    tools: "assets/yatech_energy.jpg",
+    thermal: "assets/yatech_video.jpg",
+    home: "assets/yatech_energy.jpg"
   };
 
   const TECH_JOKES = [
@@ -39,8 +43,45 @@
     alarm: "linear-gradient(135deg, #7F1D1D 0%, #FF5722 100%)",
     access: "linear-gradient(135deg, #1E3A8A 0%, #6366F1 100%)",
     network: "linear-gradient(135deg, #134E4A 0%, #14B8A6 100%)",
-    fire: "linear-gradient(135deg, #7C2D12 0%, #EF4444 100%)"
+    fire: "linear-gradient(135deg, #7C2D12 0%, #EF4444 100%)",
+    mounting: "linear-gradient(135deg, #1E293B 0%, #0EA5E9 100%)",
+    tools: "linear-gradient(135deg, #334155 0%, #F97316 100%)",
+    thermal: "linear-gradient(135deg, #172554 0%, #06B6D4 100%)",
+    home: "linear-gradient(135deg, #065F46 0%, #10B981 100%)"
   };
+
+  function isProductStudioPhoto(url) {
+    const s = String(url || "");
+    return /yatech_[0-9a-f]{12}\./i.test(s) || s.startsWith("data:image/") || (/^https?:\/\//i.test(s) && !/viatec/i.test(s));
+  }
+
+  function sanitizeSpecs(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    raw.forEach((s) => {
+      if (!s || typeof s !== "object") return;
+      const label = scrubSupplier(s.label || "").slice(0, 64);
+      const value = scrubSupplier(s.value || "").slice(0, 140);
+      if (label && value && out.length < 18) out.push({ label, value });
+    });
+    return out;
+  }
+
+  function parseSpecsTextarea(text) {
+    const out = [];
+    String(text || "").split(/\r?\n/).forEach((line) => {
+      const idx = line.indexOf(":");
+      if (idx <= 0) return;
+      const label = scrubSupplier(line.slice(0, idx)).slice(0, 64);
+      const value = scrubSupplier(line.slice(idx + 1)).slice(0, 140);
+      if (label && value && out.length < 18) out.push({ label, value });
+    });
+    return out;
+  }
+
+  function specsToTextarea(specs) {
+    return sanitizeSpecs(specs).map((s) => `${s.label}: ${s.value}`).join("\n");
+  }
 
   function scrubSupplier(text) {
     return String(text || "")
@@ -175,7 +216,7 @@
       orderTelegram: "yahalyavaua",
       orderPhone: "",
       orderNote: "Офіційний партнерський підбір YaTech • гарантія та консультація",
-      draftUntilApproved: true
+      draftUntilApproved: false
     };
   }
 
@@ -240,11 +281,15 @@
   let jokeIdx = Math.floor(Math.random() * TECH_JOKES.length);
   let viewMode = "all"; // all | categories | brands | instock
   let selectedCatId = "";
+  let selectedSubCat = "";
   let selectedBrandId = "";
   let searchQuery = "";
+  let visibleLimit = 36;
   let adminSub = "products"; // products | categories | brands
-  let adminProdFilter = "ALL"; // ALL | REVIEW | IN_STOCK | HIDDEN
+  let adminProdFilter = "ALL"; // ALL | REVIEW | IN_STOCK | AUTO | MANUAL | EDITED | HIDDEN
+  let adminCatFilter = "";
   let adminSearch = "";
+  let adminVisibleLimit = 40;
 
   function applyNavVisibility() {
     const enabled = settings.isEnabled !== false;
@@ -325,17 +370,46 @@
     const prodMap = new Map();
     prevProds.forEach((p) => {
       prodMap.set(p.id, Object.assign({}, p, {
+        subCategory: scrubSupplier(p.subCategory || ""),
+        specs: sanitizeSpecs(p.specs),
+        isEditedByAdmin: Boolean(p.isEditedByAdmin),
         imageUrl: resolveProductImage(p)
       }));
     });
     let added = 0;
+    let updated = 0;
     (remote.products || []).forEach((rp) => {
       if (!rp || !rp.title) return;
       const id = String(rp.id || ("yt_" + rp.title.toLowerCase().slice(0, 16)));
       const remoteImg = typeof rp.imageUrl === "string" && !/viatec/i.test(rp.imageUrl) ? rp.imageUrl : "";
+      const remoteSpecs = sanitizeSpecs(rp.specs);
       if (prodMap.has(id)) {
         const cur = prodMap.get(id);
-        if (!cur.imageUrl && remoteImg) cur.imageUrl = remoteImg;
+        if (cur.isEditedByAdmin) {
+          if (!cur.imageUrl && remoteImg) cur.imageUrl = remoteImg;
+          return;
+        }
+        // Auto-refresh price, availability, specs, photo & description for unedited AUTO items
+        if (rp.origin === "AUTO" || cur.origin === "AUTO") {
+          const nextPrice = typeof rp.priceUah === "number" && rp.priceUah > 0 ? Math.round(rp.priceUah) : cur.priceUah;
+          const nextAvail = AVAIL_META[rp.availability] ? rp.availability : cur.availability;
+          const nextImg = isProductStudioPhoto(remoteImg) ? remoteImg : (cur.imageUrl || remoteImg || resolveCategoryImage(rp.categoryId || cur.categoryId));
+          const changed = cur.priceUah !== nextPrice || cur.availability !== nextAvail || cur.imageUrl !== nextImg || (remoteSpecs.length > 0 && (!cur.specs || cur.specs.length === 0));
+          cur.sku = scrubSupplier(rp.sku || cur.sku || "");
+          cur.categoryId = rp.categoryId || cur.categoryId;
+          cur.subCategory = scrubSupplier(rp.subCategory || cur.subCategory || "");
+          cur.brandId = rp.brandId || cur.brandId;
+          cur.brandName = scrubSupplier(rp.brandName || cur.brandName || "YaTech") || "YaTech";
+          cur.priceUah = nextPrice;
+          cur.availability = nextAvail;
+          cur.imageUrl = nextImg;
+          if (remoteSpecs.length > 0) cur.specs = remoteSpecs;
+          if (rp.summary && rp.summary.length > (cur.summary || "").length) cur.summary = scrubSupplier(rp.summary);
+          if (rp.description && rp.description.length > (cur.description || "").length) cur.description = scrubSupplier(rp.description);
+          if (changed) updated += 1;
+        } else if (!cur.imageUrl && remoteImg) {
+          cur.imageUrl = remoteImg;
+        }
         return;
       }
       added += 1;
@@ -344,6 +418,7 @@
         sku: scrubSupplier(rp.sku || ""),
         title: scrubSupplier(rp.title),
         categoryId: rp.categoryId || "video",
+        subCategory: scrubSupplier(rp.subCategory || ""),
         brandId: rp.brandId || "partner",
         brandName: scrubSupplier(rp.brandName || "YaTech") || "YaTech",
         priceUah: typeof rp.priceUah === "number" && rp.priceUah > 0 ? Math.round(rp.priceUah) : null,
@@ -351,28 +426,31 @@
         availability: AVAIL_META[rp.availability] ? rp.availability : "ASK",
         summary: scrubSupplier(rp.summary || ""),
         description: scrubSupplier(rp.description || ""),
+        specs: remoteSpecs,
         imageUrl: remoteImg || resolveCategoryImage(rp.categoryId || "video"),
         videoUrl: "",
         hasLocalVideo: false,
         origin: rp.origin === "AUTO" ? "AUTO" : (rp.origin === "MANUAL" ? "MANUAL" : "CURATED"),
-        isPublished: rp.origin === "AUTO" ? !settings.draftUntilApproved : Boolean(rp.isPublished),
+        isEditedByAdmin: false,
+        isPublished: rp.origin === "AUTO" ? (!settings.draftUntilApproved && rp.isPublished !== false) : Boolean(rp.isPublished),
         isLinkApproved: Boolean(rp.isLinkApproved),
         isFeatured: Boolean(rp.isFeatured)
       });
     });
 
     catalog = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       storeName: "YaTech",
       sellerLabel: "YaTech • Партнер YaHalyava",
       updatedAt: remote.updatedAt || new Date().toISOString(),
       syncMode: remote.syncMode || "SYNCED",
+      autoCollectedCount: Number(remote.autoCollectedCount) || 0,
       categories: Array.from(catMap.values()).sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99)),
       brands: Array.from(brandMap.values()),
       products: Array.from(prodMap.values())
     };
     persistCatalog();
-    return added;
+    return { added, updated };
   }
 
   async function syncCatalog(manual, onDone) {
@@ -383,9 +461,11 @@
       const res = await fetch(`${FEED_URL}?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      const added = mergeRemoteCatalog(data);
-      lastSyncNote = added > 0
-        ? `Оновлено: додано ${added} нових позицій`
+      const diff = mergeRemoteCatalog(data);
+      const added = diff && typeof diff === "object" ? diff.added : Number(diff || 0);
+      const updated = diff && typeof diff === "object" ? diff.updated : 0;
+      lastSyncNote = (added > 0 || updated > 0)
+        ? `Оновлено: +${added} нових, ${updated} актуалізовано (всього ${catalog.products.length})`
         : `Каталог актуальний (${catalog.products.length} товарів, ${catalog.brands.length} брендів)`;
       if (typeof onDone === "function") onDone(true, lastSyncNote);
     } catch (_) {
@@ -439,10 +519,13 @@
     const cat = getCategory(product.categoryId);
     const av = AVAIL_META[product.availability] || AVAIL_META.ASK;
     const imgUrl = resolveProductImage(product);
+    const studioFit = isProductStudioPhoto(imgUrl);
     const hasVideo = Boolean(product.hasLocalVideo || product.videoUrl);
+    const specsList = sanitizeSpecs(product.specs);
     const mediaHtml = `
-      <div id="ytDetailMediaBox" style="position:relative;width:100%;border-radius:14px;overflow:hidden;background:#111827;">
-        <img id="ytDetailPoster" src="${esc(imgUrl)}" alt="${esc(product.title)}" style="width:100%;height:220px;object-fit:cover;display:block;background:#f3f4f6;" onerror="this.onerror=null;this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
+      <div id="ytDetailMediaBox" style="position:relative;width:100%;border-radius:14px;overflow:hidden;background:${studioFit ? "#FFFFFF" : "#111827"};border:${studioFit ? "1px solid rgba(15,23,42,0.08)" : "none"};">
+        <img id="ytDetailPoster" src="${esc(imgUrl)}" alt="${esc(product.title)}" style="width:100%;height:240px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "10px" : "0"};box-sizing:border-box;display:block;background:${studioFit ? "#FFFFFF" : "#f3f4f6"};" onerror="this.onerror=null;this.style.objectFit='cover';this.style.padding='0';this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
+        <img class="yh-logo-wm-stamp" src="assets/yahalyava-badge-wm.png" alt="" aria-hidden="true" style="position:absolute;left:10px;bottom:10px;width:44px;height:44px;object-fit:contain;opacity:0.46;pointer-events:none;" />
         ${hasVideo ? `<div id="ytVideoHolder" style="display:none;background:#000;"><video id="ytDetailVideo" controls playsinline preload="metadata" style="width:100%;max-height:300px;display:block;"></video></div>` : ""}
       </div>
     `;
@@ -461,11 +544,26 @@
     const statusBadge = !product.isPublished
       ? `<span style="font-size:0.78em;font-weight:700;padding:3px 9px;border-radius:99px;background:#64748B26;color:#475569;">Приховано / Чернетка</span>`
       : "";
+    const specsHtml = specsList.length > 0
+      ? `
+        <div style="margin:10px 0 12px;border:1px solid var(--outline,rgba(15,23,42,0.12));border-radius:12px;overflow:hidden;">
+          <div style="padding:8px 12px;font-weight:800;font-size:0.9em;background:rgba(15,23,42,0.04);">Характеристики</div>
+          <div style="padding:4px 12px 8px;">
+            ${specsList.map((s) => `
+              <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed rgba(100,116,139,0.3);font-size:0.86em;">
+                <span style="color:var(--text-muted);flex:0 0 44%;">${esc(s.label)}</span>
+                <span style="font-weight:600;text-align:right;flex:1;">${esc(s.value)}</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `
+      : "";
 
     const bodyHtml = `
       ${mediaHtml}
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;">
-        <span style="font-size:0.86em;font-weight:700;color:var(--primary,#FF5722);">${esc(product.brandName)} • ${esc(cat ? cat.nameUk : "YaTech")}</span>
+        <span style="font-size:0.86em;font-weight:700;color:var(--primary,#FF5722);">${esc(product.brandName)} • ${esc(cat ? cat.nameUk : "YaTech")}${product.subCategory ? ` • ${esc(product.subCategory)}` : ""}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${statusBadge}
           <span style="font-size:0.8em;font-weight:700;padding:4px 10px;border-radius:99px;background:${av.color}1F;color:${av.color};">${esc(av.label)}</span>
@@ -475,7 +573,8 @@
       <div style="font-size:1.35em;font-weight:800;margin-bottom:4px;">${esc(priceLabel)}</div>
       <div style="font-size:0.84em;color:var(--text-muted);margin-bottom:10px;">${esc(av.fun)}</div>
       ${product.summary ? `<p style="margin:0 0 8px;font-weight:600;white-space:pre-line;">${esc(product.summary)}</p>` : ""}
-      ${product.description ? `<p style="margin:0 0 12px;color:var(--text-muted);line-height:1.45;white-space:pre-line;">${esc(product.description)}</p>` : ""}
+      ${product.description ? `<p style="margin:0 0 10px;color:var(--text-muted);line-height:1.45;white-space:pre-line;">${esc(product.description)}</p>` : ""}
+      ${specsHtml}
       <div style="font-size:0.82em;padding:8px 10px;border-radius:10px;background:rgba(0,137,123,0.09);margin-bottom:12px;">
         ${esc(settings.orderNote || "Офіційний партнерський підбір YaTech")}
       </div>
@@ -526,28 +625,31 @@
     const av = AVAIL_META[product.availability] || AVAIL_META.ASK;
     const grad = CAT_GRADIENTS[product.categoryId] || CAT_GRADIENTS.video;
     const imgUrl = resolveProductImage(product);
+    const studioFit = isProductStudioPhoto(imgUrl);
     const hasVideo = Boolean(product.hasLocalVideo || product.videoUrl);
+    const specsCount = sanitizeSpecs(product.specs).length;
     const card = document.createElement("article");
     card.className = "deal-card focusable";
     card.tabIndex = 0;
     card.style.cursor = "pointer";
     card.innerHTML = `
-      <div class="deal-visual" style="background:${grad};position:relative;height:152px;overflow:hidden;">
-        <img src="${esc(imgUrl)}" alt="${esc(product.title)}" loading="lazy" style="width:100%;height:152px;object-fit:cover;display:block;background:#f3f4f6;" onerror="this.onerror=null;this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
+      <div class="deal-visual" style="background:${studioFit ? "#FFFFFF" : grad};position:relative;height:164px;overflow:hidden;border-bottom:1px solid rgba(15,23,42,0.06);">
+        <img src="${esc(imgUrl)}" alt="${esc(product.title)}" loading="lazy" style="width:100%;height:164px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "8px" : "0"};box-sizing:border-box;display:block;background:${studioFit ? "#FFFFFF" : "#f3f4f6"};" onerror="this.onerror=null;this.style.objectFit='cover';this.style.padding='0';this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
+        <img class="yh-logo-wm-stamp" src="assets/yahalyava-badge-wm.png" alt="" aria-hidden="true" style="position:absolute;left:7px;bottom:7px;width:34px;height:34px;object-fit:contain;opacity:0.42;pointer-events:none;" />
         ${product.isFeatured ? `<span style="position:absolute;top:8px;left:8px;background:#FFB300;color:#1F1600;font-size:0.72em;font-weight:800;padding:3px 8px;border-radius:99px;">ТОП</span>` : ""}
-        ${hasVideo ? `<span style="position:absolute;bottom:8px;left:8px;background:rgba(15,23,42,0.82);color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">▶ Відео</span>` : ""}
-        <span style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.68);color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">${esc(av.label)}</span>
+        ${hasVideo ? `<span style="position:absolute;bottom:8px;right:8px;background:rgba(15,23,42,0.82);color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">▶ Відео</span>` : ""}
+        <span style="position:absolute;top:8px;right:8px;background:${av.color};color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">${esc(av.label)}</span>
       </div>
       <div class="deal-body">
         <div class="deal-brand-row" style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:0.78em;color:var(--text-muted);">
-          <span><strong>${esc(product.brandName)}</strong> • ${esc(cat ? cat.nameUk : "YaTech")}</span>
+          <span><strong>${esc(product.brandName)}</strong> • ${esc(product.subCategory || (cat ? cat.nameUk : "YaTech"))}</span>
           ${product.sku ? `<span style="opacity:0.75;">${esc(product.sku)}</span>` : ""}
         </div>
         <h3 class="deal-title" style="margin:6px 0 4px;">${esc(product.title)}</h3>
         <p class="deal-summary" style="margin:0 0 8px;">${esc(product.summary || av.fun)}</p>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;">
           <strong style="font-size:1.06em;color:var(--primary,#FF5722);">${esc(formatPrice(product.priceUah))}</strong>
-          <span style="font-size:0.8em;font-weight:700;color:#00897B;">Детальніше →</span>
+          <span style="font-size:0.8em;font-weight:700;color:#00897B;">${specsCount > 0 ? `Хар-ки (${specsCount}) →` : "Детальніше →"}</span>
         </div>
       </div>
     `;
@@ -573,55 +675,69 @@
     const publicProds = (catalog.products || []).filter((p) => p.isPublished !== false);
     const q = searchQuery.trim().toLowerCase();
 
+    const subCatsForActive = selectedCatId
+      ? Array.from(new Set(publicProds.filter((p) => p.categoryId === selectedCatId && p.subCategory).map((p) => p.subCategory)))
+      : [];
+
     const filtered = publicProds.filter((p) => {
       if (viewMode === "instock" && p.availability !== "IN_STOCK") return false;
       if (selectedCatId && p.categoryId !== selectedCatId) return false;
+      if (selectedSubCat && p.subCategory !== selectedSubCat) return false;
       if (selectedBrandId && p.brandId !== selectedBrandId) return false;
       if (!q) return true;
-      const hay = `${p.title} ${p.sku} ${p.brandName} ${p.summary} ${p.description} ${(getCategory(p.categoryId)?.nameUk || "")}`.toLowerCase();
+      const hay = `${p.title} ${p.sku} ${p.brandName} ${p.subCategory || ""} ${p.summary} ${p.description} ${(getCategory(p.categoryId)?.nameUk || "")}`.toLowerCase();
       return hay.includes(q);
     });
 
     const activeCat = selectedCatId ? getCategory(selectedCatId) : null;
     const activeBrand = selectedBrandId ? getBrand(selectedBrandId) : null;
     const isAdmin = Boolean(ctx && ctx.state && ctx.state.isAdminUnlocked);
+    const updatedShort = catalog.updatedAt ? new Date(catalog.updatedAt).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 
     container.innerHTML = `
       <div class="cabinet-card" style="margin-bottom:14px;background:linear-gradient(135deg, rgba(255,87,34,0.12) 0%, rgba(0,137,123,0.12) 100%);border-color:rgba(255,87,34,0.35);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
           <div>
-            <div style="display:inline-flex;align-items:center;gap:6px;background:#FF5722;color:#fff;font-size:0.75em;font-weight:800;padding:3px 10px;border-radius:99px;margin-bottom:6px;">YaTech • ВІТРИНА ТЕХНІКИ</div>
+            <div style="display:inline-flex;align-items:center;gap:6px;background:#FF5722;color:#fff;font-size:0.75em;font-weight:800;padding:3px 10px;border-radius:99px;margin-bottom:6px;">YaTech • КАТАЛОГ ТЕХНІКИ</div>
             <h2 style="margin:0 0 4px;">YaTech — каталог і бренди</h2>
             <p style="margin:0;color:var(--text-muted);font-size:0.93em;">${esc(TECH_JOKES[jokeIdx % TECH_JOKES.length])}</p>
           </div>
-          <span class="deal-count-pill">${publicProds.length} товарів • ${visibleBrands.length} брендів</span>
+          <span class="deal-count-pill">${publicProds.length} товарів • ${visibleCats.length} категорій • ${visibleBrands.length} брендів</span>
         </div>
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-top:12px;">
           <button class="secondary-btn focusable" id="ytNextJokeBtn" type="button">Ще жарт</button>
           <button class="secondary-btn focusable" id="ytSyncBtn" type="button">Оновити</button>
           ${isAdmin ? `<button class="primary-btn focusable" id="ytOpenAdminBtn" type="button">Керувати YaTech</button>` : ""}
         </div>
-        ${lastSyncNote ? `<div style="margin-top:8px;font-size:0.82em;color:var(--text-muted);">${esc(lastSyncNote)}</div>` : ""}
+        ${(lastSyncNote || updatedShort) ? `<div style="margin-top:8px;font-size:0.82em;color:var(--text-muted);">${esc(lastSyncNote || ("Автооновлення: " + updatedShort))}</div>` : ""}
       </div>
 
       <div class="search-box" style="margin-bottom:10px;">
         <span class="search-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
         </span>
-        <input type="search" id="ytSearchInput" class="focusable" value="${esc(searchQuery)}" placeholder="Пошук техніки, моделі, SKU або бренду..." autocomplete="off" />
+        <input type="search" id="ytSearchInput" class="focusable" value="${esc(searchQuery)}" placeholder="Пошук техніки, моделі, SKU, підкатегорії або бренду..." autocomplete="off" />
         ${searchQuery ? `<button class="clear-search-btn focusable" id="ytClearSearchBtn" type="button" aria-label="Очистити">×</button>` : ""}
       </div>
 
-      <div class="category-chips" style="margin-bottom:12px;">
+      <div class="category-chips" style="margin-bottom:10px;">
         <button class="cat-chip focusable ${viewMode === "all" && !selectedCatId && !selectedBrandId ? "is-active" : ""}" data-yt-mode="all" type="button">Усі (${publicProds.length})</button>
         <button class="cat-chip focusable ${viewMode === "categories" ? "is-active" : ""}" data-yt-mode="categories" type="button">Категорії (${visibleCats.length})</button>
         <button class="cat-chip focusable ${viewMode === "brands" ? "is-active" : ""}" data-yt-mode="brands" type="button">Бренди (${visibleBrands.length})</button>
         <button class="cat-chip focusable ${viewMode === "instock" ? "is-active" : ""}" data-yt-mode="instock" type="button">В наявності</button>
       </div>
 
-      ${(activeCat || activeBrand) ? `
+      ${subCatsForActive.length > 1 ? `
+        <div class="category-chips" style="margin-bottom:10px;">
+          <button class="cat-chip focusable ${!selectedSubCat ? "is-active" : ""}" data-yt-subcat="" type="button">Усі підрозділи</button>
+          ${subCatsForActive.map((sc) => `<button class="cat-chip focusable ${selectedSubCat === sc ? "is-active" : ""}" data-yt-subcat="${esc(sc)}" type="button">${esc(sc)}</button>`).join("")}
+        </div>
+      ` : ""}
+
+      ${(activeCat || activeBrand || selectedSubCat) ? `
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;">
           ${activeCat ? `<span class="deal-count-pill">${esc(activeCat.nameUk)}</span>` : ""}
+          ${selectedSubCat ? `<span class="deal-count-pill">${esc(selectedSubCat)}</span>` : ""}
           ${activeBrand ? `<span class="deal-count-pill">${esc(activeBrand.name)}</span>` : ""}
           <button class="secondary-btn focusable" id="ytResetFilterBtn" type="button">× Скинути фільтри</button>
         </div>
@@ -653,7 +769,9 @@
         `;
         btn.addEventListener("click", () => {
           selectedCatId = c.id;
+          selectedSubCat = "";
           selectedBrandId = "";
+          visibleLimit = 36;
           viewMode = "all";
           renderStorefront(container, ctx);
         });
@@ -679,6 +797,8 @@
         btn.addEventListener("click", () => {
           selectedBrandId = b.id;
           selectedCatId = "";
+          selectedSubCat = "";
+          visibleLimit = 36;
           viewMode = "all";
           renderStorefront(container, ctx);
         });
@@ -697,15 +817,27 @@
         mainArea.querySelector("#ytEmptyResetBtn")?.addEventListener("click", () => {
           searchQuery = "";
           selectedCatId = "";
+          selectedSubCat = "";
           selectedBrandId = "";
+          visibleLimit = 36;
           viewMode = "all";
           renderStorefront(container, ctx);
         });
       } else {
         const grid = document.createElement("div");
         grid.className = "deals-grid";
-        filtered.forEach((p) => grid.appendChild(createProductCard(p, ctx)));
+        filtered.slice(0, visibleLimit).forEach((p) => grid.appendChild(createProductCard(p, ctx)));
         mainArea.appendChild(grid);
+        if (filtered.length > visibleLimit) {
+          const moreWrap = document.createElement("div");
+          moreWrap.style.cssText = "text-align:center;margin-top:14px;";
+          moreWrap.innerHTML = `<button class="secondary-btn focusable" id="ytLoadMoreBtn" type="button">Показати ще (${filtered.length - visibleLimit})</button>`;
+          mainArea.appendChild(moreWrap);
+          moreWrap.querySelector("#ytLoadMoreBtn")?.addEventListener("click", () => {
+            visibleLimit += 36;
+            renderStorefront(container, ctx);
+          });
+        }
       }
     }
 
@@ -727,24 +859,36 @@
     });
     container.querySelector("#ytSearchInput")?.addEventListener("input", (e) => {
       searchQuery = e.target.value;
+      visibleLimit = 36;
       renderStorefront(container, ctx);
       const inp = container.querySelector("#ytSearchInput");
       if (inp) { inp.focus(); inp.setSelectionRange(searchQuery.length, searchQuery.length); }
     });
     container.querySelector("#ytClearSearchBtn")?.addEventListener("click", () => {
       searchQuery = "";
+      visibleLimit = 36;
       renderStorefront(container, ctx);
     });
     container.querySelector("#ytResetFilterBtn")?.addEventListener("click", () => {
       selectedCatId = "";
+      selectedSubCat = "";
       selectedBrandId = "";
+      visibleLimit = 36;
       renderStorefront(container, ctx);
+    });
+    container.querySelectorAll("[data-yt-subcat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedSubCat = btn.dataset.ytSubcat || "";
+        visibleLimit = 36;
+        renderStorefront(container, ctx);
+      });
     });
     container.querySelectorAll("[data-yt-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         viewMode = btn.dataset.ytMode;
-        if (viewMode === "categories") { selectedCatId = ""; selectedBrandId = ""; }
-        if (viewMode === "brands") { selectedBrandId = ""; selectedCatId = ""; }
+        visibleLimit = 36;
+        if (viewMode === "categories") { selectedCatId = ""; selectedSubCat = ""; selectedBrandId = ""; }
+        if (viewMode === "brands") { selectedBrandId = ""; selectedCatId = ""; selectedSubCat = ""; }
         renderStorefront(container, ctx);
       });
     });
@@ -805,14 +949,19 @@
           <label class="field-lbl">Категорія
             <select class="form-input" name="categoryId" id="ytCatSelect">${catOpts}</select>
           </label>
-          <label class="field-lbl">Бренд зі списку
-            <select class="form-input" name="brandId" id="ytBrandSelect">${brandOpts}</select>
+          <label class="field-lbl">Підкатегорія (необов'язково)
+            <input class="form-input" name="subCategory" id="ytSubCatInput" value="${esc(p.subCategory || "")}" placeholder="Наприклад: Камери, Інвертори, Термінали" />
           </label>
         </div>
 
-        <label class="field-lbl">Або впишіть інший бренд (автоматично додасться у список брендів)
-          <input class="form-input" name="customBrand" id="ytCustomBrand" placeholder="Наприклад: Anker, Ubiquiti, Bosch..." />
-        </label>
+        <div class="yt-form-grid-2">
+          <label class="field-lbl">Бренд зі списку
+            <select class="form-input" name="brandId" id="ytBrandSelect">${brandOpts}</select>
+          </label>
+          <label class="field-lbl">Або впишіть інший бренд (додасться)
+            <input class="form-input" name="customBrand" id="ytCustomBrand" placeholder="Наприклад: Anker, Ubiquiti, Bosch..." />
+          </label>
+        </div>
 
         <div class="yt-form-grid-3">
           <label class="field-lbl">Базова ціна (грн)
@@ -835,7 +984,7 @@
           <div style="font-weight:700;font-size:0.92em;">Фото або відео товару (з ПК / смартфона)</div>
           <div class="yt-media-grid">
             <div>
-              <img id="ytImgPreview" src="${esc(resolveProductImage(p))}" alt="Preview" style="width:100%;height:190px;object-fit:cover;border-radius:10px;display:block;background:#e5e7eb;" onerror="this.style.display='none';" />
+              <img id="ytImgPreview" src="${esc(resolveProductImage(p))}" alt="Preview" style="width:100%;height:190px;object-fit:contain;border-radius:10px;display:block;background:#FFFFFF;padding:6px;box-sizing:border-box;" onerror="this.style.display='none';" />
               <video id="ytVidPreview" controls playsinline style="width:100%;max-height:200px;border-radius:10px;display:none;background:#000;margin-top:8px;"></video>
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;">
@@ -863,8 +1012,13 @@
         </label>
 
         <label class="field-lbl">
-          <span class="field-lbl-row"><span>Детальний опис / характеристики</span><span class="field-char-count" id="ytDescCount">${String(p.description || "").length} симв.</span></span>
-          <textarea class="form-input yt-desc-textarea" name="description" id="ytDescInput" rows="8" placeholder="Детальний опис товару, комплектація, характеристики...">${esc(p.description || "")}</textarea>
+          <span class="field-lbl-row"><span>Детальний опис</span><span class="field-char-count" id="ytDescCount">${String(p.description || "").length} симв.</span></span>
+          <textarea class="form-input yt-desc-textarea" name="description" id="ytDescInput" rows="5" placeholder="Детальний опис товару, комплектація...">${esc(p.description || "")}</textarea>
+        </label>
+
+        <label class="field-lbl">
+          <span>Характеристики (по одній на рядок у форматі «Назва: Значення»)</span>
+          <textarea class="form-input" name="specsText" id="ytSpecsInput" rows="6" placeholder="Клас захисту: IP66&#10;Живлення: 12В DC&#10;Гарантія: 24 міс.">${esc(specsToTextarea(p.specs))}</textarea>
         </label>
 
         <div class="yt-flags-row">
@@ -1071,6 +1225,7 @@
         sku: scrubSupplier(fd.get("sku")),
         title,
         categoryId: catId,
+        subCategory: scrubSupplier(fd.get("subCategory") || ""),
         brandId,
         brandName: brandObj ? brandObj.name : "YaTech",
         priceUah: Number.isFinite(rawPrice) && rawPrice > 0 ? Math.round(rawPrice) : null,
@@ -1078,10 +1233,12 @@
         availability: String(fd.get("availability") || "ASK"),
         summary: scrubSupplier(fd.get("summary")),
         description: scrubSupplier(fd.get("description")),
+        specs: parseSpecsTextarea(fd.get("specsText") || ""),
         imageUrl: finalImageUrl,
         videoUrl: /^https?:\/\//i.test(rawVidInput) && !/viatec/i.test(rawVidInput) ? rawVidInput : "",
         hasLocalVideo,
         origin: isNew ? "MANUAL" : p.origin,
+        isEditedByAdmin: true,
         isPublished: fd.get("isPublished") === "on",
         isLinkApproved: fd.get("isLinkApproved") === "on",
         isFeatured: fd.get("isFeatured") === "on"
@@ -1164,14 +1321,22 @@
     const reviewCount = catalog.products.filter((p) => !p.isPublished || !p.isLinkApproved).length;
     const inStockCount = catalog.products.filter((p) => p.availability === "IN_STOCK").length;
     const hiddenCount = catalog.products.filter((p) => !p.isPublished).length;
+    const autoCount = catalog.products.filter((p) => p.origin === "AUTO").length;
+    const manualCount = catalog.products.filter((p) => p.origin === "MANUAL").length;
+    const editedCount = catalog.products.filter((p) => Boolean(p.isEditedByAdmin)).length;
+    const updatedShort = catalog.updatedAt ? new Date(catalog.updatedAt).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 
     const q = adminSearch.trim().toLowerCase();
     const list = catalog.products.filter((p) => {
+      if (adminCatFilter && p.categoryId !== adminCatFilter) return false;
       if (adminProdFilter === "REVIEW" && p.isPublished && p.isLinkApproved) return false;
       if (adminProdFilter === "IN_STOCK" && p.availability !== "IN_STOCK") return false;
+      if (adminProdFilter === "AUTO" && p.origin !== "AUTO") return false;
+      if (adminProdFilter === "MANUAL" && p.origin !== "MANUAL") return false;
+      if (adminProdFilter === "EDITED" && !p.isEditedByAdmin) return false;
       if (adminProdFilter === "HIDDEN" && p.isPublished) return false;
       if (!q) return true;
-      return `${p.title} ${p.sku} ${p.brandName}`.toLowerCase().includes(q);
+      return `${p.title} ${p.sku} ${p.brandName} ${p.subCategory || ""}`.toLowerCase().includes(q);
     });
 
     panel.innerHTML = `
@@ -1179,8 +1344,8 @@
         <h3 style="margin:0 0 8px;">Керування вітриною YaTech</h3>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px;">
           <div class="stat-pill"><strong>${total}</strong><small>Товарів</small></div>
+          <div class="stat-pill"><strong>${autoCount}</strong><small>Автозбір</small></div>
           <div class="stat-pill"><strong>${catalog.brands.length}</strong><small>Брендів</small></div>
-          <div class="stat-pill"><strong>${catalog.categories.length}</strong><small>Категорій</small></div>
           <div class="stat-pill"><strong>${reviewCount}</strong><small>На перевірці</small></div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:10px;">
@@ -1191,7 +1356,7 @@
             <input type="checkbox" id="ytSetShowPrices" ${settings.showPrices !== false ? "checked" : ""} /> Показувати ціни
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px;">
-            <input type="checkbox" id="ytSetDraftAuto" ${settings.draftUntilApproved !== false ? "checked" : ""} /> Автозбір у чернетку
+            <input type="checkbox" id="ytSetDraftAuto" ${settings.draftUntilApproved === true ? "checked" : ""} /> Автозбір у чернетку
           </label>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px;">
@@ -1210,7 +1375,7 @@
           <button class="secondary-btn focusable" id="ytAdminSyncBtn" type="button">Оновити каталог зараз</button>
           <button class="secondary-btn focusable" id="ytApproveAllBtn" type="button">✓ Схвалити всі товари</button>
         </div>
-        ${lastSyncNote ? `<div style="margin-top:8px;font-size:0.82em;color:var(--text-muted);">${esc(lastSyncNote)}</div>` : ""}
+        ${(lastSyncNote || updatedShort) ? `<div style="margin-top:8px;font-size:0.82em;color:var(--text-muted);">${esc(lastSyncNote || ("Останнє оновлення: " + updatedShort + " • режим: " + (catalog.syncMode || "SYNCED")))}</div>` : ""}
       </div>
 
       <div class="category-chips" style="margin-bottom:10px;">
@@ -1255,48 +1420,64 @@
 
     const sub = panel.querySelector("#ytAdminSubArea");
     if (adminSub === "products") {
+      const catFilterOpts = `<option value="">Усі категорії (${catalog.categories.length})</option>` +
+        (catalog.categories || []).map((c) => `<option value="${esc(c.id)}" ${adminCatFilter === c.id ? "selected" : ""}>${esc(c.nameUk)}</option>`).join("");
       sub.innerHTML = `
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;">
           <button class="primary-btn focusable" id="ytAddProdBtn" type="button">+ Додати товар</button>
-          <input class="form-input" id="ytAdminSearch" value="${esc(adminSearch)}" placeholder="Пошук за назвою, SKU, брендом..." style="flex:1 1 240px;min-width:200px;" />
+          <select class="form-input" id="ytAdminCatFilter" style="flex:0 1 220px;min-width:170px;">${catFilterOpts}</select>
+          <input class="form-input" id="ytAdminSearch" value="${esc(adminSearch)}" placeholder="Пошук за назвою, SKU, брендом, підрозділом..." style="flex:1 1 240px;min-width:200px;" />
         </div>
         <div class="category-chips" style="margin-bottom:10px;">
           <button class="cat-chip focusable ${adminProdFilter === "ALL" ? "is-active" : ""}" data-yt-pf="ALL" type="button">Усі (${total})</button>
           <button class="cat-chip focusable ${adminProdFilter === "REVIEW" ? "is-active" : ""}" data-yt-pf="REVIEW" type="button">На перевірці (${reviewCount})</button>
           <button class="cat-chip focusable ${adminProdFilter === "IN_STOCK" ? "is-active" : ""}" data-yt-pf="IN_STOCK" type="button">В наявності (${inStockCount})</button>
+          <button class="cat-chip focusable ${adminProdFilter === "AUTO" ? "is-active" : ""}" data-yt-pf="AUTO" type="button">Авто (${autoCount})</button>
+          <button class="cat-chip focusable ${adminProdFilter === "EDITED" ? "is-active" : ""}" data-yt-pf="EDITED" type="button">Редаговані (${editedCount})</button>
+          <button class="cat-chip focusable ${adminProdFilter === "MANUAL" ? "is-active" : ""}" data-yt-pf="MANUAL" type="button">Ручні (${manualCount})</button>
           <button class="cat-chip focusable ${adminProdFilter === "HIDDEN" ? "is-active" : ""}" data-yt-pf="HIDDEN" type="button">Приховані (${hiddenCount})</button>
         </div>
         <div id="ytAdminList" style="display:flex;flex-direction:column;gap:8px;"></div>
       `;
       sub.querySelector("#ytAddProdBtn")?.addEventListener("click", () => openProductEditor(null, ctx, () => renderAdminTab(panel, ctx)));
+      sub.querySelector("#ytAdminCatFilter")?.addEventListener("change", (e) => {
+        adminCatFilter = e.target.value || "";
+        adminVisibleLimit = 40;
+        renderAdminTab(panel, ctx);
+      });
       sub.querySelector("#ytAdminSearch")?.addEventListener("input", (e) => {
         adminSearch = e.target.value;
+        adminVisibleLimit = 40;
         renderAdminTab(panel, ctx);
         const inp = panel.querySelector("#ytAdminSearch");
         if (inp) { inp.focus(); inp.setSelectionRange(adminSearch.length, adminSearch.length); }
       });
       sub.querySelectorAll("[data-yt-pf]").forEach((b) => {
-        b.addEventListener("click", () => { adminProdFilter = b.dataset.ytPf; renderAdminTab(panel, ctx); });
+        b.addEventListener("click", () => { adminProdFilter = b.dataset.ytPf; adminVisibleLimit = 40; renderAdminTab(panel, ctx); });
       });
 
       const listEl = sub.querySelector("#ytAdminList");
-      list.forEach((p) => {
+      list.slice(0, adminVisibleLimit).forEach((p) => {
         const imgUrl = resolveProductImage(p);
+        const studioFit = isProductStudioPhoto(imgUrl);
+        const specCount = sanitizeSpecs(p.specs).length;
         const row = document.createElement("div");
         row.className = "cabinet-card";
         row.style.cssText = "padding:10px 12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;";
         row.innerHTML = `
           <div style="display:flex;align-items:center;gap:10px;flex:1 1 260px;min-width:220px;">
-            <img src="${esc(imgUrl)}" alt="" style="width:56px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0;background:#f3f4f6;" onerror="this.onerror=null;this.src='${esc(resolveCategoryImage(p.categoryId))}';" />
+            <img src="${esc(imgUrl)}" alt="" style="width:58px;height:48px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "3px" : "0"};box-sizing:border-box;border-radius:8px;flex-shrink:0;background:#FFFFFF;border:1px solid rgba(15,23,42,0.08);" onerror="this.onerror=null;this.style.objectFit='cover';this.src='${esc(resolveCategoryImage(p.categoryId))}';" />
             <div style="min-width:0;">
               <div style="font-weight:700;line-height:1.25;">${esc(p.title)}</div>
               <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;align-items:center;">
                 <span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:${p.isPublished ? "#00897B1F" : "#64748B22"};color:${p.isPublished ? "#00796B" : "#475569"};">${p.isPublished ? "Увімк." : "Прихов."}</span>
                 <span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:${p.isLinkApproved ? "#00897B1F" : "#F59E0B26"};color:${p.isLinkApproved ? "#00796B" : "#B45309"};">${p.isLinkApproved ? "✓ Перевірено" : "На перевірці"}</span>
+                ${p.isEditedByAdmin ? `<span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:#3B82F61F;color:#1D4ED8;">Змінено адміном</span>` : ""}
+                ${specCount > 0 ? `<span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:#0F172A12;color:#334155;">${specCount} хар-к</span>` : ""}
                 ${(p.hasLocalVideo || p.videoUrl) ? `<span style="font-size:0.74em;font-weight:700;padding:2px 7px;border-radius:99px;background:#0F172A1A;color:#0F172A;">▶ Відео</span>` : ""}
               </div>
               <div style="font-size:0.79em;color:var(--text-muted);margin-top:2px;">
-                ${esc(p.brandName)} • ${esc(formatPrice(p.priceUah))} • ${p.origin === "AUTO" ? "Авто" : p.origin === "MANUAL" ? "Ручний" : "Базовий"}
+                ${esc(p.brandName)}${p.subCategory ? ` • ${esc(p.subCategory)}` : ""} • ${esc(formatPrice(p.priceUah))} • ${p.origin === "AUTO" ? "Авто" : p.origin === "MANUAL" ? "Ручний" : "Базовий"}
               </div>
             </div>
           </div>
@@ -1304,6 +1485,7 @@
             <button class="secondary-btn focusable" data-yt-act="preview" type="button">Переглянути</button>
             <button class="secondary-btn focusable" data-yt-act="approve" type="button">${p.isLinkApproved ? "Закрити" : "✓ Схвалити"}</button>
             <button class="secondary-btn focusable" data-yt-act="toggle" type="button" style="${p.isPublished ? "background:#D6F5F0;color:#004D40;border-color:#00897B55;" : ""}">${p.isPublished ? "Приховати" : "Показати"}</button>
+            ${(p.origin === "AUTO" && p.isEditedByAdmin) ? `<button class="secondary-btn focusable" data-yt-act="reset" type="button" title="Дозволити автооновлення з каталогу">↺ Авто</button>` : ""}
             <button class="secondary-btn focusable" data-yt-act="edit" type="button">Ред.</button>
             <button class="danger-btn focusable" data-yt-act="del" type="button" style="padding:7px 10px;">Вид.</button>
           </div>
@@ -1314,12 +1496,20 @@
         row.querySelector('[data-yt-act="approve"]').addEventListener("click", () => {
           p.isLinkApproved = !p.isLinkApproved;
           if (p.isLinkApproved) p.isPublished = true;
+          p.isEditedByAdmin = true;
           persistCatalog();
           renderAdminTab(panel, ctx);
         });
         row.querySelector('[data-yt-act="toggle"]').addEventListener("click", () => {
           p.isPublished = !p.isPublished;
+          p.isEditedByAdmin = true;
           persistCatalog();
+          renderAdminTab(panel, ctx);
+        });
+        row.querySelector('[data-yt-act="reset"]')?.addEventListener("click", () => {
+          p.isEditedByAdmin = false;
+          persistCatalog();
+          if (ctx.showToast) ctx.showToast("Автооновлення для цього товару знову увімкнено!");
           renderAdminTab(panel, ctx);
         });
         row.querySelector('[data-yt-act="edit"]').addEventListener("click", () => openProductEditor(p, ctx, () => renderAdminTab(panel, ctx)));
@@ -1332,6 +1522,18 @@
         });
         listEl.appendChild(row);
       });
+      if (list.length > adminVisibleLimit) {
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "secondary-btn focusable";
+        moreBtn.style.cssText = "align-self:center;margin-top:6px;";
+        moreBtn.textContent = `Показати ще (${list.length - adminVisibleLimit})`;
+        moreBtn.addEventListener("click", () => {
+          adminVisibleLimit += 40;
+          renderAdminTab(panel, ctx);
+        });
+        listEl.appendChild(moreBtn);
+      }
     } else if (adminSub === "categories") {
       sub.innerHTML = `<button class="primary-btn focusable" id="ytAddCatBtn" type="button" style="margin-bottom:10px;">+ Нова категорія</button><div id="ytAdminCats" style="display:flex;flex-direction:column;gap:8px;"></div>`;
       sub.querySelector("#ytAddCatBtn")?.addEventListener("click", () => openSimpleEditor("category", null, ctx, () => renderAdminTab(panel, ctx)));

@@ -76,11 +76,17 @@ data class YaTechBrand(
     val visible: Boolean = true
 )
 
+data class YaTechSpec(
+    val label: String,
+    val value: String
+)
+
 data class YaTechProduct(
     val id: String,
     val sku: String = "",
     val title: String,
     val categoryId: String,
+    val subCategory: String = "",
     val brandId: String,
     val brandName: String,
     val priceUah: Int? = null,
@@ -88,9 +94,11 @@ data class YaTechProduct(
     val availability: YaTechAvailability = YaTechAvailability.ASK,
     val summary: String = "",
     val description: String = "",
+    val specs: List<YaTechSpec> = emptyList(),
     val imageUrl: String = "",
     val videoUrl: String = "",
     val origin: String = "CURATED", // AUTO | MANUAL | CURATED
+    val isEditedByAdmin: Boolean = false,
     val isPublished: Boolean = true,
     val isLinkApproved: Boolean = false,
     val isFeatured: Boolean = false
@@ -103,7 +111,7 @@ data class YaTechSettings(
     val orderTelegram: String = "yahalyavaua",
     val orderPhone: String = "",
     val orderNote: String = "Офіційний партнерський підбір YaTech • гарантія та консультація",
-    val draftUntilApproved: Boolean = true
+    val draftUntilApproved: Boolean = false
 ) {
     fun computeFinalPrice(basePriceUah: Int?): Int? {
         val base = basePriceUah ?: return null
@@ -135,6 +143,7 @@ data class YaTechCatalogSnapshot(
     val sellerLabel: String = "YaTech • Партнер YaHalyava",
     val updatedAt: String = "",
     val syncMode: String = "LOCAL",
+    val autoCollectedCount: Int = 0,
     val categories: List<YaTechCategory> = emptyList(),
     val brands: List<YaTechBrand> = emptyList(),
     val products: List<YaTechProduct> = emptyList()

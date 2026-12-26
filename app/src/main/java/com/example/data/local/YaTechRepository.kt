@@ -9,6 +9,7 @@ import com.example.data.model.YaTechCatalogSnapshot
 import com.example.data.model.YaTechCategory
 import com.example.data.model.YaTechProduct
 import com.example.data.model.YaTechSettings
+import com.example.data.model.YaTechSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -118,9 +119,14 @@ class YaTechRepository(private val context: Context) {
             id = product.id.ifBlank { "yt_man_${System.currentTimeMillis()}" },
             sku = YaTechBrandGuard.scrub(product.sku),
             title = YaTechBrandGuard.scrub(product.title),
+            subCategory = YaTechBrandGuard.scrub(product.subCategory).take(60),
             brandName = YaTechBrandGuard.scrub(product.brandName).ifBlank { "YaTech" },
             summary = YaTechBrandGuard.scrub(product.summary),
             description = YaTechBrandGuard.scrub(product.description),
+            specs = product.specs
+                .map { YaTechSpec(YaTechBrandGuard.scrub(it.label).take(64), YaTechBrandGuard.scrub(it.value).take(140)) }
+                .filter { it.label.isNotBlank() && it.value.isNotBlank() }
+                .take(18),
             imageUrl = YaTechBrandGuard.safeImageUrl(product.imageUrl),
             videoUrl = YaTechBrandGuard.safeVideoUrl(product.videoUrl)
         )
@@ -275,12 +281,33 @@ class YaTechRepository(private val context: Context) {
         current.products.forEach { prodMap[it.id] = it }
         var added = 0
         remote.products.forEach { rp ->
-            if (!prodMap.containsKey(rp.id)) {
+            val cur = prodMap[rp.id]
+            if (cur == null) {
                 added++
                 val isAuto = rp.origin.equals("AUTO", ignoreCase = true)
                 prodMap[rp.id] = rp.copy(
                     isPublished = if (isAuto && settings.draftUntilApproved) false else rp.isPublished,
                     isLinkApproved = if (isAuto) false else rp.isLinkApproved
+                )
+            } else if (!cur.isEditedByAdmin && (rp.origin.equals("AUTO", ignoreCase = true) || cur.origin.equals("AUTO", ignoreCase = true))) {
+                // Auto-refresh unedited AUTO items with latest price, availability, photo & specs
+                val nextImg = if (rp.imageUrl.contains("yatech_") || cur.imageUrl.isBlank()) {
+                    rp.imageUrl.ifBlank { cur.imageUrl }
+                } else {
+                    cur.imageUrl
+                }
+                prodMap[rp.id] = cur.copy(
+                    sku = rp.sku.ifBlank { cur.sku },
+                    categoryId = rp.categoryId.ifBlank { cur.categoryId },
+                    subCategory = rp.subCategory.ifBlank { cur.subCategory },
+                    brandId = rp.brandId.ifBlank { cur.brandId },
+                    brandName = rp.brandName.ifBlank { cur.brandName },
+                    priceUah = rp.priceUah ?: cur.priceUah,
+                    availability = rp.availability,
+                    summary = if (rp.summary.length >= cur.summary.length) rp.summary else cur.summary,
+                    description = if (rp.description.length >= cur.description.length) rp.description else cur.description,
+                    specs = if (rp.specs.isNotEmpty()) rp.specs else cur.specs,
+                    imageUrl = nextImg
                 )
             }
         }
@@ -290,6 +317,7 @@ class YaTechRepository(private val context: Context) {
             sellerLabel = "YaTech • Партнер YaHalyava",
             updatedAt = remote.updatedAt.ifBlank { current.updatedAt },
             syncMode = remote.syncMode.ifBlank { "SYNCED" },
+            autoCollectedCount = remote.autoCollectedCount,
             categories = catMap.values.sortedBy { it.sortOrder },
             brands = brandMap.values.toList(),
             products = prodMap.values.toList()
@@ -326,7 +354,7 @@ class YaTechRepository(private val context: Context) {
             orderNote = YaTechBrandGuard.scrub(
                 obj.optString("orderNote", "Офіційний партнерський підбір YaTech • гарантія та консультація")
             ),
-            draftUntilApproved = obj.optBoolean("draftUntilApproved", true)
+            draftUntilApproved = obj.optBoolean("draftUntilApproved", false)
         )
     }.getOrDefault(YaTechSettings())
 
@@ -395,11 +423,22 @@ class YaTechRepository(private val context: Context) {
             val title = YaTechBrandGuard.scrub(p.optString("title", ""))
             if (title.isBlank()) continue
             val rawPrice = if (p.has("priceUah") && !p.isNull("priceUah")) p.optInt("priceUah", 0) else 0
+            val specList = mutableListOf<YaTechSpec>()
+            val sArr = p.optJSONArray("specs") ?: JSONArray()
+            for (j in 0 until sArr.length()) {
+                val so = sArr.optJSONObject(j) ?: continue
+                val lbl = YaTechBrandGuard.scrub(so.optString("label", "")).take(64)
+                val valStr = YaTechBrandGuard.scrub(so.optString("value", "")).take(140)
+                if (lbl.isNotBlank() && valStr.isNotBlank() && specList.size < 18) {
+                    specList += YaTechSpec(lbl, valStr)
+                }
+            }
             products += YaTechProduct(
                 id = p.optString("id", "yt_${title.hashCode()}").ifBlank { "yt_${title.hashCode()}" },
                 sku = YaTechBrandGuard.scrub(p.optString("sku", "")),
                 title = title,
                 categoryId = p.optString("categoryId", "video").ifBlank { "video" },
+                subCategory = YaTechBrandGuard.scrub(p.optString("subCategory", "")).take(60),
                 brandId = p.optString("brandId", "partner").ifBlank { "partner" },
                 brandName = YaTechBrandGuard.scrub(p.optString("brandName", "YaTech")).ifBlank { "YaTech" },
                 priceUah = rawPrice.takeIf { it > 0 },
@@ -407,9 +446,11 @@ class YaTechRepository(private val context: Context) {
                 availability = YaTechAvailability.fromCode(p.optString("availability", "ASK")),
                 summary = YaTechBrandGuard.scrub(p.optString("summary", "")),
                 description = YaTechBrandGuard.scrub(p.optString("description", "")),
+                specs = specList,
                 imageUrl = YaTechBrandGuard.safeImageUrl(p.optString("imageUrl", "")),
                 videoUrl = YaTechBrandGuard.safeVideoUrl(p.optString("videoUrl", "")),
                 origin = p.optString("origin", "CURATED"),
+                isEditedByAdmin = p.optBoolean("isEditedByAdmin", false),
                 isPublished = p.optBoolean("isPublished", true),
                 isLinkApproved = p.optBoolean("isLinkApproved", false),
                 isFeatured = p.optBoolean("isFeatured", false)
@@ -421,6 +462,7 @@ class YaTechRepository(private val context: Context) {
             sellerLabel = "YaTech • Партнер YaHalyava",
             updatedAt = root.optString("updatedAt", ""),
             syncMode = root.optString("syncMode", "LOCAL"),
+            autoCollectedCount = root.optInt("autoCollectedCount", 0),
             categories = cats.sortedBy { it.sortOrder },
             brands = brands,
             products = products
@@ -429,11 +471,12 @@ class YaTechRepository(private val context: Context) {
 
     private fun serializeCatalog(s: YaTechCatalogSnapshot): String {
         val root = JSONObject()
-        root.put("schemaVersion", 1)
+        root.put("schemaVersion", 2)
         root.put("storeName", "YaTech")
         root.put("sellerLabel", "YaTech • Партнер YaHalyava")
         root.put("updatedAt", s.updatedAt)
         root.put("syncMode", s.syncMode)
+        root.put("autoCollectedCount", s.autoCollectedCount)
 
         val cats = JSONArray()
         s.categories.forEach { c ->
@@ -466,11 +509,19 @@ class YaTechRepository(private val context: Context) {
 
         val prods = JSONArray()
         s.products.forEach { p ->
+            val specArr = JSONArray()
+            p.specs.forEach { sp ->
+                specArr.put(JSONObject().apply {
+                    put("label", sp.label)
+                    put("value", sp.value)
+                })
+            }
             prods.put(JSONObject().apply {
                 put("id", p.id)
                 put("sku", p.sku)
                 put("title", p.title)
                 put("categoryId", p.categoryId)
+                put("subCategory", p.subCategory)
                 put("brandId", p.brandId)
                 put("brandName", p.brandName)
                 put("priceUah", p.priceUah ?: JSONObject.NULL)
@@ -478,9 +529,11 @@ class YaTechRepository(private val context: Context) {
                 put("availability", p.availability.code)
                 put("summary", p.summary)
                 put("description", p.description)
+                put("specs", specArr)
                 put("imageUrl", p.imageUrl)
                 put("videoUrl", p.videoUrl)
                 put("origin", p.origin)
+                put("isEditedByAdmin", p.isEditedByAdmin)
                 put("isPublished", p.isPublished)
                 put("isLinkApproved", p.isLinkApproved)
                 put("isFeatured", p.isFeatured)

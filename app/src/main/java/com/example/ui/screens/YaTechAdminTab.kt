@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PermMedia
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +67,7 @@ import com.example.data.model.YaTechCatalogSnapshot
 import com.example.data.model.YaTechCategory
 import com.example.data.model.YaTechProduct
 import com.example.data.model.YaTechSettings
+import com.example.data.model.YaTechSpec
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 import kotlinx.coroutines.launch
@@ -93,6 +97,8 @@ internal fun YaTechAdminTab(
 ) {
     var subTab by remember { mutableStateOf("PRODUCTS") }
     var filterKey by remember { mutableStateOf("ALL") }
+    var selectedAdminCatId by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
     var editingProduct by remember { mutableStateOf<YaTechProduct?>(null) }
     var previewProduct by remember { mutableStateOf<YaTechProduct?>(null) }
     var showProductDialog by remember { mutableStateOf(false) }
@@ -108,16 +114,27 @@ internal fun YaTechAdminTab(
     val categoryById = remember(catalog.categories) { catalog.categories.associateBy { it.id } }
     val reviewCount = catalog.products.count { !it.isPublished || !it.isLinkApproved }
     val inStockCount = catalog.products.count { it.availability == YaTechAvailability.IN_STOCK }
+    val autoCount = catalog.products.count { it.origin.equals("AUTO", ignoreCase = true) }
+    val editedCount = catalog.products.count { it.isEditedByAdmin }
+    val manualCount = catalog.products.count { it.origin.equals("MANUAL", ignoreCase = true) }
     val hiddenCount = catalog.products.count { !it.isPublished }
 
-    val filteredProducts = remember(catalog.products, filterKey) {
+    val filteredProducts = remember(catalog.products, filterKey, selectedAdminCatId, searchQuery) {
+        val q = searchQuery.trim().lowercase()
         catalog.products.filter { p ->
-            when (filterKey) {
+            if (selectedAdminCatId != null && p.categoryId != selectedAdminCatId) return@filter false
+            val passesTab = when (filterKey) {
                 "REVIEW" -> !p.isPublished || !p.isLinkApproved
                 "IN_STOCK" -> p.availability == YaTechAvailability.IN_STOCK
+                "AUTO" -> p.origin.equals("AUTO", ignoreCase = true)
+                "EDITED" -> p.isEditedByAdmin
+                "MANUAL" -> p.origin.equals("MANUAL", ignoreCase = true)
                 "HIDDEN" -> !p.isPublished
                 else -> true
             }
+            if (!passesTab) return@filter false
+            if (q.isEmpty()) return@filter true
+            "${p.title} ${p.sku} ${p.brandName} ${p.subCategory}".lowercase().contains(q)
         }
     }
 
@@ -283,6 +300,31 @@ internal fun YaTechAdminTab(
                             Spacer(Modifier.width(6.dp))
                             Text("Додати товар YaTech")
                         }
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Пошук за назвою, SKU, брендом, підрозділом...") },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedAdminCatId == null,
+                                onClick = { selectedAdminCatId = null },
+                                label = { Text("Усі категорії") }
+                            )
+                            catalog.categories.forEach { cat ->
+                                FilterChip(
+                                    selected = selectedAdminCatId == cat.id,
+                                    onClick = { selectedAdminCatId = cat.id },
+                                    label = { Text(cat.nameUk) }
+                                )
+                            }
+                        }
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -303,6 +345,21 @@ internal fun YaTechAdminTab(
                                 label = { Text("В наявності ($inStockCount)") }
                             )
                             FilterChip(
+                                selected = filterKey == "AUTO",
+                                onClick = { filterKey = "AUTO" },
+                                label = { Text("Авто ($autoCount)") }
+                            )
+                            FilterChip(
+                                selected = filterKey == "EDITED",
+                                onClick = { filterKey = "EDITED" },
+                                label = { Text("Змінені ($editedCount)") }
+                            )
+                            FilterChip(
+                                selected = filterKey == "MANUAL",
+                                onClick = { filterKey = "MANUAL" },
+                                label = { Text("Ручні ($manualCount)") }
+                            )
+                            FilterChip(
                                 selected = filterKey == "HIDDEN",
                                 onClick = { filterKey = "HIDDEN" },
                                 label = { Text("Приховані ($hiddenCount)") }
@@ -311,6 +368,7 @@ internal fun YaTechAdminTab(
                     }
                 }
                 items(filteredProducts, key = { "adm_prod_${it.id}" }) { p ->
+                    val studioFit = isYaTechStudioPhoto(p.imageUrl)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -319,14 +377,20 @@ internal fun YaTechAdminTab(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                YaTechProductImage(
-                                    imageUrl = p.imageUrl,
-                                    categoryId = p.categoryId,
-                                    contentDescription = p.title,
-                                    modifier = Modifier
-                                        .size(width = 58.dp, height = 46.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (studioFit) Color.White else Color.Transparent
+                                ) {
+                                    YaTechProductImage(
+                                        imageUrl = p.imageUrl,
+                                        categoryId = p.categoryId,
+                                        contentDescription = p.title,
+                                        contentScale = if (studioFit) ContentScale.Fit else ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(width = 60.dp, height = 50.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                    )
+                                }
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -337,8 +401,12 @@ internal fun YaTechAdminTab(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${p.brandName} • ${settings.formatPrice(p.priceUah, language)} • " +
+                                        text = "${p.brandName}" +
+                                            (if (p.subCategory.isNotBlank()) " • ${p.subCategory}" else "") +
+                                            " • ${settings.formatPrice(p.priceUah, language)} • " +
                                             (if (p.isLinkApproved) "✓ Перевірено" else "На перевірці") +
+                                            (if (p.specs.isNotEmpty()) " • ${p.specs.size} хар-к" else "") +
+                                            (if (p.isEditedByAdmin) " • Змінено" else "") +
                                             (if (p.videoUrl.isNotBlank()) " • Відео" else ""),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (p.isLinkApproved) EmeraldSecondary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -346,7 +414,9 @@ internal fun YaTechAdminTab(
                                 }
                                 Switch(
                                     checked = p.isPublished,
-                                    onCheckedChange = { onSaveProduct(p.copy(isPublished = it)) }
+                                    onCheckedChange = {
+                                        onSaveProduct(p.copy(isPublished = it, isEditedByAdmin = true))
+                                    }
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
@@ -371,7 +441,8 @@ internal fun YaTechAdminTab(
                                         onSaveProduct(
                                             p.copy(
                                                 isLinkApproved = nextApproved,
-                                                isPublished = if (nextApproved) true else p.isPublished
+                                                isPublished = if (nextApproved) true else p.isPublished,
+                                                isEditedByAdmin = true
                                             )
                                         )
                                     }
@@ -383,6 +454,16 @@ internal fun YaTechAdminTab(
                                     )
                                     Spacer(Modifier.width(4.dp))
                                     Text(if (p.isLinkApproved) "Закрити" else "Схвалити")
+                                }
+                                if (p.origin.equals("AUTO", ignoreCase = true) && p.isEditedByAdmin) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onSaveProduct(p.copy(isEditedByAdmin = false))
+                                            onShowMessage("Автооновлення для цього товару знову увімкнено")
+                                        }
+                                    ) {
+                                        Text("↺ Авто")
+                                    }
                                 }
                                 IconButton(onClick = {
                                     editingProduct = p
@@ -606,11 +687,17 @@ private fun YaTechProductEditorDialog(
     var sku by remember { mutableStateOf(existing?.sku.orEmpty()) }
     var priceText by remember { mutableStateOf(existing?.priceUah?.toString().orEmpty()) }
     var categoryId by remember { mutableStateOf(existing?.categoryId ?: categories.firstOrNull()?.id ?: "video") }
+    var subCategory by remember { mutableStateOf(existing?.subCategory.orEmpty()) }
     var brandId by remember { mutableStateOf(existing?.brandId ?: brands.firstOrNull()?.id ?: "hikvision") }
     var customBrandName by remember { mutableStateOf("") }
     var availability by remember { mutableStateOf(existing?.availability ?: YaTechAvailability.IN_STOCK) }
     var summary by remember { mutableStateOf(existing?.summary.orEmpty()) }
     var description by remember { mutableStateOf(existing?.description.orEmpty()) }
+    var specsText by remember {
+        mutableStateOf(
+            existing?.specs?.joinToString("\n") { "${it.label}: ${it.value}" }.orEmpty()
+        )
+    }
     var imageUrl by remember { mutableStateOf(existing?.imageUrl.orEmpty()) }
     var videoUrl by remember { mutableStateOf(existing?.videoUrl.orEmpty()) }
     var mediaHint by remember { mutableStateOf("") }
@@ -697,6 +784,14 @@ private fun YaTechProductEditorDialog(
                             )
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = subCategory,
+                        onValueChange = { subCategory = it },
+                        label = { Text("Підкатегорія (напр. Камери, Інвертори)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 item {
                     Row(
@@ -830,6 +925,15 @@ private fun YaTechProductEditorDialog(
                     )
                 }
                 item {
+                    OutlinedTextField(
+                        value = specsText,
+                        onValueChange = { specsText = it },
+                        label = { Text("Характеристики («Назва: Значення» по рядку)") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -864,21 +968,33 @@ private fun YaTechProductEditorDialog(
                                         brands.firstOrNull { it.id == brandId }
                                             ?: YaTechBrand(id = brandId, name = "YaTech")
                                     }
+                                    val parsedSpecs = specsText.lines()
+                                        .mapNotNull { line ->
+                                            val idx = line.indexOf(':')
+                                            if (idx <= 0) return@mapNotNull null
+                                            val lbl = line.substring(0, idx).trim().take(64)
+                                            val v = line.substring(idx + 1).trim().take(140)
+                                            if (lbl.isNotEmpty() && v.isNotEmpty()) YaTechSpec(lbl, v) else null
+                                        }
+                                        .take(18)
                                     onSave(
                                         YaTechProduct(
                                             id = stableProductId,
                                             sku = sku.trim(),
                                             title = title.trim(),
                                             categoryId = categoryId,
+                                            subCategory = subCategory.trim().take(60),
                                             brandId = resolvedBrand.id,
                                             brandName = resolvedBrand.name,
                                             priceUah = priceText.toIntOrNull()?.takeIf { it > 0 },
                                             availability = availability,
                                             summary = summary.trim(),
                                             description = description.trim(),
+                                            specs = parsedSpecs,
                                             imageUrl = imageUrl.trim(),
                                             videoUrl = videoUrl.trim(),
                                             origin = existing?.origin ?: "MANUAL",
+                                            isEditedByAdmin = true,
                                             isPublished = isPublished,
                                             isLinkApproved = isApproved,
                                             isFeatured = existing?.isFeatured ?: false

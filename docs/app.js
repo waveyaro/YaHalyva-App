@@ -988,27 +988,53 @@
     }
   }
 
-  function handleWebGoogleCredential(response) {
+  async function handleWebGoogleCredential(response) {
     const payload = decodeGoogleJwtPayload(response && response.credential);
     if (!payload || !payload.email) {
       showToast("Не вдалося прочитати профіль Google.");
       return;
     }
+    const CU = window.YaHalyavaCloudUsers;
     const email = String(payload.email).trim().toLowerCase();
     const displayName = String(payload.name || email.split("@")[0] || "Користувач").trim();
+
+    let fbSession = null;
+    if (CU && response && response.credential) {
+      try {
+        fbSession = await CU.signInWithGoogleIdToken(response.credential);
+      } catch (_) {}
+    }
+    const isAdminEmail = fbSession && fbSession.email === (CU ? CU.ADMIN_EMAIL : "waveyaro@gmail.com");
+    if (CU && !isAdminEmail) {
+      const check = await CU.checkAccessBlocked({ email, uid: fbSession ? fbSession.uid : "" }).catch(() => ({ blocked: false }));
+      if (check && check.blocked) {
+        showToast(CU.buildBlockMessage("Вхід заблоковано адміністратором"));
+        return;
+      }
+    }
+
     const existing = findUserByContact(email);
+    let activeUser = null;
     if (existing) {
-      if (existing.isActive === false) {
+      if (existing.isActive === false && !isAdminEmail) {
         showToast("Акаунт тимчасово заблоковано адміністратором");
         return;
       }
-      state.currentUser = existing;
+      activeUser = Object.assign({}, existing, {
+        firebaseUid: (fbSession && fbSession.uid) || existing.firebaseUid || "",
+        lastLoginMethod: "GOOGLE",
+        lastLoginAt: Date.now()
+      });
+      state.usersList = (state.usersList || []).map((u) => (String(u.id) === String(existing.id) ? activeUser : u));
+      writeJsonStorage("yahalyava_users_list", state.usersList);
+      state.currentUser = activeUser;
       state.userSubTab = "profile";
       writeJsonStorage("yahalyava_current_user", state.currentUser);
       showToast(`Вітаємо через Google, ${existing.fullName}!`);
     } else {
-      const newUser = {
+      activeUser = {
         id: "u_g_" + Date.now(),
+        firebaseUid: (fbSession && fbSession.uid) || "",
         fullName: displayName,
         email,
         phone: "",
@@ -1016,17 +1042,41 @@
         isActive: true,
         bonusPoints: 50,
         authProvider: "GOOGLE",
+        lastLoginMethod: "GOOGLE",
         googleSub: String(payload.sub || ""),
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        lastLoginAt: Date.now()
       };
-      state.usersList = [newUser].concat(state.usersList || []);
+      state.usersList = [activeUser].concat(state.usersList || []);
       writeJsonStorage("yahalyava_users_list", state.usersList);
-      state.currentUser = newUser;
+      state.currentUser = activeUser;
       state.userSubTab = "profile";
       writeJsonStorage("yahalyava_current_user", state.currentUser);
-      showToast(`Вітаємо через Google, ${newUser.fullName}! +50 балів`);
+      showToast(`Вітаємо через Google, ${activeUser.fullName}! +50 балів`);
     }
-    render({ refreshUser: true, refreshAdmin: false });
+
+    if (CU && activeUser) {
+      CU.syncUserToCloud(activeUser, "GOOGLE", !existing).then((meta) => {
+        if (!meta) return;
+        const enriched = Object.assign({}, activeUser, {
+          docId: meta.docId || activeUser.docId,
+          firebaseUid: meta.firebaseUid || activeUser.firebaseUid,
+          registrationIp: activeUser.registrationIp || meta.ip || "",
+          lastIp: meta.ip || activeUser.lastIp || "",
+          deviceId: meta.deviceId || "",
+          deviceLabel: meta.deviceLabel || "",
+          platform: "WEB"
+        });
+        state.usersList = (state.usersList || []).map((u) => (String(u.id) === String(activeUser.id) ? enriched : u));
+        writeJsonStorage("yahalyava_users_list", state.usersList);
+        if (state.currentUser && String(state.currentUser.id) === String(activeUser.id)) {
+          state.currentUser = enriched;
+          writeJsonStorage("yahalyava_current_user", enriched);
+        }
+      }).catch(() => {});
+    }
+
+    render({ refreshUser: true, refreshAdmin: isAdminEmail });
     resumeFeedbackIfPending();
   }
 
@@ -1236,6 +1286,18 @@
             showToast("Введіть Email/телефон та пароль");
             return;
           }
+          const CU = window.YaHalyavaCloudUsers;
+          if (CU) {
+            const isEmail = contact.includes("@");
+            const check = await CU.checkAccessBlocked({
+              email: isEmail ? contact.toLowerCase() : "",
+              phone: !isEmail ? contact : ""
+            }).catch(() => ({ blocked: false }));
+            if (check && check.blocked) {
+              showToast(CU.buildBlockMessage("Вхід заблоковано адміністратором"));
+              return;
+            }
+          }
           const matched = findUserByContact(contact);
           if (!matched) {
             showToast("Користувача не знайдено — перейдіть у «Реєстрація»");
@@ -1252,9 +1314,26 @@
             showToast("Невірний пароль");
             return;
           }
-          state.currentUser = matched;
+          const updatedLogin = Object.assign({}, matched, { lastLoginMethod: "EMAIL_PHONE", lastLoginAt: Date.now(), platform: "WEB" });
+          state.usersList = (state.usersList || []).map((u) => (String(u.id) === String(matched.id) ? updatedLogin : u));
+          state.currentUser = updatedLogin;
           state.userSubTab = "profile";
+          writeJsonStorage("yahalyava_users_list", state.usersList);
           writeJsonStorage("yahalyava_current_user", state.currentUser);
+          if (CU) {
+            CU.syncUserToCloud(updatedLogin, "EMAIL_PHONE", false).then((meta) => {
+              if (!meta) return;
+              const enriched = Object.assign({}, updatedLogin, {
+                docId: meta.docId || updatedLogin.docId,
+                registrationIp: updatedLogin.registrationIp || meta.ip || "",
+                lastIp: meta.ip || updatedLogin.lastIp || "",
+                deviceId: meta.deviceId || "",
+                deviceLabel: meta.deviceLabel || ""
+              });
+              state.usersList = (state.usersList || []).map((u) => (String(u.id) === String(updatedLogin.id) ? enriched : u));
+              writeJsonStorage("yahalyava_users_list", state.usersList);
+            }).catch(() => {});
+          }
           showToast(`Вітаємо, ${matched.fullName}!`);
           render({ refreshUser: true, refreshAdmin: false });
           resumeFeedbackIfPending();
@@ -1307,9 +1386,18 @@
               return;
             }
           }
+          const CU = window.YaHalyavaCloudUsers;
+          if (CU) {
+            const check = await CU.checkAccessBlocked({ email, phone: normalizedPhone }).catch(() => ({ blocked: false }));
+            if (check && check.blocked) {
+              showToast(CU.buildBlockMessage("Реєстрацію заблоковано адміністратором"));
+              return;
+            }
+          }
           const hashed = await hashPbkdf2(pass);
+          const nowTs = Date.now();
           const created = {
-            id: Date.now(),
+            id: nowTs,
             fullName,
             email,
             phone: normalizedPhone,
@@ -1318,6 +1406,11 @@
             bonusPoints: 50,
             lastCheckInDate: "",
             hunterBadge: "Новачок шари",
+            authProvider: "EMAIL_PHONE",
+            lastLoginMethod: "EMAIL_PHONE",
+            platform: "WEB",
+            createdAt: nowTs,
+            lastLoginAt: nowTs,
             ...hashed
           };
           state.usersList = [created, ...state.usersList];
@@ -1325,6 +1418,24 @@
           state.userSubTab = "profile";
           writeJsonStorage("yahalyava_users_list", state.usersList);
           writeJsonStorage("yahalyava_current_user", created);
+          if (CU) {
+            CU.syncUserToCloud(created, "EMAIL_PHONE", true).then((meta) => {
+              if (!meta) return;
+              const enriched = Object.assign({}, created, {
+                docId: meta.docId || created.docId,
+                registrationIp: meta.ip || "",
+                lastIp: meta.ip || "",
+                deviceId: meta.deviceId || "",
+                deviceLabel: meta.deviceLabel || ""
+              });
+              state.usersList = (state.usersList || []).map((u) => (String(u.id) === String(created.id) ? enriched : u));
+              writeJsonStorage("yahalyava_users_list", state.usersList);
+              if (state.currentUser && String(state.currentUser.id) === String(created.id)) {
+                state.currentUser = enriched;
+                writeJsonStorage("yahalyava_current_user", enriched);
+              }
+            }).catch(() => {});
+          }
           showToast("Акаунт створено! +50 балів нараховано!");
           render({ refreshUser: true, refreshAdmin: false });
           resumeFeedbackIfPending();
@@ -1676,6 +1787,7 @@
       writeJsonStorage,
       hashPbkdf2,
       lockAdmin,
+      initWebGoogleSignIn,
       saveUsersList: () => writeJsonStorage("yahalyava_users_list", state.usersList),
       publishDealFromSubmission: (dealObj) => {
         state.adminDeals = [dealObj].concat(state.adminDeals || []);

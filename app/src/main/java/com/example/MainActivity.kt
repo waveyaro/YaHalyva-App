@@ -458,6 +458,10 @@ fun YaHalyavaApp(
             }
             LaunchedEffect(uid, currentUser) {
                 vm.syncCurrentSubscription(currentUser)
+                viewModel.refreshAccessGuardOnStartup()
+                if (firebaseUser?.email.equals("waveyaro@gmail.com", ignoreCase = true)) {
+                    viewModel.refreshCloudPortalUsers()
+                }
             }
             LaunchedEffect(cloudStatus) {
                 if (cloudStatus != null) {
@@ -1441,6 +1445,12 @@ fun YaHalyavaApp(
                                 onAdminToggleUserActive = viewModel::adminToggleUserActive,
                                 onAdminModerateUser = viewModel::adminModerateUser,
                                 onAdminDeleteUser = viewModel::adminDeleteUser,
+                                cloudUsers = viewModel.cloudPortalUsers.collectAsStateWithLifecycle().value,
+                                cloudUsersLoading = viewModel.cloudUsersLoading.collectAsStateWithLifecycle().value,
+                                onRefreshCloudUsers = { viewModel.refreshCloudPortalUsers(showToastOnError = true) },
+                                onAdminSaveCloudUser = viewModel::adminSaveCloudUser,
+                                onAdminModerateCloudUser = viewModel::adminModerateCloudUser,
+                                onAdminDeleteCloudUser = viewModel::adminDeleteCloudUser,
                                 onAdminSaveAdvertiser = viewModel::adminSaveAdvertiser,
                                 onAdminModerateAdvertiser = viewModel::adminModerateAdvertiser,
                                 onAdminDeleteAdvertiser = viewModel::adminDeleteAdvertiser,

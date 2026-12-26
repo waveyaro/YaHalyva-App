@@ -74,6 +74,7 @@ import com.example.data.model.PortalLanguage
 import com.example.data.model.SubmissionStatus
 import com.example.data.model.UserAccountEntity
 import com.example.data.model.UserSubmissionEntity
+import com.example.firebase.CloudPortalUser
 import com.example.ui.PortalText
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.theme.AmberGold
@@ -102,7 +103,13 @@ fun AdminCommunityManagementTab(
     onSaveGiveaway: (GiveawayEntity) -> Unit,
     onDeleteGiveaway: (GiveawayEntity) -> Unit,
     onDrawWinner: (Long) -> Unit,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    cloudUsers: List<CloudPortalUser> = emptyList(),
+    cloudUsersLoading: Boolean = false,
+    onRefreshCloudUsers: () -> Unit = {},
+    onSaveCloudUser: (CloudPortalUser) -> Unit = {},
+    onModerateCloudUser: (CloudPortalUser, Boolean, Long?, String, Boolean, Boolean, Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
+    onDeleteCloudUser: (CloudPortalUser) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     var section by remember { mutableIntStateOf(0) } // 0 = Users, 1 = Advertisers, 2 = Submissions, 3 = Giveaways
@@ -111,6 +118,9 @@ fun AdminCommunityManagementTab(
 
     var editingUser by remember { mutableStateOf<UserAccountEntity?>(null) }
     var moderatingUser by remember { mutableStateOf<UserAccountEntity?>(null) }
+    var previewCloudUser by remember { mutableStateOf<CloudPortalUser?>(null) }
+    var editingCloudUser by remember { mutableStateOf<CloudPortalUser?>(null) }
+    var moderatingCloudUser by remember { mutableStateOf<CloudPortalUser?>(null) }
     var editingAdvertiser by remember { mutableStateOf<AdvertiserEntity?>(null) }
     var moderatingAdvertiser by remember { mutableStateOf<AdvertiserEntity?>(null) }
     var editingSubmission by remember { mutableStateOf<UserSubmissionEntity?>(null) }
@@ -155,7 +165,7 @@ fun AdminCommunityManagementTab(
                 FilterChip(
                     selected = section == 0,
                     onClick = { section = 0 },
-                    label = { Text("${PortalText.tr(language, "Користувачі", "Nutzer", "Users", "משתמשים", "Utilisateurs", "Пользователи")} (${users.size})") },
+                    label = { Text("${PortalText.tr(language, "Користувачі", "Nutzer", "Users", "משתמשים", "Utilisateurs", "Пользователи")} (${if (cloudUsers.isNotEmpty()) cloudUsers.size else users.size})") },
                     modifier = Modifier.testTag("admin_comm_tab_users")
                 )
                 FilterChip(
@@ -195,7 +205,44 @@ fun AdminCommunityManagementTab(
                     )
                 }
 
-                if (filteredUsers.isEmpty()) {
+                item(key = "cloud_users_header") {
+                    AdminCloudUsersHeaderCard(
+                        cloudCount = cloudUsers.size,
+                        isLoading = cloudUsersLoading,
+                        onRefresh = onRefreshCloudUsers
+                    )
+                }
+
+                val filteredCloud = cloudUsers.filter {
+                    val q = userSearch.trim()
+                    if (q.isBlank()) true else {
+                        it.fullName.contains(q, true) ||
+                            it.email.contains(q, true) ||
+                            it.phone.contains(q, true) ||
+                            it.authProvider.contains(q, true) ||
+                            it.lastLoginMethod.contains(q, true) ||
+                            it.lastIp.contains(q, true) ||
+                            it.registrationIp.contains(q, true) ||
+                            it.deviceId.contains(q, true) ||
+                            it.deviceLabel.contains(q, true) ||
+                            it.platform.contains(q, true)
+                    }
+                }
+                if (filteredCloud.isNotEmpty()) {
+                    items(filteredCloud, key = { "adm_cloud_user_${it.docId}" }) { cu ->
+                        AdminCloudUserCard(
+                            user = cu,
+                            language = language,
+                            onPreview = { previewCloudUser = cu },
+                            onAllowLogin = { onModerateCloudUser(cu, true, null, "", false, false, false) },
+                            onOpenBanDialog = { moderatingCloudUser = cu },
+                            onEdit = { editingCloudUser = cu },
+                            onDelete = { onDeleteCloudUser(cu) }
+                        )
+                    }
+                }
+
+                if (filteredUsers.isEmpty() && filteredCloud.isEmpty()) {
                     item(key = "no_users") {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -767,6 +814,44 @@ fun AdminCommunityManagementTab(
             onApply = { allowLogin, banUntil, reason ->
                 onModerateUser(targetUser.id, allowLogin, banUntil, reason)
                 moderatingUser = null
+            }
+        )
+    }
+
+    previewCloudUser?.let { cu ->
+        AdminCloudUserPreviewDialog(
+            user = cu,
+            onDismiss = { previewCloudUser = null }
+        )
+    }
+
+    editingCloudUser?.let { cu ->
+        AdminCloudUserEditorDialog(
+            initial = cu,
+            onDismiss = { editingCloudUser = null },
+            onSave = { updated ->
+                onSaveCloudUser(updated)
+                editingCloudUser = null
+            }
+        )
+    }
+
+    moderatingCloudUser?.let { cu ->
+        AdminAccountModerationDialog(
+            accountName = cu.fullName,
+            isCurrentlyActive = cu.isActive,
+            currentBanUntilMillis = cu.banUntilMillis.takeIf { it > 0L },
+            currentBanReason = cu.banReason,
+            language = language,
+            onDismiss = { moderatingCloudUser = null },
+            onApply = { allowLogin, banUntil, reason ->
+                onModerateCloudUser(cu, allowLogin, banUntil, reason, allowLogin.not() || banUntil != null, allowLogin.not() || banUntil != null, allowLogin.not() || banUntil != null)
+                moderatingCloudUser = null
+            },
+            showCloudScopeOptions = true,
+            onApplyCloudScope = { allowLogin, banUntil, reason, blockDevice, blockIp, blockLinks ->
+                onModerateCloudUser(cu, allowLogin, banUntil, reason, blockDevice, blockIp, blockLinks)
+                moderatingCloudUser = null
             }
         )
     }

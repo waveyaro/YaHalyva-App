@@ -465,5 +465,125 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() && isValidId(itemId) && isAdmin();
     }
+
+    function isValidHashId(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]+$');
+    }
+
+    function isValidAuthChannel(ch) {
+      return ch is string && ch in ['EMAIL_PHONE', 'GOOGLE', 'FACEBOOK', 'TELEGRAM', 'WHATSAPP', 'VIBER', ''];
+    }
+
+    function isValidPlatform(p) {
+      return p is string && p in ['WEB', 'ANDROID', 'UNKNOWN'];
+    }
+
+    function isValidPortalUser(data) {
+      return data.docId is string && data.docId.size() >= 1 && data.docId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             (!('firebaseUid' in data) || (data.firebaseUid is string && data.firebaseUid.size() <= 128)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('region' in data) || (data.region is string && data.region.size() <= 16)) &&
+             (!('bonusPoints' in data) || (data.bonusPoints is int && data.bonusPoints >= 0 && data.bonusPoints <= 10000000)) &&
+             (!('hunterBadge' in data) || (data.hunterBadge is string && data.hunterBadge.size() <= 80)) &&
+             isValidAuthChannel(data.authProvider) &&
+             (!('lastLoginMethod' in data) || isValidAuthChannel(data.lastLoginMethod)) &&
+             (!('platform' in data) || isValidPlatform(data.platform)) &&
+             (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 128)) &&
+             (!('deviceLabel' in data) || (data.deviceLabel is string && data.deviceLabel.size() <= 160)) &&
+             (!('registrationIp' in data) || (data.registrationIp is string && data.registrationIp.size() <= 64)) &&
+             (!('lastIp' in data) || (data.lastIp is string && data.lastIp.size() <= 64)) &&
+             data.isActive is bool &&
+             (!('banUntilMillis' in data) || (data.banUntilMillis is int && data.banUntilMillis >= 0)) &&
+             (!('banReason' in data) || (data.banReason is string && data.banReason.size() <= 400)) &&
+             (!('blockLinks' in data) || data.blockLinks is bool) &&
+             (!('blockDevice' in data) || data.blockDevice is bool) &&
+             (!('blockIp' in data) || data.blockIp is bool) &&
+             (!('createdAtMillis' in data) || (data.createdAtMillis is int && data.createdAtMillis >= 0)) &&
+             (!('lastLoginAtMillis' in data) || (data.lastLoginAtMillis is int && data.lastLoginAtMillis >= 0)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidBlockedEntry(data) {
+      return data.active is bool &&
+             (!('blockedUntilMillis' in data) || (data.blockedUntilMillis is int && data.blockedUntilMillis >= 0)) &&
+             (!('blockLinks' in data) || data.blockLinks is bool) &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 400)) &&
+             (!('kind' in data) || (data.kind is string && data.kind in ['IP', 'DEVICE', 'ACCOUNT'])) &&
+             (!('ownerDocId' in data) || (data.ownerDocId is string && data.ownerDocId.size() <= 128)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    match /portal_users/{docId} {
+      allow get: if isValidId(docId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().firebaseUid == request.auth.uid)
+      );
+      allow list: if isAdmin();
+
+      allow create: if isValidId(docId) &&
+                       incoming().docId == docId &&
+                       incoming().keys().hasAll(['docId', 'fullName', 'authProvider', 'isActive']) &&
+                       incoming().keys().hasOnly([
+                         'docId', 'firebaseUid', 'fullName', 'email', 'phone', 'region',
+                         'bonusPoints', 'hunterBadge', 'authProvider', 'lastLoginMethod',
+                         'platform', 'deviceId', 'deviceLabel', 'registrationIp', 'lastIp',
+                         'isActive', 'banUntilMillis', 'banReason',
+                         'blockLinks', 'blockDevice', 'blockIp',
+                         'createdAtMillis', 'lastLoginAtMillis', 'updatedAt'
+                       ]) &&
+                       isValidPortalUser(incoming()) &&
+                       (
+                         isAdmin() ||
+                         (
+                           incoming().isActive == true &&
+                           (!('banUntilMillis' in incoming()) || incoming().banUntilMillis == 0) &&
+                           (!('banReason' in incoming()) || incoming().banReason == '') &&
+                           (!('blockLinks' in incoming()) || incoming().blockLinks == false) &&
+                           (!('blockDevice' in incoming()) || incoming().blockDevice == false) &&
+                           (!('blockIp' in incoming()) || incoming().blockIp == false) &&
+                           (
+                             !('firebaseUid' in incoming()) ||
+                             incoming().firebaseUid == '' ||
+                             (isSignedIn() && incoming().firebaseUid == request.auth.uid)
+                           )
+                         )
+                       );
+
+      allow update: if isValidId(docId) &&
+                       isValidPortalUser(incoming()) &&
+                       incoming().docId == existing().docId &&
+                       (
+                         isAdmin() ||
+                         (
+                           isSignedIn() &&
+                           existing().firebaseUid == request.auth.uid &&
+                           incoming().firebaseUid == existing().firebaseUid &&
+                           incoming().isActive == existing().isActive &&
+                           (!('banUntilMillis' in incoming()) || incoming().banUntilMillis == existing().banUntilMillis) &&
+                           (!('banReason' in incoming()) || incoming().banReason == existing().banReason) &&
+                           (!('blockLinks' in incoming()) || incoming().blockLinks == existing().blockLinks) &&
+                           (!('blockDevice' in incoming()) || incoming().blockDevice == existing().blockDevice) &&
+                           (!('blockIp' in incoming()) || incoming().blockIp == existing().blockIp) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'fullName', 'email', 'phone', 'region', 'bonusPoints',
+                             'hunterBadge', 'lastLoginMethod', 'platform',
+                             'deviceId', 'deviceLabel', 'lastIp',
+                             'lastLoginAtMillis', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isAdmin();
+    }
+
+    match /blocked_access/{hashId} {
+      // Zero-PII lookup by SHA-256 hash only; enumeration (list) is strictly admin-only.
+      allow get: if isValidHashId(hashId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidHashId(hashId) && isValidBlockedEntry(incoming());
+      allow delete: if isAdmin();
+    }
   }
 }

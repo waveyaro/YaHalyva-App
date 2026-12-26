@@ -202,6 +202,12 @@ fun AdminDashboardScreen(
     onAdminToggleUserActive: (UserAccountEntity, Boolean) -> Unit = { _, _ -> },
     onAdminModerateUser: (Long, Boolean, Long?, String) -> Unit = { _, _, _, _ -> },
     onAdminDeleteUser: (Long) -> Unit = {},
+    cloudUsers: List<com.example.firebase.CloudPortalUser> = emptyList(),
+    cloudUsersLoading: Boolean = false,
+    onRefreshCloudUsers: () -> Unit = {},
+    onAdminSaveCloudUser: (com.example.firebase.CloudPortalUser) -> Unit = {},
+    onAdminModerateCloudUser: (com.example.firebase.CloudPortalUser, Boolean, Long?, String, Boolean, Boolean, Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
+    onAdminDeleteCloudUser: (com.example.firebase.CloudPortalUser) -> Unit = {},
     onAdminSaveAdvertiser: (AdvertiserEntity) -> Unit = {},
     onAdminModerateAdvertiser: (Long, Boolean, Long?, String) -> Unit = { _, _, _, _ -> },
     onAdminDeleteAdvertiser: (Long) -> Unit = {},
@@ -1175,7 +1181,13 @@ fun AdminDashboardScreen(
                         onSaveGiveaway = onAdminSaveGiveaway,
                         onDeleteGiveaway = { gw -> onAdminDeleteGiveaway(gw.id) },
                         onDrawWinner = onAdminDrawWinner,
-                        onShowMessage = onShowMessage
+                        onShowMessage = onShowMessage,
+                        cloudUsers = cloudUsers,
+                        cloudUsersLoading = cloudUsersLoading,
+                        onRefreshCloudUsers = onRefreshCloudUsers,
+                        onSaveCloudUser = onAdminSaveCloudUser,
+                        onModerateCloudUser = onAdminModerateCloudUser,
+                        onDeleteCloudUser = onAdminDeleteCloudUser
                     )
                 }
 

@@ -52,9 +52,11 @@ import com.example.firebase.FeedbackCategory
 import com.example.firebase.FeedbackEntry
 import com.example.firebase.FeedbackStatus
 import com.example.firebase.FeedbackType
+import com.example.firebase.CloudPortalUser
 import com.example.firebase.PortalCloudContentRepository
 import com.example.firebase.PortalContentItem
 import com.example.firebase.PortalContentType
+import com.example.firebase.PortalUsersRepository
 import com.example.firebase.SocialAuthProfile
 import com.example.firebase.YaHalyavaAnalytics
 import com.google.firebase.Firebase
@@ -95,6 +97,14 @@ class YaHalyavaViewModel(
     private val repository: YaHalyavaRepository,
     private val adminPrefs: AdminPreferencesRepository
 ) : ViewModel() {
+
+    private val portalUsersRepo by lazy { PortalUsersRepository(adminPrefs.appContext) }
+
+    private val _cloudPortalUsers = MutableStateFlow<List<CloudPortalUser>>(emptyList())
+    val cloudPortalUsers: StateFlow<List<CloudPortalUser>> = _cloudPortalUsers.asStateFlow()
+
+    private val _cloudUsersLoading = MutableStateFlow(false)
+    val cloudUsersLoading: StateFlow<Boolean> = _cloudUsersLoading.asStateFlow()
 
     val language: StateFlow<PortalLanguage> = adminPrefs.portalLanguage
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PortalLanguage.UK)
@@ -2029,6 +2039,13 @@ class YaHalyavaViewModel(
     ) {
         viewModelScope.launch {
             _userAuthErrorKey.value = null
+            val access = portalUsersRepo.checkAccessBlocked(email = email, phone = phone)
+            if (access.blocked) {
+                val msg = access.buildMessage("Реєстрацію заблоковано адміністратором")
+                _userAuthErrorKey.value = msg
+                postStatusMessage(msg)
+                return@launch
+            }
             repository.registerUser(
                 fullName = fullName,
                 emailInput = email,
@@ -2042,6 +2059,9 @@ class YaHalyavaViewModel(
                 invitedByCode = invitedByCode
             ).onSuccess { user ->
                 adminPrefs.setUserSessionId(user.id)
+                viewModelScope.launch {
+                    portalUsersRepo.syncUserToCloud(user, "EMAIL_PHONE")
+                }
                 postStatusMessage(
                     PortalText.tr(
                         language.value,
@@ -2062,6 +2082,21 @@ class YaHalyavaViewModel(
     fun loginUserWithSocial(profile: SocialAuthProfile) {
         viewModelScope.launch {
             _userAuthErrorKey.value = null
+            val fbUid = runCatching { Firebase.auth.currentUser?.uid.orEmpty() }.getOrDefault("")
+            val isAdminEmail = profile.email.equals("waveyaro@gmail.com", ignoreCase = true)
+            if (!isAdminEmail) {
+                val access = portalUsersRepo.checkAccessBlocked(
+                    email = profile.email,
+                    phone = profile.phone,
+                    uid = fbUid
+                )
+                if (access.blocked) {
+                    val msg = access.buildMessage("Вхід заблоковано адміністратором")
+                    _userAuthErrorKey.value = msg
+                    postStatusMessage(msg)
+                    return@launch
+                }
+            }
             repository.loginOrRegisterUserWithProvider(
                 provider = profile.provider,
                 providerUserId = profile.providerUserId,
@@ -2071,6 +2106,10 @@ class YaHalyavaViewModel(
                 messengerHandle = profile.messengerHandle
             ).onSuccess { (user, isNew) ->
                 adminPrefs.setUserSessionId(user.id)
+                viewModelScope.launch {
+                    portalUsersRepo.syncUserToCloud(user, profile.provider.code)
+                    if (isAdminEmail) refreshCloudPortalUsers()
+                }
                 if (isNew) {
                     postStatusMessage(
                         PortalText.tr(
@@ -2136,9 +2175,23 @@ class YaHalyavaViewModel(
     fun loginUser(contact: String, password: String) {
         viewModelScope.launch {
             _userAuthErrorKey.value = null
+            val isEmail = contact.contains("@")
+            val access = portalUsersRepo.checkAccessBlocked(
+                email = if (isEmail) contact.trim().lowercase() else "",
+                phone = if (!isEmail) contact.trim() else ""
+            )
+            if (access.blocked) {
+                val msg = access.buildMessage("Вхід заблоковано адміністратором")
+                _userAuthErrorKey.value = msg
+                postStatusMessage(msg)
+                return@launch
+            }
             repository.loginUser(contact, password)
                 .onSuccess { user ->
                     adminPrefs.setUserSessionId(user.id)
+                    viewModelScope.launch {
+                        portalUsersRepo.syncUserToCloud(user, "EMAIL_PHONE")
+                    }
                 }
                 .onFailure { err ->
                     _userAuthErrorKey.value = err.message ?: "INVALID_CREDENTIALS"
@@ -2506,6 +2559,89 @@ class YaHalyavaViewModel(
                 adminPrefs.setUserSessionId(null)
             }
             repository.adminDeleteUser(userId)
+        }
+    }
+
+    fun refreshAccessGuardOnStartup() {
+        viewModelScope.launch {
+            val u = currentUser.value
+            portalUsersRepo.checkAccessBlocked(
+                email = u?.email.orEmpty(),
+                phone = u?.phone.orEmpty(),
+                uid = runCatching { Firebase.auth.currentUser?.uid.orEmpty() }.getOrDefault("")
+            )
+        }
+    }
+
+    fun refreshCloudPortalUsers(showToastOnError: Boolean = false) {
+        viewModelScope.launch {
+            _cloudUsersLoading.value = true
+            portalUsersRepo.adminListPortalUsers()
+                .onSuccess { list ->
+                    _cloudPortalUsers.value = list
+                }
+                .onFailure { err ->
+                    if (showToastOnError) {
+                        postStatusMessage("☁️ Увійдіть через Google waveyaro@gmail.com для доступу до бази (${err.localizedMessage ?: "немає доступу"})")
+                    }
+                }
+            _cloudUsersLoading.value = false
+        }
+    }
+
+    fun adminSaveCloudUser(user: CloudPortalUser) {
+        viewModelScope.launch {
+            portalUsersRepo.adminUpdateProfile(user)
+                .onSuccess {
+                    refreshCloudPortalUsers()
+                    postStatusMessage("Хмарний профіль користувача оновлено")
+                }
+                .onFailure { err ->
+                    postStatusMessage("Помилка оновлення: ${err.localizedMessage ?: ""}")
+                }
+        }
+    }
+
+    fun adminModerateCloudUser(
+        user: CloudPortalUser,
+        allowLogin: Boolean,
+        banUntilMillis: Long?,
+        reason: String,
+        blockDevice: Boolean,
+        blockIp: Boolean,
+        blockLinks: Boolean
+    ) {
+        viewModelScope.launch {
+            portalUsersRepo.adminModeratePortalUser(
+                user = user,
+                allowLogin = allowLogin,
+                banUntilMillis = banUntilMillis,
+                reason = reason,
+                blockDevice = blockDevice,
+                blockIp = blockIp,
+                blockLinks = blockLinks
+            ).onSuccess {
+                refreshCloudPortalUsers()
+                postStatusMessage(
+                    if (allowLogin && banUntilMillis == null) "Блокування знято"
+                    else "Обмеження застосовано (вхід, пристрій, IP, посилання)"
+                )
+            }.onFailure { err ->
+                postStatusMessage("Помилка модерації: ${err.localizedMessage ?: ""}")
+            }
+        }
+    }
+
+    fun adminDeleteCloudUser(user: CloudPortalUser) {
+        viewModelScope.launch {
+            portalUsersRepo.adminDeletePortalUser(user)
+                .onSuccess {
+                    _cloudPortalUsers.value = _cloudPortalUsers.value.filterNot { it.docId == user.docId }
+                    postStatusMessage("Користувача видалено з хмари")
+                }
+                .onFailure { err ->
+                    postStatusMessage("Помилка видалення: ${err.localizedMessage ?: ""}")
+                }
         }
     }
 

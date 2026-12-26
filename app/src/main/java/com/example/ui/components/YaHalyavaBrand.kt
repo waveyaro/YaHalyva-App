@@ -813,6 +813,14 @@ fun DealMediaImage(
 }
 
 fun openExternalUrlSafely(context: Context, rawUrl: String): Boolean {
+    if (com.example.firebase.AccessGuardState.isLinksBlocked()) {
+        android.widget.Toast.makeText(
+            context,
+            com.example.firebase.AccessGuardState.blockedLinksMessage(),
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+        return false
+    }
     val trimmed = rawUrl.trim()
     if (trimmed.isEmpty()) return false
     val uri = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return false

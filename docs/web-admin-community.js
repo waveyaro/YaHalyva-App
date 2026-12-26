@@ -16,16 +16,87 @@
      TAB 4: PEOPLE & BUSINESS (Users / Advertisers / Submissions / Giveaways)
      ========================================================= */
   let userSearch = "";
+  let cloudUsers = [];
+  let cloudUsersLoaded = false;
+  let cloudUsersLoading = false;
+  let cloudUsersError = "";
+  let cloudUsersNeedAdmin = false;
   let lastPubCommitUrl = "";
+
+  function authMethodLabel(code) {
+    switch (String(code || "EMAIL_PHONE").toUpperCase()) {
+      case "GOOGLE": return "G Google";
+      case "FACEBOOK": return "f Facebook";
+      case "TELEGRAM": return "✈️ Telegram";
+      case "WHATSAPP": return "💬 WhatsApp";
+      case "VIBER": return "📞 Viber";
+      default: return "✉️ Email / Тел";
+    }
+  }
+
+  function resolveUserBanStatus(u) {
+    if (!u) return { code: "ACTIVE", label: "Активний", pill: "st-resolved" };
+    const now = Date.now();
+    const until = Number(u.banUntilMillis) || 0;
+    if (u.isActive === false) return { code: "PERM", label: "Заблокований", pill: "st-rejected" };
+    if (until > now) {
+      const CU = window.YaHalyavaCloudUsers;
+      const left = CU ? CU.formatRemaining(until) : "тимчасово";
+      return { code: "TEMP", label: `Бан (${left})`, pill: "st-pending" };
+    }
+    return { code: "ACTIVE", label: "Активний", pill: "st-resolved" };
+  }
+
+  function mergeAllUsers(ctx) {
+    const map = new Map();
+    const add = (u) => {
+      if (!u) return;
+      const key = u.docId
+        ? "doc:" + u.docId
+        : (u.email ? "em:" + String(u.email).trim().toLowerCase() : (u.phone ? "ph:" + String(u.phone).replace(/[^\d+]/g, "") : "id:" + String(u.id)));
+      const prev = map.get(key);
+      if (!prev || u._fromCloud) {
+        map.set(key, Object.assign({}, prev || {}, u));
+      }
+    };
+    (ctx.state.usersList || []).forEach(add);
+    cloudUsers.forEach(add);
+    const list = Array.from(map.values());
+    list.sort((a, b) => (Number(b.lastLoginAt) || Number(b.createdAt) || 0) - (Number(a.lastLoginAt) || Number(a.createdAt) || 0));
+    return list;
+  }
+
+  async function refreshCloudUsers(ui, force) {
+    const CU = window.YaHalyavaCloudUsers;
+    if (!CU) return;
+    if (cloudUsersLoading && !force) return;
+    cloudUsersLoading = true;
+    cloudUsersError = "";
+    const res = await CU.adminListUsers();
+    cloudUsersLoading = false;
+    cloudUsersLoaded = true;
+    if (res.ok) {
+      cloudUsers = res.users || [];
+      cloudUsersNeedAdmin = false;
+    } else {
+      cloudUsersNeedAdmin = Boolean(res.needAdminAuth);
+      cloudUsersError = res.error || "";
+    }
+    if (ui && typeof ui.rerender === "function") ui.rerender();
+  }
 
   function renderAccountsTab(panel, ctx, ui) {
     const st = S();
     const sub = ui.getCommunitySub();
-    const users = ctx.state.usersList || [];
+    const users = mergeAllUsers(ctx);
     const advertisers = st.local.advertisers || [];
     const submissions = st.local.submissions || [];
     const pendingSubs = submissions.filter((s) => (s.status || "PENDING") === "PENDING").length;
     const giveaways = st.getGiveaways();
+
+    if (!cloudUsersLoaded && !cloudUsersLoading && window.YaHalyavaCloudUsers) {
+      setTimeout(() => refreshCloudUsers(ui, false), 50);
+    }
 
     panel.innerHTML = `
       <div class="admin-subtabs" role="tablist">
@@ -50,38 +121,87 @@
 
   function renderUsersSub(body, ctx, ui) {
     const st = S();
+    const CU = window.YaHalyavaCloudUsers;
+    const allUsers = mergeAllUsers(ctx);
     const q = userSearch.trim().toLowerCase();
-    const list = (ctx.state.usersList || []).filter((u) => {
+    const list = allUsers.filter((u) => {
       if (!q) return true;
-      return `${u.fullName || ""} ${u.email || ""} ${u.phone || ""}`.toLowerCase().includes(q);
+      return [
+        u.fullName, u.email, u.phone, u.authProvider, u.lastLoginMethod,
+        u.platform, u.lastIp, u.registrationIp, u.deviceId, u.deviceLabel, u.banReason
+      ].join(" ").toLowerCase().includes(q);
     });
 
+    const isCloudAdmin = Boolean(CU && CU.isAdminSignedIn());
+    const authBanner = !isCloudAdmin ? `
+      <div class="info-note" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px;">
+        <div>
+          <strong>☁️ Загальна база користувачів (Web + Android)</strong>
+          <div style="font-size:0.86em;opacity:0.85;">Увійдіть через Google <b>waveyaro@gmail.com</b>, щоб побачити всіх зареєстрованих з усіх телефонів і сайту, їх IP, пристрої та керувати блокуванням.</div>
+        </div>
+        <div id="admGoogleAuthSlot"></div>
+      </div>
+    ` : `
+      <div class="info-note" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:0.88em;">
+        <span>✓ Підключено до хмарної бази (<b>${cloudUsers.length}</b> у хмарі • <b>${allUsers.length}</b> всього)</span>
+        <button class="secondary-btn" id="admUsersRefreshBtn" type="button">${cloudUsersLoading ? "⏳ Оновлення..." : "🔄 Оновити з хмари"}</button>
+      </div>
+    `;
+
     body.innerHTML = `
+      ${authBanner}
+      ${cloudUsersError && !cloudUsersNeedAdmin ? `<div class="empty-inline-hint">⚠ Помилка хмари: ${st.escapeHtml(cloudUsersError)}</div>` : ""}
       <div class="admin-toolbar">
-        <input type="search" id="admUserSearch" class="admin-inline-input" placeholder="Пошук користувача (ім'я, email, телефон)..." />
+        <input type="search" id="admUserSearch" class="admin-inline-input" placeholder="Пошук (ім'я, email, тел., IP, пристрій, Google)..." />
         <span class="device-pill">Всього: ${list.length}</span>
       </div>
       ${list.map((u) => {
-        const active = u.isActive !== false;
+        const stInfo = resolveUserBanStatus(u);
+        const uidKey = String(u.docId || u.id);
+        const regLbl = authMethodLabel(u.authProvider);
+        const loginLbl = authMethodLabel(u.lastLoginMethod || u.authProvider);
+        const ipText = u.lastIp || u.registrationIp || "";
+        const devText = u.deviceLabel || (u.deviceId ? u.deviceId.slice(0, 14) : "");
+        const platBadge = u.platform === "ANDROID" ? "📱 Android" : (u.platform === "WEB" ? "💻 Web" : "");
         return `
-          <div class="admin-row-card" data-u-row="${st.escapeHtml(u.id)}">
-            <div class="admin-row-main" data-u-view="${st.escapeHtml(u.id)}">
-              <div class="admin-row-title-line">
+          <div class="admin-row-card" data-u-row="${st.escapeHtml(uidKey)}">
+            <div class="admin-row-main" data-u-view="${st.escapeHtml(uidKey)}">
+              <div class="admin-row-title-line" style="flex-wrap:wrap;gap:6px;">
                 <strong>${st.escapeHtml(u.fullName || "Без імені")}</strong>
-                <span class="status-pill ${active ? "st-resolved" : "st-rejected"}">${active ? "Активний" : "Заблокований"}</span>
+                <span class="status-pill ${stInfo.pill}">${st.escapeHtml(stInfo.label)}</span>
+                <span class="device-pill">${st.escapeHtml(regLbl)}</span>
+                ${platBadge ? `<span class="device-pill">${st.escapeHtml(platBadge)}</span>` : ""}
+                ${u._fromCloud ? `<span class="device-pill">☁️ Хмара</span>` : `<span class="device-pill">Лок.</span>`}
+                ${stInfo.code !== "ACTIVE" && u.blockLinks ? `<span class="status-pill st-rejected">🔗 Посилання заборонено</span>` : ""}
               </div>
-              <div class="admin-row-meta">${st.escapeHtml(u.email || "")}${u.phone ? " • " + st.escapeHtml(u.phone) : ""} • ${Number(u.bonusPoints) || 0} балів • ${st.escapeHtml(u.region || "UA")}</div>
+              <div class="admin-row-meta">
+                ${st.escapeHtml(u.email || "—")}${u.phone ? " • " + st.escapeHtml(u.phone) : ""} • 🪙 ${Number(u.bonusPoints) || 0} • ${st.escapeHtml(u.region || "UA")}
+              </div>
+              <div class="admin-row-meta" style="font-size:0.8em;opacity:0.88;">
+                Ост. вхід: <b>${st.escapeHtml(loginLbl)}</b>${u.lastLoginAt ? " (" + st.escapeHtml(fmtDate(u.lastLoginAt)) + ")" : ""}
+                ${ipText ? ` • IP: <b>${st.escapeHtml(ipText)}</b>` : ""}
+                ${devText ? ` • Пристрій: ${st.escapeHtml(devText)}` : ""}
+              </div>
+              ${stInfo.code !== "ACTIVE" && u.banReason ? `<div class="admin-row-meta" style="color:var(--danger,#d32f2f);">Причина: ${st.escapeHtml(u.banReason)}</div>` : ""}
             </div>
             <div class="admin-row-actions">
-              <button class="secondary-btn" data-u-view="${st.escapeHtml(u.id)}" type="button">Переглянути</button>
-              <button class="admin-toggle-btn ${active ? "is-on" : ""}" data-u-tog="${st.escapeHtml(u.id)}" type="button">${active ? "Блокувати" : "Дозволити"}</button>
-              <button class="secondary-btn" data-u-edit="${st.escapeHtml(u.id)}" type="button">✏️ Ред.</button>
-              <button class="danger-btn" data-u-del="${st.escapeHtml(u.id)}" type="button">Видалити</button>
+              <button class="secondary-btn" data-u-view="${st.escapeHtml(uidKey)}" type="button">Переглянути</button>
+              ${stInfo.code !== "ACTIVE" ? `<button class="admin-toggle-btn is-on" data-u-unban="${st.escapeHtml(uidKey)}" type="button">✅ Дозволити</button>` : ""}
+              <button class="secondary-btn" data-u-ban="${st.escapeHtml(uidKey)}" type="button">⛔ Бан / Доступ</button>
+              <button class="secondary-btn" data-u-edit="${st.escapeHtml(uidKey)}" type="button">✏️ Ред.</button>
+              <button class="danger-btn" data-u-del="${st.escapeHtml(uidKey)}" type="button">Видалити</button>
             </div>
           </div>
         `;
-      }).join("") || `<div class="empty-inline-hint">Користувачів ще немає або нічого не знайдено.</div>`}
+      }).join("") || `<div class="empty-inline-hint">${cloudUsersLoading ? "Завантаження з хмари..." : "Користувачів ще немає або нічого не знайдено."}</div>`}
     `;
+
+    const gSlot = body.querySelector("#admGoogleAuthSlot");
+    if (gSlot && typeof ctx.initWebGoogleSignIn === "function") {
+      ctx.initWebGoogleSignIn(gSlot, 0);
+    }
+    const refBtn = body.querySelector("#admUsersRefreshBtn");
+    if (refBtn) refBtn.onclick = () => refreshCloudUsers(ui, true);
 
     const searchEl = body.querySelector("#admUserSearch");
     searchEl.value = userSearch;
@@ -93,40 +213,70 @@
       if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_) {} }
     };
 
-    const findUser = (id) => (ctx.state.usersList || []).find((u) => String(u.id) === String(id));
+    const findUser = (id) => allUsers.find((u) => String(u.docId || u.id) === String(id));
     body.querySelectorAll("[data-u-view]").forEach((el) => {
       el.onclick = () => {
         const u = findUser(el.dataset.uView);
         if (!u) return;
+        const stInfo = resolveUserBanStatus(u);
         ui.openPreviewModal(u.fullName || "Користувач", [
+          ["Статус", stInfo.label],
+          ["Причина блокування", u.banReason || "—"],
+          ["Блок посилань", u.blockLinks ? "Так (перегляд дозволено)" : "Ні"],
+          ["Блок пристрою / IP", `${u.blockDevice ? "Пристрій ✓" : "Пристрій —"} / ${u.blockIp ? "IP ✓" : "IP —"}`],
           ["Email", u.email || "—"],
           ["Телефон", u.phone || "—"],
           ["Регіон", u.region || "UA"],
           ["Бонусні бали", String(Number(u.bonusPoints) || 0)],
           ["Титул", u.hunterBadge || "—"],
-          ["Статус", u.isActive !== false ? "Активний" : "Заблокований"]
+          ["Спосіб реєстрації", authMethodLabel(u.authProvider)],
+          ["Останній вхід", `${authMethodLabel(u.lastLoginMethod || u.authProvider)}${u.lastLoginAt ? " • " + fmtDate(u.lastLoginAt) : ""}`],
+          ["Платформа", u.platform || "—"],
+          ["IP реєстрації", u.registrationIp || "—"],
+          ["Останній IP", u.lastIp || "—"],
+          ["Пристрій", u.deviceLabel || "—"],
+          ["Device ID", u.deviceId || "—"],
+          ["Зареєстровано", u.createdAt ? fmtDate(u.createdAt) : "—"]
         ]);
       };
     });
-    body.querySelectorAll("[data-u-tog]").forEach((b) => {
-      b.onclick = () => {
-        const id = b.dataset.uTog;
-        ctx.state.usersList = (ctx.state.usersList || []).map((u) =>
-          String(u.id) === String(id) ? Object.assign({}, u, { isActive: u.isActive === false }) : u
+
+    body.querySelectorAll("[data-u-unban]").forEach((b) => {
+      b.onclick = async () => {
+        const u = findUser(b.dataset.uUnban);
+        if (!u) return;
+        if (CU && u.docId && CU.isAdminSignedIn()) {
+          await CU.adminModerateUser(u, { allowLogin: true, banUntilMillis: 0 });
+          await refreshCloudUsers(ui, true);
+        }
+        ctx.state.usersList = (ctx.state.usersList || []).map((x) =>
+          String(x.docId || x.id) === String(u.docId || u.id)
+            ? Object.assign({}, x, { isActive: true, banUntilMillis: 0, banReason: "", blockLinks: false, blockDevice: false, blockIp: false })
+            : x
         );
         ctx.saveUsersList();
-        ctx.showToast("Статус користувача оновлено");
+        ctx.showToast("Блокування знято, вхід і посилання дозволено");
         ui.rerender();
       };
+    });
+
+    body.querySelectorAll("[data-u-ban]").forEach((b) => {
+      b.onclick = () => openUserBanModal(findUser(b.dataset.uBan), ctx, ui);
     });
     body.querySelectorAll("[data-u-edit]").forEach((b) => {
       b.onclick = () => openUserEditModal(findUser(b.dataset.uEdit), ctx, ui);
     });
     body.querySelectorAll("[data-u-del]").forEach((b) => {
-      b.onclick = () => {
-        const id = b.dataset.uDel;
-        ctx.state.usersList = (ctx.state.usersList || []).filter((u) => String(u.id) !== String(id));
-        if (ctx.state.currentUser && String(ctx.state.currentUser.id) === String(id)) {
+      b.onclick = async () => {
+        const u = findUser(b.dataset.uDel);
+        if (!u) return;
+        if (!window.confirm(`Видалити користувача «${u.fullName || u.email}»?`)) return;
+        if (CU && u.docId && CU.isAdminSignedIn()) {
+          await CU.adminDeleteUser(u);
+          cloudUsers = cloudUsers.filter((x) => String(x.docId || x.id) !== String(u.docId || u.id));
+        }
+        ctx.state.usersList = (ctx.state.usersList || []).filter((x) => String(x.docId || x.id) !== String(u.docId || u.id));
+        if (ctx.state.currentUser && String(ctx.state.currentUser.docId || ctx.state.currentUser.id) === String(u.docId || u.id)) {
           ctx.state.currentUser = null;
           localStorage.removeItem("yahalyava_current_user");
         }
@@ -137,14 +287,118 @@
     });
   }
 
+  function openUserBanModal(u, ctx, ui) {
+    if (!u) return;
+    const st = S();
+    const CU = window.YaHalyavaCloudUsers;
+    ui.openModal(`Доступ і блокування: ${u.fullName || "Користувач"}`, (mBody, close) => {
+      mBody.innerHTML = `
+        <div class="stack-sm">
+          <div style="font-size:0.86em;opacity:0.85;">
+            IP: <b>${st.escapeHtml(u.lastIp || u.registrationIp || "невідомо")}</b> • Пристрій: <b>${st.escapeHtml(u.deviceLabel || u.deviceId || "невідомо")}</b>
+          </div>
+          <label class="field-lbl">Оберіть строк обмеження</label>
+          <select id="ubMode" class="form-input">
+            <option value="unban">✅ Дозволити вхід (зняти всі блокування)</option>
+            <option value="15m">⏳ Тимчасово — 15 хвилин</option>
+            <option value="1h">⏳ Тимчасово — 1 година</option>
+            <option value="24h" selected>⏳ Тимчасово — 24 години</option>
+            <option value="7d">⏳ Тимчасово — 7 днів</option>
+            <option value="30d">⏳ Тимчасово — 1 місяць (30 днів)</option>
+            <option value="365d">⏳ Тимчасово — 1 рік (365 днів)</option>
+            <option value="custom">🕒 Свій строк (вказати вручну)</option>
+            <option value="perm">⛔ Заблокувати назавжди</option>
+          </select>
+          <div id="ubCustomRow" style="display:none;gap:8px;">
+            <input id="ubCustomVal" class="form-input" type="number" min="1" value="1" style="flex:1;" />
+            <select id="ubCustomUnit" class="form-input" style="flex:1;">
+              <option value="hours">Годин</option>
+              <option value="days" selected>Днів</option>
+              <option value="months">Місяців</option>
+              <option value="years">Років</option>
+            </select>
+          </div>
+          <div id="ubOpts" class="stack-sm">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="ubBlockDevice" checked /> <span>Заблокувати цей пристрій (Device ID)</span></label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="ubBlockIp" checked /> <span>Заблокувати цю IP-адресу</span></label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="ubBlockLinks" checked /> <span>Заборонити перехід по посиланнях (перегляд залишиться)</span></label>
+            <label class="field-lbl" for="ubReason">Причина (видна користувачу)</label>
+            <textarea id="ubReason" class="form-input" rows="2" placeholder="Наприклад: спам або порушення правил">${st.escapeHtml(u.banReason || "")}</textarea>
+          </div>
+          <div class="modal-actions">
+            <button class="primary-btn" id="ubApplyBtn" type="button">Застосувати</button>
+            <button class="secondary-btn" data-cm="1" type="button">Скасувати</button>
+          </div>
+        </div>
+      `;
+      const modeEl = mBody.querySelector("#ubMode");
+      const customRow = mBody.querySelector("#ubCustomRow");
+      const optsBox = mBody.querySelector("#ubOpts");
+      const syncVis = () => {
+        customRow.style.display = modeEl.value === "custom" ? "flex" : "none";
+        optsBox.style.display = modeEl.value === "unban" ? "none" : "flex";
+      };
+      modeEl.onchange = syncVis;
+      syncVis();
+      mBody.querySelector("[data-cm]").onclick = close;
+      mBody.querySelector("#ubApplyBtn").onclick = async () => {
+        const mode = modeEl.value;
+        const now = Date.now();
+        let allowLogin = true;
+        let banUntilMillis = 0;
+        if (mode === "unban") { allowLogin = true; banUntilMillis = 0; }
+        else if (mode === "15m") banUntilMillis = now + 15 * 60000;
+        else if (mode === "1h") banUntilMillis = now + 3600000;
+        else if (mode === "24h") banUntilMillis = now + 24 * 3600000;
+        else if (mode === "7d") banUntilMillis = now + 7 * 86400000;
+        else if (mode === "30d") banUntilMillis = now + 30 * 86400000;
+        else if (mode === "365d") banUntilMillis = now + 365 * 86400000;
+        else if (mode === "custom") {
+          const n = Math.max(1, Number(mBody.querySelector("#ubCustomVal").value) || 1);
+          const unit = mBody.querySelector("#ubCustomUnit").value;
+          const mult = unit === "hours" ? 3600000 : unit === "days" ? 86400000 : unit === "months" ? 30 * 86400000 : 365 * 86400000;
+          banUntilMillis = now + n * mult;
+        } else if (mode === "perm") {
+          allowLogin = false;
+          banUntilMillis = 0;
+        }
+        const blockDevice = mode !== "unban" && mBody.querySelector("#ubBlockDevice").checked;
+        const blockIp = mode !== "unban" && mBody.querySelector("#ubBlockIp").checked;
+        const blockLinks = mode !== "unban" && mBody.querySelector("#ubBlockLinks").checked;
+        const reason = mode === "unban" ? "" : mBody.querySelector("#ubReason").value.trim();
+
+        if (CU && CU.isAdminSignedIn() && u.docId) {
+          const r = await CU.adminModerateUser(u, { allowLogin, banUntilMillis, blockDevice, blockIp, blockLinks, reason });
+          if (!r.ok) {
+            ctx.showToast("Помилка збереження в хмарі: " + (r.error || ""));
+            return;
+          }
+          await refreshCloudUsers(ui, true);
+        }
+        ctx.state.usersList = (ctx.state.usersList || []).map((x) =>
+          String(x.docId || x.id) === String(u.docId || u.id)
+            ? Object.assign({}, x, { isActive: allowLogin, banUntilMillis, banReason: reason, blockDevice, blockIp, blockLinks })
+            : x
+        );
+        ctx.saveUsersList();
+        ctx.showToast(mode === "unban" ? "Блокування знято" : "Обмеження застосовано (вхід, пристрій, IP, посилання)");
+        close();
+        ui.rerender();
+      };
+    });
+  }
+
   function openUserEditModal(u, ctx, ui) {
     if (!u) return;
     const st = S();
+    const CU = window.YaHalyavaCloudUsers;
     ui.openModal("Редагувати користувача", (mBody, close) => {
       mBody.innerHTML = `
         <div class="form-grid">
           <div class="form-field"><label for="euName">Ім'я</label><input id="euName" type="text" value="${st.escapeHtml(u.fullName || "")}" /></div>
+          <div class="form-field"><label for="euEmail">Email</label><input id="euEmail" type="email" value="${st.escapeHtml(u.email || "")}" /></div>
           <div class="form-field"><label for="euPhone">Телефон</label><input id="euPhone" type="tel" value="${st.escapeHtml(u.phone || "")}" /></div>
+          <div class="form-field"><label for="euReg">Регіон</label><input id="euReg" type="text" value="${st.escapeHtml(u.region || "UA")}" /></div>
           <div class="form-field"><label for="euPts">Бонусні бали</label><input id="euPts" type="number" min="0" value="${Number(u.bonusPoints) || 0}" /></div>
           <div class="form-field"><label for="euBadge">Титул</label><input id="euBadge" type="text" value="${st.escapeHtml(u.hunterBadge || "")}" /></div>
         </div>
@@ -154,16 +408,24 @@
         </div>
       `;
       mBody.querySelector("[data-cm]").onclick = close;
-      mBody.querySelector("#euSave").onclick = () => {
-        const fullName = mBody.querySelector("#euName").value.trim() || u.fullName;
-        const phone = mBody.querySelector("#euPhone").value.trim();
-        const bonusPoints = Math.max(0, Number(mBody.querySelector("#euPts").value) || 0);
-        const hunterBadge = mBody.querySelector("#euBadge").value.trim();
+      mBody.querySelector("#euSave").onclick = async () => {
+        const updates = {
+          fullName: mBody.querySelector("#euName").value.trim() || u.fullName,
+          email: mBody.querySelector("#euEmail").value.trim().toLowerCase(),
+          phone: mBody.querySelector("#euPhone").value.trim(),
+          region: mBody.querySelector("#euReg").value.trim() || "UA",
+          bonusPoints: Math.max(0, Number(mBody.querySelector("#euPts").value) || 0),
+          hunterBadge: mBody.querySelector("#euBadge").value.trim()
+        };
+        if (CU && CU.isAdminSignedIn() && u.docId) {
+          await CU.adminUpdateUserProfile(u, updates);
+          await refreshCloudUsers(ui, true);
+        }
         ctx.state.usersList = (ctx.state.usersList || []).map((x) =>
-          String(x.id) === String(u.id) ? Object.assign({}, x, { fullName, phone, bonusPoints, hunterBadge }) : x
+          String(x.docId || x.id) === String(u.docId || u.id) ? Object.assign({}, x, updates) : x
         );
-        if (ctx.state.currentUser && String(ctx.state.currentUser.id) === String(u.id)) {
-          ctx.state.currentUser = Object.assign({}, ctx.state.currentUser, { fullName, phone, bonusPoints, hunterBadge });
+        if (ctx.state.currentUser && String(ctx.state.currentUser.docId || ctx.state.currentUser.id) === String(u.docId || u.id)) {
+          ctx.state.currentUser = Object.assign({}, ctx.state.currentUser, updates);
           ctx.writeJsonStorage("yahalyava_current_user", ctx.state.currentUser);
         }
         ctx.saveUsersList();

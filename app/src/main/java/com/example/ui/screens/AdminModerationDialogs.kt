@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -279,17 +280,23 @@ fun AdminAccountModerationDialog(
     currentBanReason: String,
     language: PortalLanguage,
     onDismiss: () -> Unit,
-    onApply: (allowLogin: Boolean, banUntilMillis: Long?, reason: String) -> Unit
+    onApply: (allowLogin: Boolean, banUntilMillis: Long?, reason: String) -> Unit,
+    showCloudScopeOptions: Boolean = false,
+    onApplyCloudScope: ((allowLogin: Boolean, banUntilMillis: Long?, reason: String, blockDevice: Boolean, blockIp: Boolean, blockLinks: Boolean) -> Unit)? = null
 ) {
-    // 0 = Allow login, 1 = 15m, 2 = 1h, 3 = 24h, 4 = 7d, 5 = 30d, 6 = Custom hours, 7 = Permanent block
+    // 0 = Allow login, 1 = 15m, 2 = 1h, 3 = 24h, 4 = 7d, 5 = 30d, 6 = 365d, 7 = Custom, 8 = Permanent block
     val initialMode = when (AccountModerationHelper.resolveStatus(isCurrentlyActive, currentBanUntilMillis)) {
-        AccountAccessStatus.PERMANENTLY_BLOCKED -> 7
-        AccountAccessStatus.TEMP_BANNED -> 6
-        AccountAccessStatus.ACTIVE -> 2 // default ready to pick 1h ban if opening dialog
+        AccountAccessStatus.PERMANENTLY_BLOCKED -> 8
+        AccountAccessStatus.TEMP_BANNED -> 7
+        AccountAccessStatus.ACTIVE -> 3 // default ready to pick 24h ban
     }
     var selectedMode by remember { mutableIntStateOf(initialMode) }
-    var customHoursInput by remember { mutableStateOf("2") }
+    var customAmountInput by remember { mutableStateOf("1") }
+    var customUnit by remember { mutableIntStateOf(1) } // 0=hours, 1=days, 2=months, 3=years
     var reasonInput by remember { mutableStateOf(currentBanReason) }
+    var blockDeviceChecked by remember { mutableStateOf(true) }
+    var blockIpChecked by remember { mutableStateOf(true) }
+    var blockLinksChecked by remember { mutableStateOf(true) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -323,14 +330,15 @@ fun AdminAccountModerationDialog(
                 )
 
                 val options = listOf(
-                    0 to PortalText.tr(language, "✅ Дозволити вхід (зняти бан)", "✅ Zugang erlauben", "✅ Allow Login (Unban)", "✅ אפשר כניסה", "✅ Autoriser l'accès", "✅ Разрешить вход (снять бан)"),
-                    1 to PortalText.tr(language, "⏳ Бан на 15 хв", "⏳ 15 Min.", "⏳ 15 min Ban", "⏳ 15 דקות", "⏳ 15 min", "⏳ Бан на 15 мин"),
-                    2 to PortalText.tr(language, "⏳ Бан на 1 годину", "⏳ 1 Std.", "⏳ 1 hour Ban", "⏳ שעה", "⏳ 1 heure", "⏳ Бан на 1 час"),
-                    3 to PortalText.tr(language, "⏳ Бан на 24 години", "⏳ 24 Std.", "⏳ 24 hours Ban", "⏳ 24 שעות", "⏳ 24 heures", "⏳ Бан на 24 часа"),
-                    4 to PortalText.tr(language, "⏳ Бан на 7 днів", "⏳ 7 Tage", "⏳ 7 days Ban", "⏳ 7 ימים", "⏳ 7 jours", "⏳ Бан на 7 дней"),
-                    5 to PortalText.tr(language, "⏳ Бан на 30 днів", "⏳ 30 Tage", "⏳ 30 days Ban", "⏳ 30 ימים", "⏳ 30 jours", "⏳ Бан на 30 дней"),
-                    6 to PortalText.tr(language, "🕒 Свій час (години)", "🕒 Eigene Stunden", "🕒 Custom Hours", "🕒 שעות מותאמות", "🕒 Durée perso", "🕒 Своё время (часы)"),
-                    7 to PortalText.tr(language, "⛔ Блокувати назавжди", "⛔ Dauerhaft sperren", "⛔ Permanent Block", "⛔ חסימה לצמיתות", "⛔ Bloquer définitivement", "⛔ Заблокировать навсегда")
+                    0 to PortalText.tr(language, "✅ Дозволити (зняти бан)", "✅ Erlauben", "✅ Allow (Unban)", "✅ אפשר כניסה", "✅ Autoriser", "✅ Разрешить (снять бан)"),
+                    1 to PortalText.tr(language, "⏳ 15 хв", "⏳ 15 Min.", "⏳ 15 min", "⏳ 15 דק'", "⏳ 15 min", "⏳ 15 мин"),
+                    2 to PortalText.tr(language, "⏳ 1 година", "⏳ 1 Std.", "⏳ 1 hour", "⏳ שעה", "⏳ 1 heure", "⏳ 1 час"),
+                    3 to PortalText.tr(language, "⏳ 24 години", "⏳ 24 Std.", "⏳ 24 hours", "⏳ 24 שעות", "⏳ 24 heures", "⏳ 24 часа"),
+                    4 to PortalText.tr(language, "⏳ 7 днів", "⏳ 7 Tage", "⏳ 7 days", "⏳ 7 ימים", "⏳ 7 jours", "⏳ 7 дней"),
+                    5 to PortalText.tr(language, "⏳ 1 місяць", "⏳ 1 Monat", "⏳ 1 month", "⏳ חודש", "⏳ 1 mois", "⏳ 1 месяц"),
+                    6 to PortalText.tr(language, "⏳ 1 рік", "⏳ 1 Jahr", "⏳ 1 year", "⏳ שנה", "⏳ 1 an", "⏳ 1 год"),
+                    7 to PortalText.tr(language, "🕒 Свій строк", "🕒 Eigene Dauer", "🕒 Custom", "🕒 מותאם", "🕒 Perso", "🕒 Свой срок"),
+                    8 to PortalText.tr(language, "⛔ Назавжди", "⛔ Dauerhaft", "⛔ Permanent", "⛔ לצמיתות", "⛔ Définitif", "⛔ Навсегда")
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -356,11 +364,11 @@ fun AdminAccountModerationDialog(
                     }
                 }
 
-                if (selectedMode == 6) {
+                if (selectedMode == 7) {
                     OutlinedTextField(
-                        value = customHoursInput,
-                        onValueChange = { customHoursInput = it.filter { ch -> ch.isDigit() }.take(5) },
-                        label = { Text(PortalText.tr(language, "Кількість годин бану", "Sperrdauer (Stunden)", "Ban Duration (Hours)", "משך החסימה בשעות", "Durée (heures)", "Длительность бана (часы)")) },
+                        value = customAmountInput,
+                        onValueChange = { customAmountInput = it.filter { ch -> ch.isDigit() }.take(4) },
+                        label = { Text(PortalText.tr(language, "Кількість", "Anzahl", "Amount", "כמות", "Quantité", "Количество")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
@@ -368,9 +376,53 @@ fun AdminAccountModerationDialog(
                             .fillMaxWidth()
                             .testTag("ban_custom_hours_input")
                     )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val units = listOf(
+                            0 to PortalText.tr(language, "Годин", "Std.", "Hours", "שעות", "Heures", "Часов"),
+                            1 to PortalText.tr(language, "Днів", "Tage", "Days", "ימים", "Jours", "Дней"),
+                            2 to PortalText.tr(language, "Місяців", "Monate", "Months", "חודשים", "Mois", "Месяцев"),
+                            3 to PortalText.tr(language, "Років", "Jahre", "Years", "שנים", "Ans", "Лет")
+                        )
+                        units.forEach { (uIdx, uLbl) ->
+                            FilterChip(
+                                selected = customUnit == uIdx,
+                                onClick = { customUnit = uIdx },
+                                label = { Text(uLbl) },
+                                modifier = Modifier.testTag("ban_unit_chip_$uIdx")
+                            )
+                        }
+                    }
                 }
 
                 if (selectedMode != 0) {
+                    if (showCloudScopeOptions) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = blockDeviceChecked, onCheckedChange = { blockDeviceChecked = it })
+                                Text(
+                                    PortalText.tr(language, "Заблокувати пристрій (Device ID)", "Gerät sperren", "Block device (ID)", "חסום מכשיר", "Bloquer l'appareil", "Заблокировать устройство (Device ID)"),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = blockIpChecked, onCheckedChange = { blockIpChecked = it })
+                                Text(
+                                    PortalText.tr(language, "Заблокувати IP-адресу", "IP-Adresse sperren", "Block IP address", "חסום IP", "Bloquer l'IP", "Заблокировать IP-адрес"),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = blockLinksChecked, onCheckedChange = { blockLinksChecked = it })
+                                Text(
+                                    PortalText.tr(language, "Заборонити перехід по посиланнях (перегляд залишиться)", "Links sperren (Lesen erlaubt)", "Block outbound links (reading allowed)", "חסום קישורים", "Bloquer les liens", "Запретить переход по ссылкам (просмотр останется)"),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = reasonInput,
                         onValueChange = { reasonInput = it },
@@ -395,18 +447,37 @@ fun AdminAccountModerationDialog(
                     Button(
                         onClick = {
                             val now = System.currentTimeMillis()
-                            when (selectedMode) {
-                                0 -> onApply(true, null, "")
-                                1 -> onApply(true, now + 15L * 60_000L, reasonInput)
-                                2 -> onApply(true, now + 60L * 60_000L, reasonInput)
-                                3 -> onApply(true, now + 24L * 60L * 60_000L, reasonInput)
-                                4 -> onApply(true, now + 7L * 24L * 60L * 60_000L, reasonInput)
-                                5 -> onApply(true, now + 30L * 24L * 60L * 60_000L, reasonInput)
-                                6 -> {
-                                    val hrs = (customHoursInput.toLongOrNull() ?: 1L).coerceAtLeast(1L)
-                                    onApply(true, now + hrs * 60L * 60_000L, reasonInput)
+                            val (allow, until) = when (selectedMode) {
+                                0 -> true to null
+                                1 -> true to (now + 15L * 60_000L)
+                                2 -> true to (now + 60L * 60_000L)
+                                3 -> true to (now + 24L * 60L * 60_000L)
+                                4 -> true to (now + 7L * 24L * 60L * 60_000L)
+                                5 -> true to (now + 30L * 24L * 60L * 60_000L)
+                                6 -> true to (now + 365L * 24L * 60L * 60_000L)
+                                7 -> {
+                                    val amt = (customAmountInput.toLongOrNull() ?: 1L).coerceAtLeast(1L)
+                                    val mult = when (customUnit) {
+                                        0 -> 60L * 60_000L
+                                        1 -> 24L * 60L * 60_000L
+                                        2 -> 30L * 24L * 60L * 60_000L
+                                        else -> 365L * 24L * 60L * 60_000L
+                                    }
+                                    true to (now + amt * mult)
                                 }
-                                else -> onApply(false, null, reasonInput)
+                                else -> false to null
+                            }
+                            if (showCloudScopeOptions && onApplyCloudScope != null) {
+                                onApplyCloudScope(
+                                    allow,
+                                    until,
+                                    if (selectedMode == 0) "" else reasonInput,
+                                    selectedMode != 0 && blockDeviceChecked,
+                                    selectedMode != 0 && blockIpChecked,
+                                    selectedMode != 0 && blockLinksChecked
+                                )
+                            } else {
+                                onApply(allow, until, if (selectedMode == 0) "" else reasonInput)
                             }
                         },
                         shape = RoundedCornerShape(10.dp),

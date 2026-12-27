@@ -962,22 +962,22 @@
     if (!copyEl || !priceBtn || !cabBtn) return;
     const copy = {
       uk: [
-        "😂 ТУТ МОГЛА БУТИ ВАША РЕКЛАМА!\nАле ви ще думаєте…\nА конкуренти вже рекламуються! 🤣\nНе гальмуй — замовляй! YaHalyava",
+        "😂 ТУТ МОГЛА БУТИ ВАША РЕКЛАМА!\nАле ви ще думаєте…\nА конкуренти вже рекламуються! 😂\nНе гальмуй — замовляй! YaHalyava",
         "Прайс і замовлення (₴/€/$/₿) →",
         "Кабінет"
       ],
       ru: [
-        "😂 ТУТ МОГЛА БЫТЬ ВАША РЕКЛАМА!\nНо вы всё ещё думаете…\nА конкуренты уже рекламируются! 🤣\nНе тормози — заказывай! YaHalyava",
+        "😂 ТУТ МОГЛА БЫТЬ ВАША РЕКЛАМА!\nНо вы всё ещё думаете…\nА конкуренты уже рекламируются! 😂\nНе тормози — заказывай! YaHalyava",
         "Расценки и заказ (₴/€/$/₿) →",
         "Кабинет"
       ],
       en: [
-        "😂 YOUR AD COULD BE RIGHT HERE!\nWhile you're still thinking…\nyour competitors are already advertising! 🤣\nDon't wait — order now! YaHalyava",
+        "😂 YOUR AD COULD BE RIGHT HERE!\nWhile you're still thinking…\nyour competitors are already advertising! 😂\nDon't wait — order now! YaHalyava",
         "Ad Rates & Order ($/€/₿/₴) →",
         "Cabinet"
       ],
       de: [
-        "😂 HIER KÖNNTE IHRE WERBUNG STEHEN!\nWährend Sie noch überlegen…\nwerben Ihre Konkurrenten bereits! 🤣\nNicht zögern — jetzt buchen! YaHalyava",
+        "😂 HIER KÖNNTE IHRE WERBUNG STEHEN!\nWährend Sie noch überlegen…\nwerben Ihre Konkurrenten bereits! 😂\nNicht zögern — jetzt buchen! YaHalyava",
         "Preise & Buchen (€/$/₿/₴) →",
         "Konto"
       ]

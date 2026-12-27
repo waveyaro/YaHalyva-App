@@ -275,7 +275,7 @@ fun YaTechScreen(
                         painter = painterResource(id = R.drawable.yatech_logo),
                         contentDescription = "YaTech",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(38.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -382,7 +382,7 @@ fun YaTechScreen(
                                     painter = painterResource(id = R.drawable.yatech_logo),
                                     contentDescription = "YaTech",
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(64.dp)
+                                    modifier = Modifier.size(76.dp)
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -889,8 +889,8 @@ private fun YaTechProductCard(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(6.dp),
-                    size = 40.dp,
-                    alpha = 0.62f,
+                    size = 48.dp,
+                    alpha = 0.96f,
                     logoResId = R.drawable.yatech_logo
                 )
                 if (product.condition != YaTechCondition.NEW || product.isFeatured) {
@@ -1090,8 +1090,8 @@ internal fun YaTechProductDetailDialog(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(8.dp),
-                                size = 50.dp,
-                                alpha = 0.68f,
+                                size = 64.dp,
+                                alpha = 0.97f,
                                 logoResId = R.drawable.yatech_logo
                             )
                             if (product.videoUrl.isNotBlank()) {

@@ -627,7 +627,7 @@
     const modalLocalFallback = resolveLocalDrawableFallbackUrl(deal.imageUri);
     const modalRawFallback = resolveRawFallbackUrl(deal.imageUri);
     const modalIsAid = Boolean(deal && (deal.category === "HUMANITARIAN" || /^(aid_news_|to4ka_aid_)/i.test(String(deal.syncKey || ""))));
-    const modalWmSrc = modalIsAid ? "assets/yadopoboga-logo.png" : "assets/yahalyava-badge-wm.png";
+    const modalWmSrc = modalIsAid ? "assets/yadopoboga-logo.png?v=sharp1" : "assets/yahalyava-badge-wm.png";
     visual.innerHTML = `<img src="${escapeHtml(resolveImageUrl(deal.imageUri))}" referrerpolicy="no-referrer" data-local-fallback="${escapeHtml(modalLocalFallback)}" data-raw-fallback="${escapeHtml(modalRawFallback)}" alt="${escapeHtml(deal.title)}" onerror="window.handleYaHalyavaImgError(this)" /><img class="yh-logo-wm-stamp is-modal" src="${modalWmSrc}" alt="" aria-hidden="true" />`;
 
     document.getElementById("modalBrand").textContent = deal.brandName || "YaHalyava";
@@ -722,7 +722,7 @@
     const cardLocalFallback = resolveLocalDrawableFallbackUrl(deal.imageUri);
     const cardRawFallback = resolveRawFallbackUrl(deal.imageUri);
     const cardIsAid = Boolean(deal && (deal.category === "HUMANITARIAN" || /^(aid_news_|to4ka_aid_)/i.test(String(deal.syncKey || ""))));
-    const cardWmSrc = cardIsAid ? "assets/yadopoboga-logo.png" : "assets/yahalyava-badge-wm.png";
+    const cardWmSrc = cardIsAid ? "assets/yadopoboga-logo.png?v=sharp1" : "assets/yahalyava-badge-wm.png";
     card.innerHTML = `
       ${ribbonHtml}
       <div class="card-visual">

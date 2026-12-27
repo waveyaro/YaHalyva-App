@@ -239,8 +239,8 @@ fun DealDetailScreen(
                         deal.syncKey.startsWith("aid_news_", ignoreCase = true) ||
                         deal.syncKey.startsWith("to4ka_aid_", ignoreCase = true)
                     com.example.ui.components.YaHalyavaLogoWatermarkStamp(
-                        size = 68.dp,
-                        alpha = 0.95f,
+                        size = 72.dp,
+                        alpha = 0.98f,
                         logoResId = if (detailIsAidDeal) R.drawable.yadopoboga_logo else R.drawable.yahalyava_badge_wm,
                         modifier = Modifier
                             .align(Alignment.BottomStart)

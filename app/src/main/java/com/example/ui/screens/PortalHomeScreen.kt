@@ -450,15 +450,15 @@ fun PortalHomeScreen(
                         .testTag("open_humanitarian_aid_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.yadopoboga_logo),
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(38.dp)
                         )
                         Text(
                             text = PortalText.tr(
@@ -494,15 +494,15 @@ fun PortalHomeScreen(
                             .testTag("open_yatech_home_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.yatech_logo),
                                 contentDescription = null,
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(38.dp)
                             )
                             Text(
                                 text = PortalText.tr(

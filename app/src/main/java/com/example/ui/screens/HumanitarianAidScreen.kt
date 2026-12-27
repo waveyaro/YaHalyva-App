@@ -180,7 +180,7 @@ fun HumanitarianAidScreen(
                             painter = painterResource(id = R.drawable.yadopoboga_logo),
                             contentDescription = "YaDopoboga",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(40.dp)
                         )
                         Text(
                             text = PortalText.tr(
@@ -218,7 +218,7 @@ fun HumanitarianAidScreen(
                                     painter = painterResource(id = R.drawable.yadopoboga_logo),
                                     contentDescription = "YaDopoboga",
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(64.dp)
+                                    modifier = Modifier.size(76.dp)
                                 )
                                 Column(
                                     modifier = Modifier.weight(1f),

@@ -954,6 +954,19 @@
         </div>
       </div>
 
+      <div class="device-guide-box stack-sm">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0;">🆘 Кнопка «До зарплати 3 дні»</h3>
+            <small style="color:var(--text-muted);">Показує чіп-фільтр біля категорій із режимом 0 грн (лише пробники, «НА ШАРУ» та розіграші) і підтримкою єнота.</small>
+          </div>
+          <label class="admin-check-line" style="font-weight:700;cursor:pointer;">
+            <input type="checkbox" id="stPanicBtnChk" ${ctx.state.showPanicButton !== false ? "checked" : ""} />
+            Показувати на головній
+          </label>
+        </div>
+      </div>
+
       <div class="install-grid">
         <div class="device-guide-box stack-sm">
           <h3 style="margin:0;">🔑 Змінити веб-пароль адміна</h3>
@@ -1188,6 +1201,18 @@
         ctx.render({ refreshUser: false, refreshAdmin: false });
         ui.scheduleAutoPublish();
         ctx.showToast("Налаштування реклами Google збережено!");
+      };
+    }
+
+    const stPanicBtnChk = panel.querySelector("#stPanicBtnChk");
+    if (stPanicBtnChk) {
+      stPanicBtnChk.onchange = (e) => {
+        const enabled = Boolean(e.target.checked);
+        ctx.state.showPanicButton = enabled;
+        if (!enabled) ctx.state.panicMode = false;
+        try { localStorage.setItem("yahalyava_panic_button_enabled", enabled ? "1" : "0"); } catch (_) {}
+        ctx.render({ refreshUser: false, refreshAdmin: false });
+        ctx.showToast(enabled ? "Кнопку «До зарплати 3 дні» увімкнено!" : "Кнопку «До зарплати 3 дні» приховано");
       };
     }
 

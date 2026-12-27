@@ -344,6 +344,9 @@ fun YaHalyavaApp(
     val jokeIndex by viewModel.jokeIndex.collectAsStateWithLifecycle()
     val humorAutoRotate by viewModel.humorAutoRotate.collectAsStateWithLifecycle()
     val humorIntervalSeconds by viewModel.humorIntervalSeconds.collectAsStateWithLifecycle()
+    val panicButtonEnabled by viewModel.panicButtonEnabled.collectAsStateWithLifecycle()
+    val isPanicModeActive by viewModel.isPanicModeActive.collectAsStateWithLifecycle()
+    val panicQuoteIndex by viewModel.panicQuoteIndex.collectAsStateWithLifecycle()
     val selectedCategoryKey by viewModel.selectedCategoryKey.collectAsStateWithLifecycle()
     val visibleCategoryButtons by viewModel.visibleCategoryButtons.collectAsStateWithLifecycle()
     val visibleMenuItems by viewModel.visibleMenuItems.collectAsStateWithLifecycle()
@@ -847,6 +850,12 @@ fun YaHalyavaApp(
                             jokeIndex = jokeIndex,
                             humorAutoRotate = humorAutoRotate,
                             humorIntervalSeconds = humorIntervalSeconds,
+                            panicButtonEnabled = panicButtonEnabled,
+                            isPanicModeActive = isPanicModeActive,
+                            panicQuoteIndex = panicQuoteIndex,
+                            onTogglePanicMode = viewModel::togglePanicMode,
+                            onNextPanicQuote = viewModel::nextPanicQuote,
+                            onDisablePanicMode = viewModel::disablePanicMode,
                             selectedCategoryKey = selectedCategoryKey,
                             categoryButtons = visibleCategoryButtons,
                             searchQuery = searchQuery,
@@ -1383,6 +1392,8 @@ fun YaHalyavaApp(
                                 onSetDefaultSessionDuration = viewModel::setDefaultSessionDuration,
                                 onSetHumorAutoRotate = viewModel::setHumorAutoRotate,
                                 onSetHumorIntervalSeconds = viewModel::setHumorIntervalSeconds,
+                                panicButtonEnabled = panicButtonEnabled,
+                                onSetPanicButtonEnabled = viewModel::setPanicButtonEnabled,
                                 onSyncYarPrint = {
                                     viewModel.syncYarPrintNow()
                                     cloudVm?.dispatchSiteBroadcast(

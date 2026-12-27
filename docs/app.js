@@ -332,6 +332,9 @@
     holidayOverride: localStorage.getItem("yahalyava_holiday_override") || "AUTO",
     nav: "home",
     category: "ALL",
+    showPanicButton: localStorage.getItem("yahalyava_panic_button_enabled") !== "0",
+    panicMode: false,
+    panicQuoteIdx: 0,
     search: "",
     jokeIdx: 0,
     liveDeals: [],
@@ -2122,28 +2125,173 @@
     modal.hidden = false;
   }
 
+  const PANIC_UI = {
+    uk: {
+      chip: "🆘 До зарплати 3 дні",
+      badge: "🦝 Режим 0 грн • Паніка вимкнена",
+      sub: "Показано лише безкоштовні пробники, акції «НА ШАРУ» та розіграші.",
+      next: "Ще підтримку",
+      off: "Вимкнути",
+      heading: "🆘 До зарплати 3 дні — лише за 0 грн",
+      emptyTitle: "Ого! Навіть безкоштовне вже розібрали або пошук занадто строгий",
+      emptySub: "Скиньте пошук або поверніться до всієї стрічки.",
+      reset: "Показати всі акції",
+      quotes: [
+        "Тримайся, друже, макарони вже варяться!",
+        "Єнот увімкнув режим 0 грн: картка в безпеці.",
+        "Ще трохи — і знову буде шик на касі!",
+        "Головне — не заходити в магазини голодним.",
+        "Безкоштовний сир не шукаємо, лише чесні пробники та розіграші!"
+      ]
+    },
+    de: {
+      chip: "🆘 3 Tage bis Gehalt",
+      badge: "🦝 0-€-Modus • Kein Stress",
+      sub: "Nur Gratisproben, kostenlose Deals und Gewinnspiele.",
+      next: "Mehr Trost",
+      off: "Beenden",
+      heading: "🆘 3 Tage bis Gehalt — nur 0 €",
+      emptyTitle: "Keine kostenlosen Treffer für diese Suche",
+      emptySub: "Suche zurücksetzen oder alle Deals anzeigen.",
+      reset: "Alle Deals zeigen",
+      quotes: [
+        "Durchhalten, Freund — die Nudeln kochen schon!",
+        "Der Waschbär schützt deine Karte: heute nur 0 €.",
+        "Bald gibt es wieder Gehalt, heute gibt es Gratisproben!",
+        "Regel Nr. 1: Nie hungrig einkaufen gehen."
+      ]
+    },
+    en: {
+      chip: "🆘 3 days to payday",
+      badge: "🦝 $0 Mode • Calm Down",
+      sub: "Showing only free samples, freebies, and giveaways.",
+      next: "More support",
+      off: "Turn off",
+      heading: "🆘 3 days to payday — $0 only",
+      emptyTitle: "No freebies match this search right now",
+      emptySub: "Clear search or switch back to all deals.",
+      reset: "Show all deals",
+      quotes: [
+        "Hang in there, friend — the pasta is already boiling!",
+        "Raccoon activated $0 mode: your card is safe today.",
+        "Almost payday — enjoy freebies and giveaways in the meantime!",
+        "Pro tip: never enter a grocery store hungry."
+      ]
+    },
+    ru: {
+      chip: "🆘 До зарплати 3 дні",
+      badge: "🦝 Режим 0 грн • Спокойствие",
+      sub: "Показаны только бесплатные пробники, акции «НА ШАРУ» и розыгрыши.",
+      next: "Ещё поддержку",
+      off: "Выключить",
+      heading: "🆘 До зарплати 3 дні — только 0 грн",
+      emptyTitle: "По этому запросу бесплатных акций не нашлось",
+      emptySub: "Сбросьте поиск или вернитесь ко всей ленте.",
+      reset: "Показать все акции",
+      quotes: [
+        "Держись, друг, макароны уже варятся!",
+        "Енот включил режим 0 грн: карта в безопасности.",
+        "Ещё немного — и снова будет шик на кассе!",
+        "Главное — не заходить в магазины голодным."
+      ]
+    }
+  };
+
+  function getPanicText() {
+    return PANIC_UI[state.lang] || PANIC_UI.uk;
+  }
+
+  function isPanicEligibleDeal(deal) {
+    if (!deal) return false;
+    const sk = String(deal.syncKey || "");
+    if (deal.category === "HUMANITARIAN" || sk.indexOf("aid_news_") === 0 || sk.indexOf("to4ka_aid_") === 0) {
+      return false;
+    }
+    return deal.category === "GRATISPROBEN" || deal.category === "GEWINNSPIELE" || deal.badge === "GRATIS";
+  }
+
+  function renderPanicBanner() {
+    const el = document.getElementById("panicBanner");
+    if (!el) return;
+    if (!state.showPanicButton || !state.panicMode || state.nav !== "home") {
+      el.hidden = true;
+      return;
+    }
+    const pText = getPanicText();
+    const quote = pText.quotes[state.panicQuoteIdx % pText.quotes.length];
+    el.hidden = false;
+    el.innerHTML = `
+      <div class="panic-banner-top">
+        <span class="panic-banner-badge">${escapeHtml(pText.badge)}</span>
+        <div class="panic-banner-actions">
+          <button class="secondary-btn focusable" id="panicNextQuoteBtn" type="button">${escapeHtml(pText.next)}</button>
+          <button class="secondary-btn focusable" id="panicTurnOffBtn" type="button">${escapeHtml(pText.off)}</button>
+        </div>
+      </div>
+      <p class="panic-banner-quote">${escapeHtml(quote)}</p>
+      <p class="panic-banner-sub">${escapeHtml(pText.sub)}</p>
+    `;
+    el.querySelector("#panicNextQuoteBtn")?.addEventListener("click", () => {
+      state.panicQuoteIdx = (state.panicQuoteIdx + 1) % pText.quotes.length;
+      renderPanicBanner();
+    });
+    el.querySelector("#panicTurnOffBtn")?.addEventListener("click", () => {
+      state.panicMode = false;
+      render({ refreshUser: false, refreshAdmin: false });
+    });
+  }
+
   function renderCategories() {
     const container = document.getElementById("categoryChips");
     container.innerHTML = "";
     const buttons = window.YaHalyavaStore
       ? window.YaHalyavaStore.getCategoryButtons().filter((c) => c.isVisible !== false)
       : CATEGORIES.map((c) => ({ categoryKey: c.key, customLabel: "", emoji: "" }));
+
+    const appendPanicChip = () => {
+      if (!state.showPanicButton) return;
+      const pText = getPanicText();
+      const panicBtn = document.createElement("button");
+      panicBtn.type = "button";
+      panicBtn.id = "panicModeChip";
+      panicBtn.className = "cat-chip panic-chip focusable" + (state.panicMode ? " is-active" : "");
+      panicBtn.setAttribute("aria-pressed", state.panicMode ? "true" : "false");
+      panicBtn.textContent = pText.chip;
+      panicBtn.onclick = () => {
+        state.panicMode = !state.panicMode;
+        if (state.panicMode) {
+          state.category = "ALL";
+          state.panicQuoteIdx = (state.panicQuoteIdx + 1) % pText.quotes.length;
+        }
+        render({ refreshUser: false, refreshAdmin: false });
+      };
+      container.appendChild(panicBtn);
+    };
+
+    let panicInserted = false;
     buttons.forEach((cb) => {
       const btn = document.createElement("button");
-      btn.className = "cat-chip focusable" + (state.category === cb.categoryKey ? " is-active" : "");
+      btn.className = "cat-chip focusable" + (!state.panicMode && state.category === cb.categoryKey ? " is-active" : "");
       const base = (cb.customLabel || "").trim() || getBuiltInCategoryLabel(cb.categoryKey) || cb.categoryKey;
       btn.textContent = cb.emoji ? `${cb.emoji} ${base}` : base;
       btn.onclick = () => {
         if (cb.categoryKey === "HUMANITARIAN") {
+          state.panicMode = false;
           state.nav = "aid";
           state.category = "ALL";
         } else {
+          state.panicMode = false;
           state.category = cb.categoryKey;
         }
         render();
       };
       container.appendChild(btn);
+      if (!panicInserted && cb.categoryKey === "ALL") {
+        appendPanicChip();
+        panicInserted = true;
+      }
     });
+    if (!panicInserted) appendPanicChip();
   }
 
   function renderPartners() {
@@ -2205,6 +2353,7 @@
     renderOtaBanner();
     renderAdSlot("headerAdSlot", "HEADER_BANNER");
     renderCategories();
+    renderPanicBanner();
 
     document.getElementById("humorQuoteText").textContent = JOKES[state.jokeIdx % JOKES.length];
 
@@ -2288,14 +2437,17 @@
       ? window.YaHalyavaStore.getCategoryButtons().find((c) => c.categoryKey === state.category)
       : null;
     const catKw = activeCatBtn && activeCatBtn.filterKeyword ? activeCatBtn.filterKeyword.trim().toLowerCase() : "";
+    const isPanicActive = Boolean(state.showPanicButton && state.panicMode);
     const filtered = state.deals.filter((d) => {
       const hay = `${d.title || ""} ${d.summary || ""} ${d.description || ""} ${d.brandName || ""} ${d.promoCode || ""} ${d.category || ""}`.toLowerCase();
-      const matchesCat = state.category === "ALL" || d.category === state.category || (catKw && hay.includes(catKw));
+      const matchesCat = isPanicActive
+        ? isPanicEligibleDeal(d)
+        : (state.category === "ALL" || d.category === state.category || (catKw && hay.includes(catKw)));
       const matchesSearch = !q || hay.includes(q);
       return matchesCat && matchesSearch;
     });
 
-    const feedSig = `${state.nav}|${state.category}|${q}`;
+    const feedSig = `${state.nav}|${state.category}|${isPanicActive ? 1 : 0}|${q}`;
     const isViewChange = feedSig !== lastFeedSig;
     const isHomeVisible = state.nav === "home";
     const isInitialHome = seenDealKeys.size === 0;
@@ -2314,10 +2466,17 @@
       return card;
     };
 
+    const feedHeadingEl = document.getElementById("feedHeading");
+    if (feedHeadingEl) {
+      feedHeadingEl.textContent = isPanicActive
+        ? getPanicText().heading
+        : ((I18N[state.lang] || I18N.uk).feed_title);
+    }
+
     const featured = state.deals.filter((d) => d.isFeatured);
     const featuredGrid = document.getElementById("featuredGrid");
     featuredGrid.innerHTML = "";
-    const showFeatured = state.category === "ALL" && !q && featured.length > 0;
+    const showFeatured = !isPanicActive && state.category === "ALL" && !q && featured.length > 0;
     document.getElementById("featuredSectionHeader").hidden = !showFeatured;
     featuredGrid.hidden = !showFeatured;
     if (showFeatured) {
@@ -2327,6 +2486,23 @@
     const dealsGrid = document.getElementById("dealsGrid");
     dealsGrid.innerHTML = "";
     document.getElementById("dealCountPill").textContent = String(filtered.length);
+    if (filtered.length === 0 && isPanicActive) {
+      const pText = getPanicText();
+      dealsGrid.innerHTML = `<div class="cabinet-card" style="grid-column:1/-1;text-align:center;">
+        <p style="margin:0 0 6px;"><strong>${escapeHtml(pText.emptyTitle)}</strong></p>
+        <p style="margin:0 0 12px;color:var(--text-muted);font-size:0.9em;">${escapeHtml(pText.emptySub)}</p>
+        <button class="secondary-btn focusable" id="panicEmptyResetBtn" type="button">${escapeHtml(pText.reset)}</button>
+      </div>`;
+      dealsGrid.querySelector("#panicEmptyResetBtn")?.addEventListener("click", () => {
+        state.panicMode = false;
+        state.search = "";
+        const inp = document.getElementById("searchInput");
+        if (inp) inp.value = "";
+        const clr = document.getElementById("clearSearchBtn");
+        if (clr) clr.hidden = true;
+        render({ refreshUser: false, refreshAdmin: false });
+      });
+    }
     const inlineAds = window.YaHalyavaStore
       ? window.YaHalyavaStore.getAds().filter((a) => a.slot === "FEED_INLINE" && window.YaHalyavaStore.isAdLive(a))
       : [];

@@ -161,6 +161,8 @@ fun AdminDashboardScreen(
     onSetDefaultSessionDuration: (Int) -> Unit,
     onSetHumorAutoRotate: (Boolean) -> Unit,
     onSetHumorIntervalSeconds: (Int) -> Unit,
+    panicButtonEnabled: Boolean = true,
+    onSetPanicButtonEnabled: (Boolean) -> Unit = {},
     onSyncYarPrint: () -> Unit,
     isPromoterSyncing: Boolean = false,
     onSyncPromoter: () -> Unit = {},
@@ -1682,6 +1684,47 @@ fun AdminDashboardScreen(
                                                 modifier = Modifier.testTag("humor_interval_${secs}s")
                                             )
                                         }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                            Text(
+                                                text = PortalText.tr(
+                                                    language,
+                                                    uk = "🆘 Кнопка «До зарплати 3 дні»",
+                                                    de = "🆘 Button „3 Tage bis Gehalt“",
+                                                    en = "🆘 “3 days to payday” button",
+                                                    he = "🆘 כפתור «3 ימים למשכורת»",
+                                                    fr = "🆘 Bouton « J-3 avant paie »",
+                                                    ru = "🆘 Кнопка «До зарплати 3 дні»"
+                                                ),
+                                                style = MaterialTheme.typography.titleMedium
+                                            )
+                                            Text(
+                                                text = PortalText.tr(
+                                                    language,
+                                                    uk = "Чіп-фільтр біля категорій: лише безкоштовне, пробники й розіграші",
+                                                    de = "Filter-Chip: nur Gratisproben und Gewinnspiele",
+                                                    en = "Filter chip: free samples and giveaways only",
+                                                    he = "פילטר: דוגמיות חינם והגרלות בלבד",
+                                                    fr = "Filtre : gratuits et concours uniquement",
+                                                    ru = "Чип-фильтр у категорий: только бесплатное, пробники и розыгрыши"
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = panicButtonEnabled,
+                                            onCheckedChange = onSetPanicButtonEnabled,
+                                            modifier = Modifier.testTag("admin_panic_button_switch")
+                                        )
                                     }
                                 }
                             }

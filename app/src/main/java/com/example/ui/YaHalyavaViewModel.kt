@@ -29,6 +29,7 @@ import com.example.data.model.AdPlacementEntity
 import com.example.data.model.AdPricingPlanEntity
 import com.example.data.model.AdvertiserEntity
 import com.example.data.model.CategoryButtonEntity
+import com.example.data.model.DealBadge
 import com.example.data.model.DealCategory
 import com.example.data.model.DealEntity
 import com.example.data.model.GiveawayEntity
@@ -131,6 +132,15 @@ class YaHalyavaViewModel(
             SharingStarted.WhileSubscribed(5000),
             AdminPreferencesRepository.DEFAULT_HUMOR_INTERVAL_SECONDS
         )
+
+    val panicButtonEnabled: StateFlow<Boolean> = adminPrefs.panicButtonEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    private val _isPanicModeActive = MutableStateFlow(false)
+    val isPanicModeActive: StateFlow<Boolean> = _isPanicModeActive.asStateFlow()
+
+    private val _panicQuoteIndex = MutableStateFlow(0)
+    val panicQuoteIndex: StateFlow<Int> = _panicQuoteIndex.asStateFlow()
 
     val holidayEffectsEnabled: StateFlow<Boolean> = adminPrefs.holidayEffectsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
@@ -256,26 +266,38 @@ class YaHalyavaViewModel(
         repository.publishedDeals,
         _selectedCategoryKey,
         _searchQuery,
-        visibleCategoryButtons
-    ) { deals, categoryKey, query, categoryButtons ->
+        visibleCategoryButtons,
+        combine(_isPanicModeActive, panicButtonEnabled) { active, enabled -> active && enabled }
+    ) { deals, categoryKey, query, categoryButtons, isPanicActive ->
         val trimmed = query.trim()
         val selectedCustomButton = categoryButtons.firstOrNull { it.categoryKey == categoryKey }
         val isBuiltInCategory = DealCategory.entries.any { it.name == categoryKey }
 
         deals.filter { deal ->
-            val matchesCategory = when {
-                categoryKey == DealCategory.ALL.name -> true
-                isBuiltInCategory -> deal.category == categoryKey
-                selectedCustomButton != null -> {
-                    val kw = selectedCustomButton.filterKeyword.ifBlank { selectedCustomButton.customLabel }.trim()
-                    kw.isEmpty() ||
-                        deal.title.contains(kw, ignoreCase = true) ||
-                        deal.summary.contains(kw, ignoreCase = true) ||
-                        deal.description.contains(kw, ignoreCase = true) ||
-                        deal.brandName.contains(kw, ignoreCase = true) ||
-                        deal.promoCode.contains(kw, ignoreCase = true)
+            val isAid = deal.category == DealCategory.HUMANITARIAN.name ||
+                deal.syncKey.startsWith("aid_news_", ignoreCase = true) ||
+                deal.syncKey.startsWith("to4ka_aid_", ignoreCase = true)
+            val matchesCategory = if (isPanicActive) {
+                !isAid && (
+                    deal.category == DealCategory.GRATISPROBEN.name ||
+                        deal.category == DealCategory.GEWINNSPIELE.name ||
+                        deal.badge == DealBadge.GRATIS.name
+                    )
+            } else {
+                when {
+                    categoryKey == DealCategory.ALL.name -> true
+                    isBuiltInCategory -> deal.category == categoryKey
+                    selectedCustomButton != null -> {
+                        val kw = selectedCustomButton.filterKeyword.ifBlank { selectedCustomButton.customLabel }.trim()
+                        kw.isEmpty() ||
+                            deal.title.contains(kw, ignoreCase = true) ||
+                            deal.summary.contains(kw, ignoreCase = true) ||
+                            deal.description.contains(kw, ignoreCase = true) ||
+                            deal.brandName.contains(kw, ignoreCase = true) ||
+                            deal.promoCode.contains(kw, ignoreCase = true)
+                    }
+                    else -> true
                 }
-                else -> true
             }
             val matchesQuery = trimmed.isEmpty() ||
                 deal.title.contains(trimmed, ignoreCase = true) ||
@@ -492,6 +514,36 @@ class YaHalyavaViewModel(
         viewModelScope.launch {
             adminPrefs.setHumorIntervalSeconds(seconds)
         }
+    }
+
+    fun setPanicButtonEnabled(enabled: Boolean) {
+        if (!enabled) {
+            _isPanicModeActive.value = false
+        }
+        viewModelScope.launch {
+            adminPrefs.setPanicButtonEnabled(enabled)
+        }
+    }
+
+    fun togglePanicMode() {
+        if (!panicButtonEnabled.value) {
+            _isPanicModeActive.value = false
+            return
+        }
+        val next = !_isPanicModeActive.value
+        _isPanicModeActive.value = next
+        if (next) {
+            _selectedCategoryKey.value = DealCategory.ALL.name
+            _panicQuoteIndex.value = _panicQuoteIndex.value + 1
+        }
+    }
+
+    fun nextPanicQuote() {
+        _panicQuoteIndex.value = _panicQuoteIndex.value + 1
+    }
+
+    fun disablePanicMode() {
+        _isPanicModeActive.value = false
     }
 
     fun saveHolidaySettings(enabled: Boolean, mode: String) {
@@ -1511,11 +1563,13 @@ class YaHalyavaViewModel(
     }
 
     fun goHomeResetFilters() {
+        _isPanicModeActive.value = false
         _selectedCategoryKey.value = DealCategory.ALL.name
         _searchQuery.value = ""
     }
 
     fun selectCategoryKey(categoryKey: String) {
+        _isPanicModeActive.value = false
         _selectedCategoryKey.value = categoryKey
     }
 

@@ -1,7 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,10 +53,12 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -105,6 +115,7 @@ import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.rememberAdaptiveDeviceMetrics
 import com.example.ui.components.shareToSocialTarget
+import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 
 @Composable
@@ -155,7 +166,13 @@ fun PortalHomeScreen(
     onOpenYaTech: () -> Unit = {},
     isAutoUpdateEnabled: Boolean = true,
     onToggleAutoUpdate: (Boolean) -> Unit = {},
-    adFeedConfig: AdFeedConfig = AdFeedConfig()
+    adFeedConfig: AdFeedConfig = AdFeedConfig(),
+    panicButtonEnabled: Boolean = true,
+    isPanicModeActive: Boolean = false,
+    panicQuoteIndex: Int = 0,
+    onTogglePanicMode: () -> Unit = {},
+    onNextPanicQuote: () -> Unit = {},
+    onDisablePanicMode: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -537,16 +554,32 @@ fun PortalHomeScreen(
                         )
                     }
                 }
+                val panicActive = panicButtonEnabled && isPanicModeActive
+                val panicChipLabel = PortalText.tr(
+                    language,
+                    uk = "🆘 До зарплати 3 дні",
+                    de = "🆘 3 Tage bis Gehalt",
+                    en = "🆘 3 days to payday",
+                    he = "🆘 3 ימים למשכורת",
+                    fr = "🆘 J-3 avant paie",
+                    ru = "🆘 До зарплати 3 дні"
+                )
+                val allIdx = effectiveButtons.indexOfFirst { it.categoryKey == DealCategory.ALL.name }
+                val panicInsertIndex = if (allIdx >= 0) allIdx + 1 else 0
+                val beforePanic = effectiveButtons.take(panicInsertIndex)
+                val afterPanic = effectiveButtons.drop(panicInsertIndex)
+
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = hPad),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(effectiveButtons, key = { it.categoryKey }) { catButton ->
-                        val selected = catButton.categoryKey == selectedCategoryKey
+                    items(beforePanic, key = { it.categoryKey }) { catButton ->
+                        val selected = !panicActive && catButton.categoryKey == selectedCategoryKey
                         FilterChip(
                             selected = selected,
                             onClick = {
                                 if (catButton.categoryKey == DealCategory.HUMANITARIAN.name) {
+                                    onDisablePanicMode()
                                     onOpenHumanitarianAid()
                                 } else {
                                     onCategoryKeySelected(catButton.categoryKey)
@@ -581,6 +614,231 @@ fun PortalHomeScreen(
                             ),
                             modifier = Modifier.testTag("category_chip_${catButton.categoryKey}")
                         )
+                    }
+                    if (panicButtonEnabled) {
+                        item(key = "panic_mode_chip") {
+                            FilterChip(
+                                selected = panicActive,
+                                onClick = onTogglePanicMode,
+                                label = {
+                                    Text(
+                                        text = panicChipLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = if (isDarkTheme) {
+                                        Color(0xFF4A250B)
+                                    } else {
+                                        Color(0xFFFFF3E0)
+                                    },
+                                    labelColor = if (isDarkTheme) {
+                                        Color(0xFFFDE68A)
+                                    } else {
+                                        Color(0xFF9A3412)
+                                    },
+                                    selectedContainerColor = CoralPrimary,
+                                    selectedLabelColor = Color.White
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = panicActive,
+                                    borderColor = AmberGold,
+                                    selectedBorderColor = CoralPrimary
+                                ),
+                                modifier = Modifier.testTag("panic_mode_chip")
+                            )
+                        }
+                    }
+                    items(afterPanic, key = { it.categoryKey }) { catButton ->
+                        val selected = !panicActive && catButton.categoryKey == selectedCategoryKey
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                if (catButton.categoryKey == DealCategory.HUMANITARIAN.name) {
+                                    onDisablePanicMode()
+                                    onOpenHumanitarianAid()
+                                } else {
+                                    onCategoryKeySelected(catButton.categoryKey)
+                                }
+                            },
+                            leadingIcon = if (catButton.customIconUri.isNotBlank()) {
+                                {
+                                    com.example.ui.components.CustomIconOrEmoji(
+                                        customIconUri = catButton.customIconUri,
+                                        fallbackEmoji = "",
+                                        contentDescription = catButton.displayLabel(language),
+                                        sizeDp = 18
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            label = {
+                                Text(
+                                    text = catButton.displayLabel(language),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = CoralPrimary,
+                                selectedLabelColor = Color.White
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier.testTag("category_chip_${catButton.categoryKey}")
+                        )
+                    }
+                }
+            }
+
+            item(key = "panic_support_banner") {
+                AnimatedVisibility(
+                    visible = panicButtonEnabled && isPanicModeActive,
+                    enter = fadeIn(spring()) + expandVertically(spring()),
+                    exit = fadeOut(spring()) + shrinkVertically(spring())
+                ) {
+                    val panicQuotes = remember(language) {
+                        when (language) {
+                            PortalLanguage.DE -> listOf(
+                                "Durchhalten, Freund — die Nudeln kochen schon!",
+                                "Der Waschbär schützt deine Karte: heute nur 0 €.",
+                                "Bald gibt es wieder Gehalt, heute gibt es Gratisproben!",
+                                "Regel Nr. 1: Nie hungrig einkaufen gehen."
+                            )
+                            PortalLanguage.EN -> listOf(
+                                "Hang in there, friend — the pasta is already boiling!",
+                                "Raccoon activated $0 mode: your card is safe today.",
+                                "Almost payday — enjoy freebies and giveaways!",
+                                "Pro tip: never enter a grocery store hungry."
+                            )
+                            PortalLanguage.RU -> listOf(
+                                "Держись, друг, макароны уже варятся!",
+                                "Енот включил режим 0 грн: карта в безопасности.",
+                                "Ещё немного — и снова будет шик на кассе!",
+                                "Главное — не заходить в магазины голодным."
+                            )
+                            PortalLanguage.HE -> listOf(
+                                "תחזיק מעמד — הפסטה כבר על האש!",
+                                "הרקון הפעיל מצב 0 ₪: הכרטיס בטוח היום.",
+                                "עוד רגע משכורת — בינתיים לוקחים רק בחינם!"
+                            )
+                            PortalLanguage.FR -> listOf(
+                                "Courage, l'ami — les pâtes sont déjà en train de cuire !",
+                                "Le raton laveur protège ta carte : 0 € aujourd'hui.",
+                                "La paie arrive bientôt, place aux échantillons gratuits !"
+                            )
+                            PortalLanguage.UK -> listOf(
+                                "Тримайся, друже, макарони вже варяться!",
+                                "Єнот увімкнув режим 0 грн: картка в безпеці.",
+                                "Ще трохи — і знову буде шик на касі!",
+                                "Головне — не заходити в магазини голодним.",
+                                "Безкоштовний сир не шукаємо, лише чесні пробники та розіграші!"
+                            )
+                        }
+                    }
+                    val activeQuote = panicQuotes[panicQuoteIndex.mod(panicQuotes.size)]
+                    val bgBrush = if (isDarkTheme) {
+                        Brush.linearGradient(listOf(Color(0xFF431407), Color(0xFF78350F)))
+                    } else {
+                        Brush.linearGradient(listOf(Color(0xFFFFF7ED), Color(0xFFFEF3C7)))
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.5.dp, AmberGold.copy(alpha = 0.75f)),
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = hPad)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(bgBrush)
+                            .testTag("panic_support_banner")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = CoralPrimary
+                            ) {
+                                Text(
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "🦝 Режим 0 грн • Паніка вимкнена",
+                                        de = "🦝 0-€-Modus • Kein Stress",
+                                        en = "🦝 $0 Mode • Calm Down",
+                                        he = "🦝 מצב 0 ₪ • בלי לחץ",
+                                        fr = "🦝 Mode 0 € • Reste zen",
+                                        ru = "🦝 Режим 0 грн • Спокойствие"
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Text(
+                                text = activeQuote,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                color = if (isDarkTheme) Color(0xFFFFFBEB) else Color(0xFF7C2D12)
+                            )
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Показано лише безкоштовні пробники, акції «НА ШАРУ» та розіграші.",
+                                    de = "Nur Gratisproben, kostenlose Deals und Gewinnspiele.",
+                                    en = "Showing only free samples, freebies, and giveaways.",
+                                    he = "מוצגים רק דוגמיות חינם, מתנות והגרלות.",
+                                    fr = "Uniquement les échantillons gratuits et concours.",
+                                    ru = "Показаны только бесплатные пробники, акции «НА ШАРУ» и розыгрыши."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isDarkTheme) Color(0xFFFDE68A) else Color(0xFF9A3412)
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedButton(
+                                    onClick = onNextPanicQuote,
+                                    modifier = Modifier.testTag("panic_next_quote_button")
+                                ) {
+                                    Text(
+                                        PortalText.tr(
+                                            language,
+                                            uk = "Ще підтримку",
+                                            de = "Mehr Trost",
+                                            en = "More support",
+                                            he = "עוד עידוד",
+                                            fr = "Plus de soutien",
+                                            ru = "Ещё поддержку"
+                                        )
+                                    )
+                                }
+                                TextButton(
+                                    onClick = onDisablePanicMode,
+                                    modifier = Modifier.testTag("panic_turn_off_button")
+                                ) {
+                                    Text(
+                                        PortalText.tr(
+                                            language,
+                                            uk = "Вимкнути",
+                                            de = "Beenden",
+                                            en = "Turn off",
+                                            he = "כבה",
+                                            fr = "Désactiver",
+                                            ru = "Выключить"
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -755,7 +1013,7 @@ fun PortalHomeScreen(
                 }
             }
 
-            if (searchQuery.isBlank() && selectedCategoryKey == DealCategory.ALL.name && featuredDeals.isNotEmpty()) {
+            if (!(panicButtonEnabled && isPanicModeActive) && searchQuery.isBlank() && selectedCategoryKey == DealCategory.ALL.name && featuredDeals.isNotEmpty()) {
                 item(key = "featured_section_title") {
                     Text(
                         text = PortalText.tr(
@@ -802,7 +1060,17 @@ fun PortalHomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (selectedCategoryKey == DealCategory.ALL.name &&
+                        text = if (panicButtonEnabled && isPanicModeActive) {
+                            PortalText.tr(
+                                language,
+                                uk = "🆘 До зарплати 3 дні — лише за 0 грн",
+                                de = "🆘 3 Tage bis Gehalt — nur 0 €",
+                                en = "🆘 3 days to payday — $0 only",
+                                he = "🆘 3 ימים למשכורת — רק 0 ₪",
+                                fr = "🆘 J-3 avant paie — 0 € uniquement",
+                                ru = "🆘 До зарплати 3 дні — только 0 грн"
+                            )
+                        } else if (selectedCategoryKey == DealCategory.ALL.name &&
                             categoryButtons.firstOrNull { it.categoryKey == DealCategory.ALL.name }?.customLabel.isNullOrBlank()
                         ) {
                             PortalText.tr(
@@ -888,6 +1156,28 @@ fun PortalHomeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
+                            if (panicButtonEnabled && isPanicModeActive) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        onDisablePanicMode()
+                                        onSearchQueryChange("")
+                                    },
+                                    modifier = Modifier.testTag("panic_empty_reset_button")
+                                ) {
+                                    Text(
+                                        PortalText.tr(
+                                            language,
+                                            uk = "Показати всі акції",
+                                            de = "Alle Deals zeigen",
+                                            en = "Show all deals",
+                                            he = "הצג הכל",
+                                            fr = "Voir toutes les offres",
+                                            ru = "Показать все акции"
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
                 }

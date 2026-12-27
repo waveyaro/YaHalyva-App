@@ -2681,3 +2681,104 @@ textarea.form-input {
     max-height: 94vh;
   }
 }
+
+/* =========================================================
+   PANIC MODE: «До зарплати 3 дні» (Freebies & Giveaways)
+   ========================================================= */
+.cat-chip.panic-chip {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.9), rgba(255, 237, 213, 0.95));
+  color: #9A3412;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .cat-chip.panic-chip {
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.55), rgba(154, 52, 18, 0.45));
+  color: #FDE68A;
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.cat-chip.panic-chip.is-active {
+  background: linear-gradient(135deg, #FF5722 0%, #F59E0B 100%);
+  border-color: #EA580C;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(255, 87, 34, 0.28);
+}
+
+.panic-support-banner {
+  margin: 10px 0 6px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(245, 158, 11, 0.65);
+  background: linear-gradient(135deg, rgba(255, 247, 237, 0.98) 0%, rgba(254, 243, 199, 0.96) 100%);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.14);
+  animation: panicBannerIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="dark"] .panic-support-banner {
+  background: linear-gradient(135deg, rgba(67, 20, 7, 0.92) 0%, rgba(120, 53, 15, 0.85) 100%);
+  border-color: rgba(251, 191, 36, 0.48);
+  color: #FFFBEB;
+}
+
+.panic-support-banner[hidden] {
+  display: none !important;
+}
+
+.panic-banner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.panic-banner-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78em;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #FF5722, #F59E0B);
+  color: #FFFFFF;
+}
+
+.panic-banner-quote {
+  margin: 0;
+  font-size: 0.98em;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.panic-banner-sub {
+  margin: 0;
+  font-size: 0.84em;
+  color: var(--text-muted);
+}
+
+html[data-theme="dark"] .panic-banner-sub {
+  color: rgba(254, 243, 199, 0.82);
+}
+
+.panic-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@keyframes panicBannerIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+

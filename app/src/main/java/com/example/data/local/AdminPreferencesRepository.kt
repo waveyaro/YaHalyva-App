@@ -49,6 +49,7 @@ class AdminPreferencesRepository(private val context: Context) {
         val ADMIN_SESSION_MINUTES = intPreferencesKey("admin_session_minutes")
         val HUMOR_AUTO_ROTATE = booleanPreferencesKey("humor_auto_rotate")
         val HUMOR_INTERVAL_SECONDS = intPreferencesKey("humor_interval_seconds")
+        val PANIC_BUTTON_ENABLED = booleanPreferencesKey("panic_button_enabled")
         val ADVERTISER_SESSION_ID = longPreferencesKey("advertiser_session_id")
         val USER_SESSION_ID = longPreferencesKey("user_session_id")
         val HOLIDAY_EFFECTS_ENABLED = booleanPreferencesKey("holiday_effects_enabled")
@@ -109,6 +110,10 @@ class AdminPreferencesRepository(private val context: Context) {
 
     val humorIntervalSeconds: Flow<Int> = context.adminDataStore.data.map { prefs ->
         (prefs[Keys.HUMOR_INTERVAL_SECONDS] ?: DEFAULT_HUMOR_INTERVAL_SECONDS).coerceIn(5, 120)
+    }
+
+    val panicButtonEnabled: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
+        prefs[Keys.PANIC_BUTTON_ENABLED] ?: true
     }
 
     val holidayEffectsEnabled: Flow<Boolean> = context.adminDataStore.data.map { prefs ->
@@ -243,6 +248,12 @@ class AdminPreferencesRepository(private val context: Context) {
     suspend fun setHumorIntervalSeconds(seconds: Int) {
         context.adminDataStore.edit { prefs ->
             prefs[Keys.HUMOR_INTERVAL_SECONDS] = seconds.coerceIn(5, 120)
+        }
+    }
+
+    suspend fun setPanicButtonEnabled(enabled: Boolean) {
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.PANIC_BUTTON_ENABLED] = enabled
         }
     }
 

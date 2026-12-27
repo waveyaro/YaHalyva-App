@@ -2848,4 +2848,74 @@ html[data-theme="dark"] .weekly-hunter-pill {
   border-color: rgba(251, 191, 36, 0.45);
 }
 
+/* Static Editorial Guides Strip (bottom of Home view) */
+.seo-guides-strip {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--outline, #E6DFD3);
+  box-shadow: var(--shadow-sm, 0 2px 10px rgba(0, 0, 0, 0.04));
+}
+
+.seo-guides-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.seo-guides-head h2 {
+  margin: 0;
+  font-size: 1.04em;
+  color: var(--text);
+}
+
+.seo-guides-all {
+  font-size: 0.88em;
+  font-weight: 800;
+  color: var(--coral, #FF5722);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.seo-guides-all:hover {
+  text-decoration: underline;
+}
+
+.seo-guides-desc {
+  margin: 0 0 12px;
+  font-size: 0.89em;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.seo-guides-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seo-guides-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--surface-alt, #F4F0E8);
+  border: 1px solid var(--outline, #E6DFD3);
+  color: var(--text);
+  font-size: 0.84em;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.seo-guides-links a:hover {
+  border-color: var(--coral, #FF5722);
+  color: var(--coral, #FF5722);
+}
+
+
 

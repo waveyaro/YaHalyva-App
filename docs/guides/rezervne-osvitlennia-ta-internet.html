@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google-adsense-account" content="ca-pub-9602366387367665" />
+  <title>Як залишитись з інтернетом та освітленням без світла — YaHalyava</title>
+  <meta name="description" content="Як організувати резервний Wi-Fi через GPON, правильно підібрати міні-ДБЖ (DC-UPS) на 9 В або 12 В і зробити економне LED-освітлення під час відключень електроенергії." />
+  <link rel="canonical" href="https://yahalyva.pp.ua/guides/rezervne-osvitlennia-ta-internet.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="YaHalyava" />
+  <meta property="og:title" content="Як залишитись з інтернетом та освітленням без світла" />
+  <meta property="og:description" content="Простий гайд по GPON, DC-UPS для роутера, USB-кабелях та економному LED-освітленню." />
+  <meta property="og:url" content="https://yahalyva.pp.ua/guides/rezervne-osvitlennia-ta-internet.html" />
+  <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../legal.css" />
+  <link rel="stylesheet" href="../content-guard.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "Як залишитись з інтернетом та освітленням без світла",
+    "inLanguage": "uk",
+    "datePublished": "2026-12-27",
+    "dateModified": "2026-12-27",
+    "author": { "@type": "Organization", "name": "YaHalyava" },
+    "publisher": { "@type": "Organization", "name": "YaHalyava", "url": "https://yahalyva.pp.ua/" },
+    "mainEntityOfPage": "https://yahalyva.pp.ua/guides/rezervne-osvitlennia-ta-internet.html"
+  }
+  </script>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("yahalyava_theme");
+        if (t === "dark" || t === "light") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <main class="legal-shell">
+    <div class="legal-topbar">
+      <a class="legal-back" href="index.html">← Усі гайди</a>
+      <button type="button" class="legal-theme-btn" id="themeToggleBtn">🌙 Нічна зміна</button>
+    </div>
+
+    <nav class="legal-tabs" aria-label="Навігація по гайдах">
+      <a class="legal-tab" href="index.html">📚 Усі гайди</a>
+      <a class="legal-tab" href="invertor-ta-akumuliator.html">🔋 Інвертори</a>
+      <a class="legal-tab" href="soniachna-stantsiia-doma.html">⚡ Станція чи комплект</a>
+      <a class="legal-tab is-active" href="rezervne-osvitlennia-ta-internet.html">📶 Інтернет без світла</a>
+      <a class="legal-tab" href="../index.html">🏠 Стрічка</a>
+    </nav>
+
+    <header class="legal-hero is-indigo">
+      <span class="legal-badge">Автономність дому • Прості рішення</span>
+      <h1>Як залишитись з інтернетом та світлом без електрики 📶</h1>
+      <p>Щоб працювати, навчатися й бути на зв’язку під час блекаутів, зазвичай не потрібно купувати дороге обладнання на кілька кіловат. Починати варто з найменшого — живлення роутера та світла.</p>
+      <div class="legal-meta">Редакція YaHalyava • Грудень 2026 • Час читання: 4 хвилини</div>
+    </header>
+
+    <section class="tldr-box">
+      <div class="tldr-title">⚡ Головний секрет</div>
+      <p>Спочатку запитайте свого провайдера, чи працює ваш будинок за технологією <strong>GPON / оптоволокно</strong> з резервним живленням на вузлі. Якщо так — вам достатньо компактного <strong>DC-UPS (міні-ДБЖ)</strong> або повербанка з правильним підвищувальним кабелем.</p>
+    </section>
+
+    <section class="legal-grid">
+      <article class="legal-card">
+        <div class="legal-card-head">
+          <span class="legal-ico">🌐</span>
+          <h2>Як перевірити вольтаж роутера й термінала</h2>
+        </div>
+        <p>Переверніть ваш Wi-Fi роутер та оптичний термінал (ONU) і подивіться рядок <strong>Input</strong> або наклейку на блоці живлення (<strong>Output</strong>). Зазвичай це <strong>9 В або 12 В</strong> і струм від 0,5 А до 2 А.</p>
+        <p>Використовувати кабель на 12 В для пристрою, розрахованого на 9 В, ризиковано — електроніка може перегрітися. А от більший запас за амперами (наприклад, 2 А замість 1 А) абсолютно безпечний: прилад візьме рівно стільки, скільки йому потрібно.</p>
+      </article>
+
+      <article class="legal-card">
+        <div class="legal-card-head">
+          <span class="legal-ico">🔋</span>
+          <h2>DC-UPS чи повербанк із кабелем</h2>
+        </div>
+        <ul>
+          <li><strong>DC-UPS (міні-ДБЖ):</strong> вмикається постійно в розетку, живить одразу і роутер, і термінал, а при зникненні світла перемикається миттєво без перезавантаження Wi-Fi.</li>
+          <li><strong>Повербанк + кабель 9 В/12 В:</strong> бюджетніший варіант, але потрібно вручну перемикати кабелі, а деякі повербанки засинають при малому споживанні.</li>
+        </ul>
+      </article>
+
+      <article class="legal-card">
+        <div class="legal-card-head">
+          <span class="legal-ico">💡</span>
+          <h2>Економне LED-освітлення</h2>
+        </div>
+        <p>Замість яскравого світильника на 20 Вт, який швидко розряджає батарею, у темній кімнаті зазвичай достатньо LED-стрічки або USB-лампи на <strong>3–6 Вт</strong> із теплим або нейтральним світлом. На одному повербанку 10 000 мА·год така лампа здатна світити понад добу.</p>
+      </article>
+
+      <article class="legal-card">
+        <div class="legal-card-head">
+          <span class="legal-ico">📏</span>
+          <h2>Перевірка роз’єму живлення</h2>
+        </div>
+        <p>Найпопулярніший штекер для роутерів має зовнішній діаметр <strong>5,5 мм</strong>, а внутрішній — <strong>2,1 мм</strong> або <strong>2,5 мм</strong>. Перед замовленням кабелю краще поміряти рідний штекер лінійкою або подивитися точний розмір в інструкції моделі, щоб перехідник не бовтався.</p>
+        <div class="legal-quip">Корисно мати окремий короткий кабель для оптичного термінала й підписати вольтаж маркером.</div>
+      </article>
+    </section>
+
+    <section class="legal-contact">
+      <div>
+        <strong>Потрібно заживити ще й котел або холодильник?</strong>
+        <span>Дивіться наш простий розрахунок інвертора й акумулятора LiFePO4.</span>
+      </div>
+      <a class="legal-btn" href="invertor-ta-akumuliator.html">Розрахувати інвертор →</a>
+    </section>
+
+    <footer class="legal-foot">
+      YaHalyava Portal • <a href="index.html">Усі гайди</a> • <a href="../index.html">На головну</a> • <a href="soniachna-stantsiia-doma.html">Зарядна станція</a> • <a href="faq.html">FAQ</a>
+    </footer>
+  </main>
+
+  <script src="../content-guard.js"></script>
+  <script>
+    (function () {
+      var btn = document.getElementById("themeToggleBtn");
+      function syncLabel() {
+        var dark = document.documentElement.getAttribute("data-theme") === "dark";
+        if (btn) btn.textContent = dark ? "☀️ Денне світло" : "🌙 Нічна зміна";
+      }
+      syncLabel();
+      if (btn) {
+        btn.addEventListener("click", function () {
+          var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", next);
+          try { localStorage.setItem("yahalyava_theme", next); } catch (e) {}
+          syncLabel();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -316,7 +316,8 @@ class YaTechRepository(private val context: Context) {
                     summary = if (rp.summary.length >= cur.summary.length) rp.summary else cur.summary,
                     description = if (rp.description.length >= cur.description.length) rp.description else cur.description,
                     specs = if (rp.specs.isNotEmpty()) rp.specs else cur.specs,
-                    imageUrl = nextImg
+                    imageUrl = nextImg,
+                    isSpecial = cur.isSpecial || rp.isSpecial
                 )
             }
         }
@@ -463,7 +464,8 @@ class YaTechRepository(private val context: Context) {
                 isEditedByAdmin = p.optBoolean("isEditedByAdmin", false),
                 isPublished = p.optBoolean("isPublished", true),
                 isLinkApproved = p.optBoolean("isLinkApproved", false),
-                isFeatured = p.optBoolean("isFeatured", false)
+                isFeatured = p.optBoolean("isFeatured", false),
+                isSpecial = p.optBoolean("isSpecial", false) || p.optString("categoryId", "") == "special"
             )
         }
 
@@ -548,6 +550,7 @@ class YaTechRepository(private val context: Context) {
                 put("isPublished", p.isPublished)
                 put("isLinkApproved", p.isLinkApproved)
                 put("isFeatured", p.isFeatured)
+                put("isSpecial", p.isSpecial)
             })
         }
         root.put("products", prods)

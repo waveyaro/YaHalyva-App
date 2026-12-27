@@ -75,7 +75,7 @@ enum class YaTechCondition(
 
 fun YaTechProduct.matchesCategory(catId: String?): Boolean {
     if (catId.isNullOrBlank()) return true
-    if (catId == "special") return condition == YaTechCondition.DISCOUNTED || categoryId == "special"
+    if (catId == "special") return condition == YaTechCondition.DISCOUNTED || categoryId == "special" || isSpecial
     return categoryId == catId
 }
 
@@ -130,7 +130,8 @@ data class YaTechProduct(
     val isEditedByAdmin: Boolean = false,
     val isPublished: Boolean = true,
     val isLinkApproved: Boolean = false,
-    val isFeatured: Boolean = false
+    val isFeatured: Boolean = false,
+    val isSpecial: Boolean = false
 )
 
 data class YaTechSettings(

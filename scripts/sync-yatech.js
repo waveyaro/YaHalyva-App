@@ -10,9 +10,9 @@ const OUT_FILE = path.join(OUT_DIR, "yatech-catalog.json");
 const BASE_HOST = "viatec.ua";
 const BASE_URL = `https://${BASE_HOST}`;
 const REMOTE_FALLBACK_URL = "https://yahalyva.pp.ua/yatech-catalog.json";
-const MAX_PRODUCTS = Number(process.env.YATECH_MAX_PRODUCTS || 340);
+const MAX_PRODUCTS = Number(process.env.YATECH_MAX_PRODUCTS || 380);
 const MAX_PER_SUBCATEGORY = Number(process.env.YATECH_PER_SUBCAT || 6);
-const MAX_DETAIL_FETCH = Number(process.env.YATECH_MAX_DETAILS || 200);
+const MAX_DETAIL_FETCH = Number(process.env.YATECH_MAX_DETAILS || 220);
 const SKIP_DETAILS = process.env.YATECH_SKIP_DETAILS === "1";
 const SKIP_IMAGES = process.env.YATECH_SKIP_IMAGES === "1";
 const CONCURRENCY = 8;
@@ -166,11 +166,11 @@ async function downloadProductImage(rawUrl, productId) {
 const DEFAULT_CATEGORIES = [
   {
     id: "special",
-    nameUk: "Спецпропозиції / Уцінка",
-    nameRu: "Спецпредложения / Уценка",
-    nameEn: "Specials & Clearance",
-    emoji: "🏷",
-    taglineUk: "Розпродаж, уцінка, останні одиниці та гарячі знижки",
+    nameUk: "Спецпропозиції",
+    nameRu: "Спецпредложения",
+    nameEn: "Special Offers",
+    emoji: "🎁",
+    taglineUk: "Акційні товари, спецціни, розпродаж та уцінка",
     sortOrder: 1,
     visible: true
   },
@@ -354,8 +354,12 @@ const DEFAULT_BRANDS = [
   { id: "schneider", name: "Schneider Electric", categories: ["tools", "energy"], noteUk: "Автоматика, щитки та захист електромереж", visible: true }
 ];
 
-// Real verified Ukrainian catalog endpoints on viatec.ua (all 14 sections + discounted markdowns)
+// Real verified Ukrainian catalog endpoints on viatec.ua (all 14 sections + specials + discounted markdowns)
 const PUBLIC_CATEGORY_PATHS = [
+  // Special Offers / Promo Prices (akcijni-propozicii)
+  { id: "special", path: "/akcijni-propozicii", label: "Спецціна", isSpecial: true, limit: 12 },
+  { id: "special", path: "/akcijni-propozicii/page:2", label: "Спецціна", isSpecial: true, limit: 12 },
+  { id: "special", path: "/akcijni-propozicii/page:3", label: "Спецціна", isSpecial: true, limit: 12 },
   // Energy & Backup
   { id: "energy", slug: "invertori", label: "Інвертори", limit: 6 },
   { id: "energy", slug: "litievi-akumuliatori", label: "Літієві акумулятори", limit: 6 },
@@ -640,10 +644,95 @@ function parseAvailability(rawAvail, price) {
   return price > 0 ? "IN_STOCK" : "ASK";
 }
 
+function extractDomProductsFromHtml(html, catDef, brandsMap, maxItems) {
+  const found = [];
+  if (!html) return found;
+  const blocks = html.split(/<li[^>]*class=["'][^"']*categories__item[^"']*["']/i).slice(1);
+  for (const rawBlock of blocks) {
+    const endIdx = rawBlock.indexOf("</li>");
+    const block = endIdx >= 0 ? rawBlock.slice(0, endIdx) : rawBlock.slice(0, 4000);
+    const openEnd = block.indexOf(">");
+    if (openEnd < 0) continue;
+    const attrs = block.slice(0, openEnd);
+
+    const codeMatch = attrs.match(/data-code=["']([^"']+)["']/i);
+    const priceMatch = attrs.match(/data-price=["']([^"']+)["']/i);
+    const dataTitleMatch = attrs.match(/data-title=["']([^"']+)["']/i);
+    const dataModelMatch = attrs.match(/data-model=["']([^"']+)["']/i);
+
+    const linkMatch = block.match(/<a[^>]*href=["'](https?:\/\/viatec\.ua\/product\/[^"']+|\/product\/[^"']+)["'][^>]*class=["'][^"']*categories__item-link[^"']*["'][^>]*>([\s\S]*?)<\/a>/i)
+      || block.match(/<a[^>]*class=["'][^"']*categories__item-link[^"']*["'][^>]*href=["'](https?:\/\/viatec\.ua\/product\/[^"']+|\/product\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+    const imgWrapMatch = block.match(/<a[^>]*href=["'](https?:\/\/viatec\.ua\/product\/[^"']+|\/product\/[^"']+)["'][^>]*class=["'][^"']*categories__item-img-wrapper[^"']*["']/i);
+    const imgMatch = block.match(/<img[^>]*class=["'][^"']*categories__item-img[^"']*["'][^>]*src=["']([^"']+)["']/i);
+
+    const rawLinkTitle = linkMatch ? decodeHtml(linkMatch[2]) : "";
+    const fallbackTitle = [dataTitleMatch ? decodeHtml(dataTitleMatch[1]) : "", dataModelMatch ? decodeHtml(dataModelMatch[1]) : ""].filter(Boolean).join(" ");
+    const title = scrubSupplier(rawLinkTitle || fallbackTitle);
+    if (!title || title.length < 3) continue;
+
+    const sku = scrubSupplier(decodeHtml(codeMatch ? codeMatch[1] : "")).slice(0, 32);
+    const rawPrice = Number(String(priceMatch ? priceMatch[1] : "").replace(/[^\d.]/g, ""));
+    let detailUrl = linkMatch ? linkMatch[1] : (imgWrapMatch ? imgWrapMatch[1] : "");
+    if (detailUrl.startsWith("/")) detailUrl = `${BASE_URL}${detailUrl}`;
+
+    let rawImg = imgMatch ? imgMatch[1].trim() : "";
+    if (rawImg.startsWith("/")) rawImg = `${BASE_URL}${rawImg}`;
+
+    const isDiscountedCard = /categories__item-attention-label--discount|Уцінка|Уценка/i.test(block) ||
+      catDef.condition === "DISCOUNTED" ||
+      /^discounted-/i.test(String(catDef.slug || ""));
+    const isSpecialCard = Boolean(catDef.isSpecial) ||
+      /data-special-offer=["']speccina["']|Спецціна|Спеццена/i.test(block);
+
+    let availability = "ASK";
+    if (/card-header__card-status--in-stock|В наявності|В наличии/i.test(block)) {
+      availability = "IN_STOCK";
+    } else if (/preorder|backorder|під замовлення|под заказ/i.test(block)) {
+      availability = "ON_ORDER";
+    } else if (/out-of-stock|немає в наявності|нет в наличии/i.test(block)) {
+      availability = "OUT_OF_STOCK";
+    } else if (Number.isFinite(rawPrice) && rawPrice > 0) {
+      availability = "IN_STOCK";
+    }
+
+    const brandObj = guessBrand(title, Array.from(brandsMap.values()));
+    const stableKey = sku || detailUrl || `${catDef.id}_${title}`;
+
+    found.push({
+      id: safePublicId("yt_vt", stableKey),
+      sku,
+      title: title.slice(0, 120),
+      categoryId: catDef.id,
+      subCategory: scrubSupplier(catDef.label || "Спецціна").slice(0, 60),
+      brandId: brandObj.id,
+      brandName: brandObj.name,
+      priceUah: Number.isFinite(rawPrice) && rawPrice > 0 ? Math.round(rawPrice) : null,
+      currency: "UAH",
+      availability,
+      condition: isDiscountedCard ? "DISCOUNTED" : "NEW",
+      summary: isDiscountedCard && isSpecialCard
+        ? "Спецціна • Уцінка"
+        : (isSpecialCard ? "Спецціна • Акційна пропозиція" : (catDef.label || "")),
+      description: "",
+      specs: [],
+      _rawImageUrl: rawImg,
+      _detailUrl: detailUrl,
+      imageUrl: safeImageUrl(rawImg),
+      origin: "AUTO",
+      isPublished: true,
+      isLinkApproved: false,
+      isFeatured: found.length < 2 && isSpecialCard && rawPrice > 0,
+      isSpecial: isSpecialCard
+    });
+    if (found.length >= maxItems) break;
+  }
+  return found;
+}
+
 function extractProductsFromHtml(html, catDef, brandsMap) {
   const found = [];
   if (!html) return found;
-  const maxItems = Math.min(catDef.limit || MAX_PER_SUBCATEGORY, MAX_PER_SUBCATEGORY);
+  const maxItems = catDef.limit || MAX_PER_SUBCATEGORY;
 
   const ldMatches = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) || [];
   for (const rawBlock of ldMatches) {
@@ -709,7 +798,8 @@ function extractProductsFromHtml(html, catDef, brandsMap) {
           origin: "AUTO",
           isPublished: true,       // Visible on storefront with local photo & specs
           isLinkApproved: false,   // External link strictly locked until admin review
-          isFeatured: found.length === 0 && rawPrice > 0 && itemCondition !== "DISCOUNTED"
+          isFeatured: found.length === 0 && rawPrice > 0 && itemCondition !== "DISCOUNTED",
+          isSpecial: Boolean(catDef.isSpecial)
         });
         if (found.length >= maxItems) break;
       }
@@ -717,6 +807,9 @@ function extractProductsFromHtml(html, catDef, brandsMap) {
     if (found.length >= maxItems) break;
   }
 
+  if (found.length === 0) {
+    return extractDomProductsFromHtml(html, catDef, brandsMap, maxItems);
+  }
   return found;
 }
 
@@ -869,7 +962,8 @@ function sanitizeCatalog(catalog, brandsMap) {
       origin: p.origin === "AUTO" ? "AUTO" : (p.origin === "MANUAL" ? "MANUAL" : "CURATED"),
       isPublished: Boolean(p.isPublished),
       isLinkApproved: Boolean(p.isLinkApproved),
-      isFeatured: Boolean(p.isFeatured)
+      isFeatured: Boolean(p.isFeatured),
+      isSpecial: Boolean(p.isSpecial) || p.categoryId === "special"
     });
     if (cleanProducts.length >= MAX_PRODUCTS) break;
   }
@@ -906,9 +1000,10 @@ async function main() {
     brandsMap.set(b.id, Object.assign({}, b, { categories: [...(b.categories || [])] }));
   }
 
-  // 1) Fetch all category pages in parallel batches
+  // 1) Fetch all category pages (including /akcijni-propozicii special offers) in parallel batches
   const perCatLists = await mapPool(PUBLIC_CATEGORY_PATHS, CONCURRENCY, async (cat) => {
-    const html = await fetchHtml(`${BASE_URL}/catalog/${cat.slug}`);
+    const targetUrl = cat.path ? `${BASE_URL}${cat.path}` : `${BASE_URL}/catalog/${cat.slug}`;
+    const html = await fetchHtml(targetUrl);
     return extractProductsFromHtml(html, cat, brandsMap);
   });
 
@@ -925,6 +1020,9 @@ async function main() {
         const existing = seenMap.get(item.id);
         if (item.condition === "DISCOUNTED" && existing.condition !== "DISCOUNTED") {
           existing.condition = "DISCOUNTED";
+        }
+        if (item.isSpecial && !existing.isSpecial) {
+          existing.isSpecial = true;
         }
         continue;
       }
@@ -992,8 +1090,9 @@ async function main() {
   const withImg = finalCatalog.products.filter((p) => /yatech_[0-9a-f]{12}\./.test(p.imageUrl)).length;
   const withSpecs = finalCatalog.products.filter((p) => Array.isArray(p.specs) && p.specs.length > 0).length;
   const discountedCount = finalCatalog.products.filter((p) => p.condition === "DISCOUNTED").length;
+  const specialCount = finalCatalog.products.filter((p) => p.isSpecial || p.categoryId === "special").length;
   console.log(
-    `[YaTech Sync] Saved ${finalCatalog.products.length} products (${finalCatalog.categories.length} categories, ${finalCatalog.brands.length} brands), auto=${autoItems.length}, discounted=${discountedCount}, photos=${withImg}, specs=${withSpecs}, mode=${syncMode} -> ${OUT_FILE}`
+    `[YaTech Sync] Saved ${finalCatalog.products.length} products (${finalCatalog.categories.length} categories, ${finalCatalog.brands.length} brands), auto=${autoItems.length}, special=${specialCount}, discounted=${discountedCount}, photos=${withImg}, specs=${withSpecs}, mode=${syncMode} -> ${OUT_FILE}`
   );
 }
 

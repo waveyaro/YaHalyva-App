@@ -735,6 +735,7 @@ private fun YaTechProductEditorDialog(
     var mediaHint by remember { mutableStateOf("") }
     var isPublished by remember { mutableStateOf(existing?.isPublished ?: true) }
     var isApproved by remember { mutableStateOf(existing?.isLinkApproved ?: true) }
+    var isSpecial by remember { mutableStateOf(existing?.isSpecial ?: false) }
 
     // Zero-permission Android Photo Picker (Play Policy compliant!)
     val mediaPicker = rememberLauncherForActivityResult(
@@ -1006,6 +1007,14 @@ private fun YaTechProductEditorDialog(
                         Text("Схвалено")
                         Switch(checked = isApproved, onCheckedChange = { isApproved = it })
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Спецціна / Спецпропозиція")
+                        Switch(checked = isSpecial, onCheckedChange = { isSpecial = it })
+                    }
                 }
                 item {
                     Row(
@@ -1054,7 +1063,8 @@ private fun YaTechProductEditorDialog(
                                             isEditedByAdmin = true,
                                             isPublished = isPublished,
                                             isLinkApproved = isApproved,
-                                            isFeatured = existing?.isFeatured ?: false
+                                            isFeatured = existing?.isFeatured ?: false,
+                                            isSpecial = isSpecial || categoryId == "special"
                                         )
                                     )
                                 }

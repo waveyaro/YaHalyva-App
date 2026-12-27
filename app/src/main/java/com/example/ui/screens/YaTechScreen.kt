@@ -227,6 +227,9 @@ fun YaTechScreen(
     val brandById = remember(catalog.brands) {
         catalog.brands.associateBy { it.id }
     }
+    val specialPublicCount = remember(publicProducts) {
+        publicProducts.count { it.matchesCategory("special") }
+    }
     val newPublicCount = remember(publicProducts) {
         publicProducts.count { it.condition == YaTechCondition.NEW }
     }
@@ -457,6 +460,22 @@ fun YaTechScreen(
                             },
                             label = { Text("Усі (${publicProducts.size})") },
                             modifier = Modifier.testTag("yatech_chip_all")
+                        )
+                        FilterChip(
+                            selected = selectedCategoryId == "special" && viewMode == YaTechViewMode.ALL,
+                            onClick = {
+                                if (selectedCategoryId == "special") {
+                                    selectedCategoryId = null
+                                } else {
+                                    selectedCategoryId = "special"
+                                    selectedSubCategory = null
+                                    selectedBrandId = null
+                                    selectedCondition = null
+                                }
+                                viewMode = YaTechViewMode.ALL
+                            },
+                            label = { Text("🎁 Спецпропозиції ($specialPublicCount)") },
+                            modifier = Modifier.testTag("yatech_chip_special")
                         )
                         FilterChip(
                             selected = viewMode == YaTechViewMode.CATEGORIES,
@@ -893,7 +912,8 @@ private fun YaTechProductCard(
                     alpha = 0.96f,
                     logoResId = R.drawable.yatech_logo
                 )
-                if (product.condition != YaTechCondition.NEW || product.isFeatured) {
+                val isSpecialItem = product.isSpecial || product.categoryId == "special"
+                if (product.condition != YaTechCondition.NEW || isSpecialItem || product.isFeatured) {
                     Row(
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -907,6 +927,20 @@ private fun YaTechProductCard(
                             ) {
                                 Text(
                                     text = product.condition.label(language),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        if (isSpecialItem) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(0xFF1FB3CD)
+                            ) {
+                                Text(
+                                    text = "Спецціна",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
@@ -1157,6 +1191,20 @@ internal fun YaTechProductDetailDialog(
                                         text = "Приховано",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color(0xFF475569),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            if (product.isSpecial || product.categoryId == "special") {
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = Color(0xFF1FB3CD)
+                                ) {
+                                    Text(
+                                        text = "Спецціна",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }

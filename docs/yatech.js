@@ -54,7 +54,7 @@
 
   function matchesCategory(product, catId) {
     if (!catId) return true;
-    if (catId === "special") return product.condition === "DISCOUNTED" || product.categoryId === "special";
+    if (catId === "special") return product.condition === "DISCOUNTED" || product.categoryId === "special" || Boolean(product.isSpecial);
     return product.categoryId === catId;
   }
 
@@ -468,7 +468,8 @@
         isEditedByAdmin: false,
         isPublished: rp.origin === "AUTO" ? (!settings.draftUntilApproved && rp.isPublished !== false) : Boolean(rp.isPublished),
         isLinkApproved: Boolean(rp.isLinkApproved),
-        isFeatured: Boolean(rp.isFeatured)
+        isFeatured: Boolean(rp.isFeatured),
+        isSpecial: Boolean(rp.isSpecial) || rp.categoryId === "special"
       });
     });
 
@@ -597,12 +598,17 @@
     const condKey = normalizeCondition(product.condition);
     const condMeta = CONDITION_META[condKey];
     const condBadge = `<span style="font-size:0.8em;font-weight:800;padding:4px 10px;border-radius:99px;background:${condMeta.bg};color:${condMeta.color};">${esc(condMeta.label)}</span>`;
+    const isSpecialProd = Boolean(product.isSpecial || product.categoryId === "special");
+    const specialBadge = isSpecialProd
+      ? `<span style="font-size:0.8em;font-weight:800;padding:4px 10px;border-radius:99px;background:#1FB3CD;color:#fff;">Спецціна</span>`
+      : "";
     const bodyHtml = `
       ${mediaHtml}
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;">
         <span style="font-size:0.86em;font-weight:700;color:var(--primary,#FF5722);">${esc(product.brandName)} • ${esc(cat ? cat.nameUk : "YaTech")}${product.subCategory ? ` • ${esc(product.subCategory)}` : ""}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${statusBadge}
+          ${specialBadge}
           ${condBadge}
           <span style="font-size:0.8em;font-weight:700;padding:4px 10px;border-radius:99px;background:${av.color}1F;color:${av.color};">${esc(av.label)}</span>
         </div>
@@ -676,8 +682,12 @@
       : condKey === "USED"
         ? `<span style="background:#4F46E5;color:#fff;font-size:0.7em;font-weight:800;padding:3px 8px;border-radius:99px;">Б/У</span>`
         : "";
-    const topLeftBadges = (condPill || product.isFeatured)
-      ? `<div style="position:absolute;top:8px;left:8px;display:flex;gap:5px;flex-wrap:wrap;">${condPill}${product.isFeatured ? `<span style="background:#FFB300;color:#1F1600;font-size:0.72em;font-weight:800;padding:3px 8px;border-radius:99px;">ТОП</span>` : ""}</div>`
+    const isSpecialCard = Boolean(product.isSpecial || product.categoryId === "special");
+    const specialPill = isSpecialCard
+      ? `<span style="background:#1FB3CD;color:#fff;font-size:0.7em;font-weight:800;padding:3px 8px;border-radius:99px;">Спецціна</span>`
+      : "";
+    const topLeftBadges = (condPill || specialPill || product.isFeatured)
+      ? `<div style="position:absolute;top:8px;left:8px;display:flex;gap:5px;flex-wrap:wrap;">${condPill}${specialPill}${product.isFeatured ? `<span style="background:#FFB300;color:#1F1600;font-size:0.72em;font-weight:800;padding:3px 8px;border-radius:99px;">ТОП</span>` : ""}</div>`
       : "";
     card.innerHTML = `
       <div class="deal-visual" style="background:${studioFit ? "#FFFFFF" : grad};position:relative;height:164px;overflow:hidden;border-bottom:1px solid rgba(15,23,42,0.06);">
@@ -726,6 +736,7 @@
       ? Array.from(new Set(publicProds.filter((p) => matchesCategory(p, selectedCatId) && p.subCategory).map((p) => p.subCategory)))
       : [];
 
+    const specialPublicCount = publicProds.filter((p) => matchesCategory(p, "special")).length;
     const discountedPublicCount = publicProds.filter((p) => p.condition === "DISCOUNTED").length;
     const usedPublicCount = publicProds.filter((p) => p.condition === "USED").length;
     const newPublicCount = publicProds.filter((p) => normalizeCondition(p.condition) === "NEW").length;
@@ -777,6 +788,7 @@
 
       <div class="category-chips" style="margin-bottom:10px;">
         <button class="cat-chip focusable ${viewMode === "all" && !selectedCatId && !selectedBrandId && conditionFilter === "ALL" ? "is-active" : ""}" data-yt-mode="all" type="button">Усі (${publicProds.length})</button>
+        <button class="cat-chip focusable ${selectedCatId === "special" && viewMode === "all" ? "is-active" : ""}" data-yt-special="1" type="button" style="${selectedCatId === "special" ? "background:#1FB3CD;color:#fff;border-color:#1FB3CD;" : "border-color:#1FB3CD66;"}">🎁 Спецпропозиції (${specialPublicCount})</button>
         <button class="cat-chip focusable ${viewMode === "categories" ? "is-active" : ""}" data-yt-mode="categories" type="button">Категорії (${visibleCats.length})</button>
         <button class="cat-chip focusable ${viewMode === "brands" ? "is-active" : ""}" data-yt-mode="brands" type="button">Бренди (${visibleBrands.length})</button>
         <button class="cat-chip focusable ${viewMode === "instock" ? "is-active" : ""}" data-yt-mode="instock" type="button">В наявності</button>
@@ -937,6 +949,21 @@
       visibleLimit = 36;
       renderStorefront(container, ctx);
     });
+    container.querySelectorAll("[data-yt-special]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (selectedCatId === "special") {
+          selectedCatId = "";
+        } else {
+          selectedCatId = "special";
+          selectedSubCat = "";
+          selectedBrandId = "";
+          conditionFilter = "ALL";
+        }
+        viewMode = "all";
+        visibleLimit = 36;
+        renderStorefront(container, ctx);
+      });
+    });
     container.querySelectorAll("[data-yt-cond]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextCond = btn.dataset.ytCond || "ALL";
@@ -986,7 +1013,8 @@
       origin: "MANUAL",
       isPublished: true,
       isLinkApproved: true,
-      isFeatured: false
+      isFeatured: false,
+      isSpecial: false
     };
 
     let pickedImageDataUrl = "";
@@ -1103,6 +1131,7 @@
         <div class="yt-flags-row">
           <label class="yt-flag-label"><input type="checkbox" name="isPublished" ${p.isPublished ? "checked" : ""} /> Опубліковано</label>
           <label class="yt-flag-label"><input type="checkbox" name="isLinkApproved" ${p.isLinkApproved ? "checked" : ""} /> Схвалено</label>
+          <label class="yt-flag-label"><input type="checkbox" name="isSpecial" ${p.isSpecial ? "checked" : ""} /> Спецціна</label>
           <label class="yt-flag-label"><input type="checkbox" name="isFeatured" ${p.isFeatured ? "checked" : ""} /> ТОП</label>
         </div>
 
@@ -1324,6 +1353,7 @@
         isEditedByAdmin: true,
         isPublished: fd.get("isPublished") === "on",
         isLinkApproved: fd.get("isLinkApproved") === "on",
+        isSpecial: fd.get("isSpecial") === "on" || catId === "special",
         isFeatured: fd.get("isFeatured") === "on"
       };
       const idx = catalog.products.findIndex((x) => x.id === saved.id);

@@ -68,7 +68,7 @@ class YaTechRepository(private val context: Context) {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
-                readTimeout = 15_000
+                readTimeout = 30_000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "YaHalyava-Android/2.0")
                 setRequestProperty("Accept", "application/json")

@@ -56,6 +56,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -210,7 +211,19 @@ fun YaTechScreen(
     var selectedCondition by remember { mutableStateOf<YaTechCondition?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var jokeIdx by remember { mutableIntStateOf(0) }
+    var visibleLimit by remember { mutableIntStateOf(60) }
     var detailProduct by remember { mutableStateOf<YaTechProduct?>(null) }
+
+    LaunchedEffect(
+        viewMode,
+        selectedCategoryId,
+        selectedSubCategory,
+        selectedBrandId,
+        selectedCondition,
+        searchQuery
+    ) {
+        visibleLimit = 60
+    }
 
     val visibleCategories = remember(catalog.categories) {
         catalog.categories.filter { it.visible }
@@ -712,7 +725,8 @@ fun YaTechScreen(
                     }
 
                     else -> {
-                        items(filteredProducts, key = { "prod_${it.id}" }) { product ->
+                        val shownProducts = filteredProducts.take(visibleLimit)
+                        items(shownProducts, key = { "prod_${it.id}" }) { product ->
                             YaTechProductCard(
                                 product = product,
                                 category = categoryById[product.categoryId],
@@ -720,6 +734,19 @@ fun YaTechScreen(
                                 language = language,
                                 onClick = { detailProduct = product }
                             )
+                        }
+                        if (filteredProducts.size > visibleLimit) {
+                            item(key = "yatech_load_more") {
+                                OutlinedButton(
+                                    onClick = { visibleLimit += 60 },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp, bottom = 8.dp)
+                                        .testTag("yatech_load_more_button")
+                                ) {
+                                    Text("Показати ще (${filteredProducts.size - visibleLimit})")
+                                }
+                            }
                         }
                     }
                 }

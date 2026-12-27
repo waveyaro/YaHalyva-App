@@ -10,15 +10,17 @@ const OUT_FILE = path.join(OUT_DIR, "yatech-catalog.json");
 const BASE_HOST = "viatec.ua";
 const BASE_URL = `https://${BASE_HOST}`;
 const REMOTE_FALLBACK_URL = "https://yahalyva.pp.ua/yatech-catalog.json";
-const MAX_PRODUCTS = Number(process.env.YATECH_MAX_PRODUCTS || 380);
-const MAX_PER_SUBCATEGORY = Number(process.env.YATECH_PER_SUBCAT || 6);
-const MAX_DETAIL_FETCH = Number(process.env.YATECH_MAX_DETAILS || 220);
+const MAX_PRODUCTS = Number(process.env.YATECH_MAX_PRODUCTS || 2600);
+const MAX_PER_SUBCATEGORY = Number(process.env.YATECH_PER_SUBCAT || 18);
+const MAX_DETAIL_FETCH = Number(process.env.YATECH_MAX_DETAILS || 320);
+const SPECIAL_PAGES_COUNT = Number(process.env.YATECH_SPECIAL_PAGES || 28);
+const MAX_IMAGE_DOWNLOADS = Number(process.env.YATECH_IMAGE_LIMIT || 2200);
 const SKIP_DETAILS = process.env.YATECH_SKIP_DETAILS === "1";
 const SKIP_IMAGES = process.env.YATECH_SKIP_IMAGES === "1";
-const CONCURRENCY = 8;
-const REQUEST_TIMEOUT_MS = 10000;
+const CONCURRENCY = 16;
+const REQUEST_TIMEOUT_MS = 12000;
 const DETAIL_TIMEOUT_MS = 8000;
-const MAX_IMAGE_BYTES = 500 * 1024;
+const MAX_IMAGE_BYTES = 320 * 1024;
 const ASSETS_DIR = path.join(OUT_DIR, "assets");
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -356,126 +358,167 @@ const DEFAULT_BRANDS = [
 
 // Real verified Ukrainian catalog endpoints on viatec.ua (all 14 sections + specials + discounted markdowns)
 const PUBLIC_CATEGORY_PATHS = [
-  // Special Offers / Promo Prices (akcijni-propozicii)
-  { id: "special", path: "/akcijni-propozicii", label: "Спецціна", isSpecial: true, limit: 12 },
-  { id: "special", path: "/akcijni-propozicii/page:2", label: "Спецціна", isSpecial: true, limit: 12 },
-  { id: "special", path: "/akcijni-propozicii/page:3", label: "Спецціна", isSpecial: true, limit: 12 },
   // Energy & Backup
-  { id: "energy", slug: "invertori", label: "Інвертори", limit: 6 },
-  { id: "energy", slug: "litievi-akumuliatori", label: "Літієві акумулятори", limit: 6 },
-  { id: "energy", slug: "sistemi-nakopichennia-energii", label: "Системи накопичення BESS", limit: 4 },
-  { id: "energy", slug: "avtonomni-sistemi-zhivlennia", label: "Автономні системи", limit: 4 },
-  { id: "energy", slug: "zariadnie-ustroistva", label: "Зарядні станції", limit: 6 },
-  { id: "energy", slug: "avto-zariadni-pristroi", label: "Зарядні для електромобілів", limit: 4 },
-  { id: "energy", slug: "soniachni-paneli", label: "Сонячні панелі", limit: 5 },
-  { id: "energy", slug: "soniachni-aksesuari", label: "Аксесуари для СЕС", limit: 3 },
-  { id: "energy", slug: "generatori", label: "Генератори", limit: 4 },
-  { id: "energy", slug: "poverbanki", label: "Повербанки та кабелі", limit: 5 },
-  { id: "energy", slug: "istochniki-bespereboinogo-pitania-220v", label: "ДБЖ та стабілізатори", limit: 5 },
-  { id: "energy", slug: "istochniki-bespereboinogo-pitania-12-24v", label: "ДБЖ 12-24В", limit: 4 },
-  { id: "energy", slug: "equipment-power-supply", label: "Блоки живлення", limit: 4 },
-  { id: "energy", slug: "discounted-zariadnie-ustroistva", label: "Зарядні станції", condition: "DISCOUNTED", limit: 6 },
-  { id: "energy", slug: "discounted-invertori", label: "Інвертори", condition: "DISCOUNTED", limit: 4 },
-  { id: "energy", slug: "discounted-litievi-akumuliatori", label: "Літієві акумулятори", condition: "DISCOUNTED", limit: 4 },
-  { id: "energy", slug: "discounted-poverbanki", label: "Повербанки", condition: "DISCOUNTED", limit: 4 },
+  { id: "energy", slug: "invertori", label: "Інвертори", limit: 18 },
+  { id: "energy", slug: "litievi-akumuliatori", label: "Літієві акумулятори", limit: 18 },
+  { id: "energy", slug: "sistemi-nakopichennia-energii", label: "Системи накопичення BESS", limit: 14 },
+  { id: "energy", slug: "avtonomni-sistemi-zhivlennia", label: "Автономні системи", limit: 14 },
+  { id: "energy", slug: "equipment-batteries", label: "Акумулятори", limit: 14 },
+  { id: "energy", slug: "zariadnie-ustroistva", label: "Зарядні станції", limit: 18 },
+  { id: "energy", slug: "avto-zariadni-pristroi", label: "Зарядні для електромобілів", limit: 14 },
+  { id: "energy", slug: "soniachni-paneli", label: "Сонячні панелі", limit: 16 },
+  { id: "energy", slug: "kontroleri", label: "Контролери заряду", limit: 12 },
+  { id: "energy", slug: "soniachni-aksesuari", label: "Аксесуари для СЕС", limit: 12 },
+  { id: "energy", slug: "soniachnii-kabel", label: "Кабель для СЕС", limit: 12 },
+  { id: "energy", slug: "kriplennia-soniachnih-panelei", label: "Кріплення СЕС", limit: 12 },
+  { id: "energy", slug: "generatori", label: "Генератори", limit: 16 },
+  { id: "energy", slug: "batareiki-ta-akumuliatori", label: "Батарейки", limit: 12 },
+  { id: "energy", slug: "poverbanki", label: "Повербанки та кабелі", limit: 16 },
+  { id: "energy", slug: "istochniki-bespereboinogo-pitania-220v", label: "ДБЖ та стабілізатори", limit: 16 },
+  { id: "energy", slug: "istochniki-bespereboinogo-pitania-12-24v", label: "ДБЖ 12-24В", limit: 14 },
+  { id: "energy", slug: "zariadni-pristroi-dlia-akumuliatoriv", label: "Зарядні для АКБ", limit: 12 },
+  { id: "energy", slug: "equipment-power-supply", label: "Блоки живлення", limit: 14 },
+  { id: "energy", slug: "discounted-zariadnie-ustroistva", label: "Зарядні станції", condition: "DISCOUNTED", limit: 16 },
+  { id: "energy", slug: "discounted-invertori", label: "Інвертори", condition: "DISCOUNTED", limit: 12 },
+  { id: "energy", slug: "discounted-litievi-akumuliatori", label: "Літієві акумулятори", condition: "DISCOUNTED", limit: 12 },
+  { id: "energy", slug: "discounted-poverbanki", label: "Повербанки", condition: "DISCOUNTED", limit: 12 },
   // Video Surveillance
-  { id: "video", slug: "cameras", label: "Камери", limit: 6 },
-  { id: "video", slug: "dvr", label: "Реєстратори", limit: 5 },
-  { id: "video", slug: "ptz", label: "PTZ-камери", limit: 4 },
-  { id: "video", slug: "display-monitors", label: "Монітори та дисплеї", limit: 4 },
-  { id: "video", slug: "bracket", label: "Кронштейни", limit: 3 },
-  { id: "video", slug: "hdd", label: "Жорсткі диски", limit: 3 },
-  { id: "video", slug: "vibuhozahisheni-kameri", label: "Вибухозахищені камери", limit: 3 },
-  { id: "video", slug: "discounted-cameras", label: "Камери", condition: "DISCOUNTED", limit: 6 },
-  { id: "video", slug: "discounted-dvr", label: "Реєстратори", condition: "DISCOUNTED", limit: 4 },
-  { id: "video", slug: "discounted-display-monitors", label: "Монітори та дисплеї", condition: "DISCOUNTED", limit: 3 },
+  { id: "video", slug: "cameras", label: "Камери", limit: 18 },
+  { id: "video", slug: "dvr", label: "Реєстратори", limit: 16 },
+  { id: "video", slug: "ptz", label: "PTZ-камери", limit: 14 },
+  { id: "video", slug: "display-monitors", label: "Монітори та дисплеї", limit: 14 },
+  { id: "video", slug: "komplekti-videonabludenia", label: "Комплекти відео", limit: 12 },
+  { id: "video", slug: "bracket", label: "Кронштейни", limit: 12 },
+  { id: "video", slug: "hdd", label: "Жорсткі диски", limit: 12 },
+  { id: "video", slug: "lens", label: "Об'єктиви", limit: 10 },
+  { id: "video", slug: "microphone", label: "Мікрофони", limit: 12 },
+  { id: "video", slug: "keyboard", label: "Пульти керування", limit: 10 },
+  { id: "video", slug: "vibuhozahisheni-kameri", label: "Вибухозахищені камери", limit: 12 },
+  { id: "video", slug: "termal-ptz", label: "Тепловізійні PTZ", limit: 10 },
+  { id: "video", slug: "komputeri", label: "Комп'ютери", limit: 12 },
+  { id: "video", slug: "discounted-cameras", label: "Камери", condition: "DISCOUNTED", limit: 16 },
+  { id: "video", slug: "discounted-dvr", label: "Реєстратори", condition: "DISCOUNTED", limit: 12 },
+  { id: "video", slug: "discounted-display-monitors", label: "Монітори та дисплеї", condition: "DISCOUNTED", limit: 10 },
   // Intercoms & Access Control
-  { id: "access", slug: "video-intercoms", label: "Відеодомофони", limit: 5 },
-  { id: "access", slug: "intercom-kits", label: "Комплекти домофонії", limit: 4 },
-  { id: "access", slug: "vto", label: "Панелі виклику", limit: 4 },
-  { id: "access", slug: "vth", label: "Монітори домофону", limit: 4 },
-  { id: "access", slug: "access-terminal", label: "Термінали", limit: 6 },
-  { id: "access", slug: "access-controller", label: "Контролери СКУД", limit: 4 },
-  { id: "access", slug: "access-reader", label: "Зчитувачі", limit: 4 },
-  { id: "access", slug: "access-control-lock", label: "Замки", limit: 4 },
-  { id: "access", slug: "access-turnstile", label: "Турнікети", limit: 3 },
-  { id: "access", slug: "access-closer", label: "Доводчики", limit: 3 },
-  { id: "access", slug: "discounted-video-intercoms", label: "Відеодомофони", condition: "DISCOUNTED", limit: 4 },
-  { id: "access", slug: "discounted-access-terminal", label: "Термінали", condition: "DISCOUNTED", limit: 4 },
+  { id: "access", slug: "video-intercoms", label: "Відеодомофони", limit: 16 },
+  { id: "access", slug: "intercom-kits", label: "Комплекти домофонії", limit: 14 },
+  { id: "access", slug: "vto", label: "Панелі виклику", limit: 14 },
+  { id: "access", slug: "vth", label: "Монітори домофону", limit: 14 },
+  { id: "access", slug: "intercom", label: "Аудіодомофони", limit: 10 },
+  { id: "access", slug: "access-terminal", label: "Термінали", limit: 16 },
+  { id: "access", slug: "access-controller", label: "Контролери СКУД", limit: 14 },
+  { id: "access", slug: "access-reader", label: "Зчитувачі", limit: 14 },
+  { id: "access", slug: "access-control-button", label: "Кнопки виходу", limit: 12 },
+  { id: "access", slug: "access-control-lock", label: "Замки", limit: 14 },
+  { id: "access", slug: "access-cart", label: "Картки та брелоки", limit: 12 },
+  { id: "access", slug: "access-turnstile", label: "Турнікети", limit: 12 },
+  { id: "access", slug: "access-closer", label: "Доводчики", limit: 12 },
+  { id: "access", slug: "parking-systems", label: "Парковки та шлагбауми", limit: 10 },
+  { id: "access", slug: "intercom-accessories", label: "Аксесуари домофонії", limit: 10 },
+  { id: "access", slug: "access-accessories", label: "Аксесуари СКУД", limit: 10 },
+  { id: "access", slug: "discounted-video-intercoms", label: "Відеодомофони", condition: "DISCOUNTED", limit: 12 },
+  { id: "access", slug: "discounted-access-terminal", label: "Термінали", condition: "DISCOUNTED", limit: 12 },
   // Networking
-  { id: "network", slug: "switches", label: "Комутатори", limit: 6 },
-  { id: "network", slug: "network-routers", label: "Маршрутизатори", limit: 5 },
-  { id: "network", slug: "wi-fi-mosti", label: "Wi-Fi мости", limit: 4 },
-  { id: "network", slug: "network-ap", label: "Точки доступу", limit: 5 },
-  { id: "network", slug: "network-injectors", label: "Інжектори та конвертори", limit: 4 },
-  { id: "network", slug: "modemi", label: "Модеми", limit: 3 },
-  { id: "network", slug: "shkafi", label: "Серверні шафи", limit: 3 },
-  { id: "network", slug: "patch-kordi-45", label: "Патч-корди", limit: 3 },
-  { id: "network", slug: "discounted-switches", label: "Комутатори", condition: "DISCOUNTED", limit: 4 },
-  { id: "network", slug: "discounted-network-routers", label: "Маршрутизатори", condition: "DISCOUNTED", limit: 4 },
+  { id: "network", slug: "switches", label: "Комутатори", limit: 18 },
+  { id: "network", slug: "network-routers", label: "Маршрутизатори", limit: 16 },
+  { id: "network", slug: "wi-fi-mosti", label: "Wi-Fi мости", limit: 14 },
+  { id: "network", slug: "network-ap", label: "Точки доступу", limit: 16 },
+  { id: "network", slug: "network-injectors", label: "Інжектори та конвертори", limit: 12 },
+  { id: "network", slug: "modemi", label: "Модеми", limit: 12 },
+  { id: "network", slug: "network-storage", label: "Мережеві сховища NAS", limit: 10 },
+  { id: "network", slug: "network-EoC", label: "EoC обладнання", limit: 10 },
+  { id: "network", slug: "shkafi", label: "Серверні шафи", limit: 12 },
+  { id: "network", slug: "setevie-aksessuari", label: "Мережеві аксесуари", limit: 12 },
+  { id: "network", slug: "patch-kordi-45", label: "Патч-корди", limit: 12 },
+  { id: "network", slug: "discounted-switches", label: "Комутатори", condition: "DISCOUNTED", limit: 12 },
+  { id: "network", slug: "discounted-network-routers", label: "Маршрутизатори", condition: "DISCOUNTED", limit: 12 },
   // Alarms
-  { id: "alarm", slug: "alarm-ppk", label: "Охоронні ПКП", limit: 5 },
-  { id: "alarm", slug: "alarm-detector", label: "Сповіщувачі", limit: 5 },
-  { id: "alarm", slug: "alarm-siren", label: "Охоронні сирени", limit: 3 },
-  { id: "alarm", slug: "zashita-ot-potopa", label: "Захист від потопу", limit: 4 },
-  { id: "alarm", slug: "discounted-alarm-ppk", label: "Охоронні ПКП", condition: "DISCOUNTED", limit: 4 },
-  { id: "alarm", slug: "discounted-alarm-detector", label: "Сповіщувачі", condition: "DISCOUNTED", limit: 4 },
+  { id: "alarm", slug: "alarm-ppk", label: "Охоронні ПКП", limit: 16 },
+  { id: "alarm", slug: "alarm-detector", label: "Сповіщувачі", limit: 16 },
+  { id: "alarm", slug: "alarm-siren", label: "Охоронні сирени", limit: 12 },
+  { id: "alarm", slug: "alarm-key", label: "Брелоки та клавіатури", limit: 12 },
+  { id: "alarm", slug: "alarm-accessories", label: "Аксесуари охорони", limit: 12 },
+  { id: "alarm", slug: "startovi-paketi", label: "Стартові комплекти", limit: 12 },
+  { id: "alarm", slug: "zashita-ot-potopa", label: "Захист від потопу", limit: 14 },
+  { id: "alarm", slug: "discounted-alarm-ppk", label: "Охоронні ПКП", condition: "DISCOUNTED", limit: 12 },
+  { id: "alarm", slug: "discounted-alarm-detector", label: "Сповіщувачі", condition: "DISCOUNTED", limit: 12 },
   // Fire Safety
-  { id: "fire", slug: "pozharnie-priemno-kontrolnie-pribori", label: "Пожежні ПКП", limit: 5 },
-  { id: "fire", slug: "pozharnie-systemi-i-tablo", label: "Сирени і табло", limit: 4 },
-  { id: "fire", slug: "moduli-ppkp", label: "Модулі ППКП", limit: 3 },
-  { id: "fire", slug: "discounted-pozharnaia-signalizacia", label: "Пожежні системи", condition: "DISCOUNTED", limit: 3 },
+  { id: "fire", slug: "pozharnie-priemno-kontrolnie-pribori", label: "Пожежні ПКП", limit: 16 },
+  { id: "fire", slug: "pozharnie-systemi-i-tablo", label: "Сирени і табло", limit: 14 },
+  { id: "fire", slug: "moduli-ppkp", label: "Модулі ППКП", limit: 12 },
+  { id: "fire", slug: "discounted-pozharnaia-signalizacia", label: "Пожежні системи", condition: "DISCOUNTED", limit: 10 },
   // Mounting & Cables
-  { id: "mounting", slug: "equipment-cable", label: "Кабель", limit: 5 },
-  { id: "mounting", slug: "equipment-testers", label: "Тестери мереж", limit: 4 },
-  { id: "mounting", slug: "boksi-montazhni", label: "Монтажні бокси", limit: 4 },
-  { id: "mounting", slug: "rozpodilchi-korobki", label: "Розподільчі коробки", limit: 3 },
-  { id: "mounting", slug: "setevie-udleniteli", label: "Мережеві подовжувачі", limit: 3 },
-  { id: "mounting", slug: "discounted-boksi-montazhni", label: "Монтажні бокси", condition: "DISCOUNTED", limit: 3 },
-  // Electrical & Tools
-  { id: "tools", slug: "ruchnii-instrument", label: "Ручний інструмент", limit: 5 },
-  { id: "tools", slug: "elektroinstrumenti", label: "Електроінструменти", limit: 5 },
-  { id: "tools", slug: "avtomatichni-vimikachi", label: "Автоматичні вимикачі", limit: 4 },
-  { id: "tools", slug: "rozpodilni-shitki", label: "Розподільчі щитки", limit: 3 },
-  { id: "tools", slug: "multituli", label: "Мультитули", limit: 3 },
-  { id: "tools", slug: "discounted-elektroinstrumenti", label: "Електроінструменти", condition: "DISCOUNTED", limit: 4 },
+  { id: "mounting", slug: "equipment-cable", label: "Кабель", limit: 16 },
+  { id: "mounting", slug: "equipment-testers", label: "Тестери мереж", limit: 14 },
+  { id: "mounting", slug: "boksi-montazhni", label: "Монтажні бокси", limit: 14 },
+  { id: "mounting", slug: "rozpodilchi-korobki", label: "Розподільчі коробки", limit: 12 },
+  { id: "mounting", slug: "mounting-kit", label: "Кріплення", limit: 12 },
+  { id: "mounting", slug: "mounting-equipment", label: "Монтажне обладнання", limit: 12 },
+  { id: "mounting", slug: "montazh-optiki", label: "Монтаж оптики", limit: 12 },
+  { id: "mounting", slug: "display-bracket", label: "Кронштейни для ТВ", limit: 12 },
+  { id: "mounting", slug: "CCTV-IR", label: "ІЧ-прожектори", limit: 10 },
+  { id: "mounting", slug: "setevie-udleniteli", label: "Мережеві подовжувачі", limit: 12 },
+  { id: "mounting", slug: "discounted-boksi-montazhni", label: "Монтажні бокси", condition: "DISCOUNTED", limit: 10 },
+  // Electrical & Tools (including ladders drabini!)
+  { id: "tools", slug: "ruchnii-instrument", label: "Ручний інструмент", limit: 16 },
+  { id: "tools", slug: "elektroinstrumenti", label: "Електроінструменти", limit: 16 },
+  { id: "tools", slug: "drabini", label: "Драбини та стремянки", limit: 16 },
+  { id: "tools", slug: "avtomatichni-vimikachi", label: "Автоматичні вимикачі", limit: 14 },
+  { id: "tools", slug: "rozpodilni-shitki", label: "Розподільчі щитки", limit: 12 },
+  { id: "tools", slug: "rozetki-vimikachi", label: "Розетки та вимикачі", limit: 14 },
+  { id: "tools", slug: "sadovii-instrument", label: "Садовий інструмент", limit: 14 },
+  { id: "tools", slug: "pini-germetiki", label: "Піни та герметики", limit: 10 },
+  { id: "tools", slug: "ziz", label: "Спецодяг та ЗІЗ", limit: 12 },
+  { id: "tools", slug: "chistiachi-zasobi", label: "Чистячі засоби", limit: 10 },
+  { id: "tools", slug: "discounted-elektroinstrumenti", label: "Електроінструменти", condition: "DISCOUNTED", limit: 12 },
   // Thermal, Radios & Drones
-  { id: "thermal", slug: "termal-handheld", label: "Тепловізори", limit: 5 },
-  { id: "thermal", slug: "pribori-nichnogo-bachennia", label: "Прилади нічного бачення", limit: 4 },
-  { id: "thermal", slug: "radiostancii", label: "Радіостанції", limit: 5 },
-  { id: "thermal", slug: "kvadrokopteri", label: "Квадрокоптери", limit: 5 },
-  { id: "thermal", slug: "akumuliatori-droniv", label: "Акумулятори для дронів", limit: 3 },
-  { id: "thermal", slug: "termal-cameras", label: "Тепловізійні камери", limit: 4 },
-  { id: "thermal", slug: "pricili", label: "Приціли/цілевказівники", limit: 3 },
-  { id: "thermal", slug: "lihtari", label: "Ліхтарі", limit: 4 },
-  { id: "thermal", slug: "discounted-termal-handheld", label: "Тепловізори", condition: "DISCOUNTED", limit: 4 },
-  { id: "thermal", slug: "discounted-radiostancii", label: "Радіостанції", condition: "DISCOUNTED", limit: 3 },
-  { id: "thermal", slug: "discounted-kvadrokopteri", label: "Квадрокоптери", condition: "DISCOUNTED", limit: 3 },
-  // Equipment & Gear
-  { id: "equipment", slug: "ekipiruvannia", label: "Екіпірування", limit: 5 },
-  { id: "equipment", slug: "sproriadzhennia", label: "Спорядження", limit: 4 },
-  { id: "equipment", slug: "kemping", label: "Кемпінг", limit: 4 },
-  { id: "equipment", slug: "medicina", label: "Медицина", limit: 3 },
-  { id: "equipment", slug: "metalodetektori", label: "Металодетектори", limit: 4 },
-  { id: "equipment", slug: "seifi", label: "Сейфи", limit: 3 },
-  { id: "equipment", slug: "discounted-ekipiruvannia", label: "Екіпірування", condition: "DISCOUNTED", limit: 5 },
+  { id: "thermal", slug: "termal-handheld", label: "Тепловізори", limit: 16 },
+  { id: "thermal", slug: "pribori-nichnogo-bachennia", label: "Прилади нічного бачення", limit: 14 },
+  { id: "thermal", slug: "aksesuari-dlia-pnb", label: "Аксесуари для ПНБ", limit: 12 },
+  { id: "thermal", slug: "radiostancii", label: "Радіостанції", limit: 16 },
+  { id: "thermal", slug: "kvadrokopteri", label: "Квадрокоптери", limit: 16 },
+  { id: "thermal", slug: "akumuliatori-droniv", label: "Акумулятори для дронів", limit: 12 },
+  { id: "thermal", slug: "termal-cameras", label: "Тепловізійні камери", limit: 14 },
+  { id: "thermal", slug: "pricili", label: "Приціли/цілевказівники", limit: 12 },
+  { id: "thermal", slug: "discounted-termal-handheld", label: "Тепловізори", condition: "DISCOUNTED", limit: 12 },
+  { id: "thermal", slug: "discounted-radiostancii", label: "Радіостанції", condition: "DISCOUNTED", limit: 10 },
+  { id: "thermal", slug: "discounted-kvadrokopteri", label: "Квадрокоптери", condition: "DISCOUNTED", limit: 10 },
+  // Equipment & Gear (full tree matching screenshot!)
+  { id: "equipment", slug: "ekipiruvannia", label: "Екіпірування", limit: 16 },
+  { id: "equipment", slug: "bronepliti", label: "Бронеплити", limit: 14 },
+  { id: "equipment", slug: "plitonoski", label: "Плитоноски", limit: 14 },
+  { id: "equipment", slug: "reb", label: "РЕБ", limit: 12 },
+  { id: "equipment", slug: "sproriadzhennia", label: "Спорядження", limit: 14 },
+  { id: "equipment", slug: "sholomi", label: "Шоломи та аксесуари", limit: 14 },
+  { id: "equipment", slug: "zasobi-individualnogo-zahistu", label: "Засоби захисту", limit: 14 },
+  { id: "equipment", slug: "medicina", label: "Медицина", limit: 12 },
+  { id: "equipment", slug: "lihtari", label: "Ліхтарі", limit: 16 },
+  { id: "equipment", slug: "multituli", label: "Мультитули, ножі", limit: 14 },
+  { id: "equipment", slug: "kemping", label: "Кемпінг", limit: 14 },
+  { id: "equipment", slug: "metalodetektori", label: "Металодетектори", limit: 12 },
+  { id: "equipment", slug: "metalodotektor", label: "Металодетектори", limit: 12 },
+  { id: "equipment", slug: "mobilni-boksi", label: "Мобільні бокси", limit: 12 },
+  { id: "equipment", slug: "seifi", label: "Сейфи", limit: 12 },
+  { id: "equipment", slug: "pnevmatichna-zbroia", label: "Пневматика", limit: 12 },
+  { id: "equipment", slug: "discounted-ekipiruvannia", label: "Екіпірування", condition: "DISCOUNTED", limit: 14 },
   // Audio & PA Systems
-  { id: "audio", slug: "systemi-ozvuchuvannia", label: "Системи озвучування", limit: 6 },
-  { id: "audio", slug: "analogovi-guchnomovci", label: "Гучномовці", limit: 5 },
-  { id: "audio", slug: "discounted-systemi-ozvuchuvannia", label: "Системи озвучування", condition: "DISCOUNTED", limit: 4 },
+  { id: "audio", slug: "systemi-ozvuchuvannia", label: "Системи озвучування", limit: 18 },
+  { id: "audio", slug: "analogovi-guchnomovci", label: "Гучномовці", limit: 16 },
+  { id: "audio", slug: "discounted-systemi-ozvuchuvannia", label: "Системи озвучування", condition: "DISCOUNTED", limit: 12 },
   // Software & Licenses
-  { id: "software", slug: "programne-zabezpechennia", label: "Програмне забезпечення", limit: 6 },
-  { id: "software", slug: "programnoe-obespechenie", label: "Ліцензії ПЗ", limit: 4 },
-  { id: "software", slug: "kontroleri", label: "Контролери та ліцензії", limit: 4 },
+  { id: "software", slug: "programne-zabezpechennia", label: "Програмне забезпечення", limit: 18 },
+  { id: "software", slug: "programnoe-obespechenie", label: "Ліцензії ПЗ", limit: 14 },
+  { id: "software", slug: "kontroleri", label: "Контролери та ліцензії", limit: 12 },
   // Home Devices
-  { id: "home", slug: "for-home", label: "Пристрої для дому", limit: 5 },
-  { id: "home", slug: "osvitlennia", label: "Освітлення", limit: 4 },
-  { id: "home", slug: "obigrivachi", label: "Обігрівачі", limit: 4 },
-  { id: "home", slug: "ochishuvachi-dlia-vodi", label: "Очищувачі води", limit: 3 },
-  { id: "home", slug: "noutbuki", label: "Ноутбуки", limit: 3 },
-  { id: "home", slug: "printeri-3d", label: "3D-принтери", limit: 3 },
-  { id: "home", slug: "discounted-for-home", label: "Пристрої для дому", condition: "DISCOUNTED", limit: 4 },
-  { id: "home", slug: "discounted-osvitlennia", label: "Освітлення", condition: "DISCOUNTED", limit: 3 }
+  { id: "home", slug: "for-home", label: "Пристрої для дому", limit: 16 },
+  { id: "home", slug: "osvitlennia", label: "Освітлення", limit: 16 },
+  { id: "home", slug: "obigrivachi", label: "Обігрівачі", limit: 14 },
+  { id: "home", slug: "ochishuvachi-dlia-vodi", label: "Очищувачі води", limit: 12 },
+  { id: "home", slug: "noutbuki", label: "Ноутбуки та планшети", limit: 14 },
+  { id: "home", slug: "elektrovelosipedi", label: "Електровелосипеди", limit: 12 },
+  { id: "home", slug: "printeri-3d", label: "3D-принтери", limit: 12 },
+  { id: "home", slug: "discounted-for-home", label: "Пристрої для дому", condition: "DISCOUNTED", limit: 12 },
+  { id: "home", slug: "discounted-osvitlennia", label: "Освітлення", condition: "DISCOUNTED", limit: 10 }
 ];
 
 // Compact curated fallback in case remote source is unreachable
@@ -1000,14 +1043,44 @@ async function main() {
     brandsMap.set(b.id, Object.assign({}, b, { categories: [...(b.categories || [])] }));
   }
 
-  // 1) Fetch all category pages (including /akcijni-propozicii special offers) in parallel batches
-  const perCatLists = await mapPool(PUBLIC_CATEGORY_PATHS, CONCURRENCY, async (cat) => {
-    const targetUrl = cat.path ? `${BASE_URL}${cat.path}` : `${BASE_URL}/catalog/${cat.slug}`;
-    const html = await fetchHtml(targetUrl);
-    return extractProductsFromHtml(html, cat, brandsMap);
+  // 1) Dynamically fetch /akcijni-propozicii across pages 1..maxPage (up to SPECIAL_PAGES_COUNT pages)
+  const specialFirstHtml = await fetchHtml(`${BASE_URL}/akcijni-propozicii`);
+  const specialMaxPage = Math.max(
+    1,
+    ...[...specialFirstHtml.matchAll(/akcijni-propozicii\/page:(\d+)/gi)].map((m) => Number(m[1]) || 1)
+  );
+  const specialPageNums = new Set([1]);
+  const headCount = Math.min(specialMaxPage, Math.max(10, Math.floor(SPECIAL_PAGES_COUNT * 0.65)));
+  for (let p = 1; p <= headCount; p++) specialPageNums.add(p);
+  if (specialMaxPage > headCount && SPECIAL_PAGES_COUNT > headCount) {
+    const remainingSlots = SPECIAL_PAGES_COUNT - headCount;
+    const span = specialMaxPage - headCount;
+    for (let i = 1; i <= remainingSlots; i++) {
+      const pn = Math.min(specialMaxPage, headCount + Math.round((span * i) / remainingSlots));
+      specialPageNums.add(pn);
+    }
+  }
+  const sortedSpecialPages = Array.from(specialPageNums).sort((a, b) => a - b);
+  const specialPageLists = await mapPool(sortedSpecialPages, CONCURRENCY, async (pageNum) => {
+    const html = pageNum === 1 ? specialFirstHtml : await fetchHtml(`${BASE_URL}/akcijni-propozicii/page:${pageNum}`);
+    return extractProductsFromHtml(
+      html,
+      { id: "special", path: pageNum === 1 ? "/akcijni-propozicii" : `/akcijni-propozicii/page:${pageNum}`, label: "Спецціна", isSpecial: true, limit: 24 },
+      brandsMap
+    );
   });
 
-  // Deduplicate collected items in round-robin order so every category is balanced
+  // 2) Fetch all category pages (including drabini & all equipment subcategories) in parallel batches
+  const perCatLists = [
+    ...specialPageLists,
+    ...(await mapPool(PUBLIC_CATEGORY_PATHS, CONCURRENCY, async (cat) => {
+      const targetUrl = cat.path ? `${BASE_URL}${cat.path}` : `${BASE_URL}/catalog/${cat.slug}`;
+      const html = await fetchHtml(targetUrl);
+      return extractProductsFromHtml(html, cat, brandsMap);
+    }))
+  ];
+
+  // Deduplicate collected items in round-robin order so every category & special page is balanced
   const autoItems = [];
   const seenMap = new Map();
   const maxListLen = perCatLists.reduce((acc, list) => Math.max(acc, (list && list.length) || 0), 0);
@@ -1032,7 +1105,7 @@ async function main() {
     }
   }
 
-  // 2) Enrich top batch with real product specs, descriptions & brand metadata
+  // 3) Enrich top batch with real product specs, descriptions & brand metadata
   if (!SKIP_DETAILS && autoItems.length > 0) {
     const detailTargets = autoItems.slice(0, MAX_DETAIL_FETCH);
     await mapPool(detailTargets, CONCURRENCY, async (item) => {
@@ -1040,16 +1113,19 @@ async function main() {
     });
   }
 
-  // 3) Download product images locally (zero external supplier leaks)
+  // 4) Download product images locally (zero external supplier leaks)
   if (!SKIP_IMAGES && autoItems.length > 0) {
-    await mapPool(autoItems, CONCURRENCY, async (item) => {
+    const imageTargets = autoItems.slice(0, MAX_IMAGE_DOWNLOADS);
+    await mapPool(imageTargets, CONCURRENCY, async (item) => {
       if (!item.imageUrl && item._rawImageUrl) {
         const localized = await downloadProductImage(item._rawImageUrl, item.id);
         if (localized) item.imageUrl = localized;
       }
+    });
+    for (const item of autoItems) {
       delete item._rawImageUrl;
       delete item._detailUrl;
-    });
+    }
   } else {
     for (const item of autoItems) {
       delete item._rawImageUrl;
@@ -1078,8 +1154,8 @@ async function main() {
     brandsMap
   );
 
-  // Final hard safety check: ensure zero supplier mentions slip into output JSON
-  let jsonText = JSON.stringify(finalCatalog, null, 2);
+  // Final hard safety check: compact minified JSON + zero supplier mentions
+  let jsonText = JSON.stringify(finalCatalog);
   jsonText = jsonText
     .replace(/https?:\/\/(?:www\.)?viatec\.ua[^\s"'<>)]*/gi, "")
     .replace(/viatec\.ua/gi, "YaTech")
@@ -1087,12 +1163,13 @@ async function main() {
     .replace(/віатек|виатек/gi, "YaTech");
 
   fs.writeFileSync(OUT_FILE, jsonText, "utf8");
+  const sizeKb = Math.round(Buffer.byteLength(jsonText, "utf8") / 1024);
   const withImg = finalCatalog.products.filter((p) => /yatech_[0-9a-f]{12}\./.test(p.imageUrl)).length;
   const withSpecs = finalCatalog.products.filter((p) => Array.isArray(p.specs) && p.specs.length > 0).length;
   const discountedCount = finalCatalog.products.filter((p) => p.condition === "DISCOUNTED").length;
   const specialCount = finalCatalog.products.filter((p) => p.isSpecial || p.categoryId === "special").length;
   console.log(
-    `[YaTech Sync] Saved ${finalCatalog.products.length} products (${finalCatalog.categories.length} categories, ${finalCatalog.brands.length} brands), auto=${autoItems.length}, special=${specialCount}, discounted=${discountedCount}, photos=${withImg}, specs=${withSpecs}, mode=${syncMode} -> ${OUT_FILE}`
+    `[YaTech Sync] Saved ${finalCatalog.products.length} products (${sizeKb}KB, ${finalCatalog.categories.length} categories, ${finalCatalog.brands.length} brands), auto=${autoItems.length}, special=${specialCount}, specialPages=${sortedSpecialPages.length}/${specialMaxPage}, discounted=${discountedCount}, photos=${withImg}, specs=${withSpecs}, mode=${syncMode} -> ${OUT_FILE}`
   );
 }
 

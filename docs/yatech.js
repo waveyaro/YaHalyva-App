@@ -2,7 +2,9 @@
   "use strict";
 
   const CATALOG_KEY = "yahalyava_yatech_catalog_v1";
+  const ADMIN_OVERRIDES_KEY = "yahalyava_yatech_overrides_v1";
   const SETTINGS_KEY = "yahalyava_yatech_settings_v1";
+  const PAGE_STEP = 48;
   const FEED_URL = "yatech-catalog.json";
   const MEDIA_DB_NAME = "yatech_media_db";
   const MEDIA_STORE = "media";
@@ -270,6 +272,52 @@
     return clean;
   }
 
+  function loadAdminOverrides() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ADMIN_OVERRIDES_KEY) || "null");
+      if (raw && typeof raw === "object") return raw;
+    } catch (_) {}
+    return null;
+  }
+
+  function saveAdminOverrides() {
+    try {
+      const editedProducts = (catalog.products || []).filter((p) => p && (p.isEditedByAdmin || p.origin === "MANUAL"));
+      const catOverrides = (catalog.categories || []).map((c) => ({
+        id: c.id,
+        nameUk: c.nameUk,
+        taglineUk: c.taglineUk,
+        visible: c.visible !== false,
+        sortOrder: c.sortOrder
+      }));
+      const brandOverrides = (catalog.brands || []).map((b) => ({
+        id: b.id,
+        name: b.name,
+        noteUk: b.noteUk,
+        categories: Array.isArray(b.categories) ? b.categories : [],
+        visible: b.visible !== false
+      }));
+      const payload = {
+        savedAt: new Date().toISOString(),
+        products: editedProducts,
+        categories: catOverrides,
+        brands: brandOverrides
+      };
+      try {
+        localStorage.setItem(ADMIN_OVERRIDES_KEY, JSON.stringify(payload));
+      } catch (_) {
+        // Fallback: drop oversized inline data-URI images so text edits still survive quota limits
+        payload.products = editedProducts.map((p) => {
+          const url = String(p.imageUrl || "");
+          return url.startsWith("data:image/") && url.length > 60000
+            ? Object.assign({}, p, { imageUrl: resolveCategoryImage(p.categoryId) })
+            : p;
+        });
+        localStorage.setItem(ADMIN_OVERRIDES_KEY, JSON.stringify(payload));
+      }
+    } catch (_) {}
+  }
+
   function loadLocalCatalog() {
     try {
       const raw = JSON.parse(localStorage.getItem(CATALOG_KEY) || "null");
@@ -284,20 +332,38 @@
         return raw;
       }
     } catch (_) {}
+    const overrides = loadAdminOverrides();
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       storeName: "YaTech",
       sellerLabel: "YaTech • Партнер YaHalyava",
       updatedAt: "",
       syncMode: "LOCAL_EMPTY",
-      categories: [],
-      brands: [],
-      products: []
+      categories: (overrides && Array.isArray(overrides.categories)) ? overrides.categories : [],
+      brands: (overrides && Array.isArray(overrides.brands)) ? overrides.brands : [],
+      products: (overrides && Array.isArray(overrides.products))
+        ? overrides.products.map((p) => Object.assign({}, p, {
+            condition: normalizeCondition(p.condition),
+            imageUrl: resolveProductImage(p),
+            videoUrl: String(p.videoUrl || "").trim(),
+            hasLocalVideo: Boolean(p.hasLocalVideo)
+          }))
+        : []
     };
   }
 
-  function persistCatalog() {
-    try { localStorage.setItem(CATALOG_KEY, JSON.stringify(catalog)); } catch (_) {}
+  function persistCatalog(fromSync) {
+    let fullSaved = false;
+    try {
+      localStorage.setItem(CATALOG_KEY, JSON.stringify(catalog));
+      fullSaved = true;
+    } catch (_) {
+      // Remove stale oversized cache when catalog exceeds browser ~5MB localStorage limit
+      try { localStorage.removeItem(CATALOG_KEY); } catch (__) {}
+    }
+    if (!fromSync || !fullSaved) {
+      saveAdminOverrides();
+    }
   }
 
   let settings = loadSettings();
@@ -311,7 +377,7 @@
   let selectedBrandId = "";
   let conditionFilter = "ALL"; // ALL | NEW | USED | DISCOUNTED
   let searchQuery = "";
-  let visibleLimit = 36;
+  let visibleLimit = PAGE_STEP;
   let adminSub = "products"; // products | categories | brands
   let adminProdFilter = "ALL"; // ALL | REVIEW | IN_STOCK | NEW | USED | DISCOUNTED | AUTO | MANUAL | EDITED | HIDDEN
   let adminCatFilter = "";
@@ -426,7 +492,8 @@
           const nextPrice = typeof rp.priceUah === "number" && rp.priceUah > 0 ? Math.round(rp.priceUah) : cur.priceUah;
           const nextAvail = AVAIL_META[rp.availability] ? rp.availability : cur.availability;
           const nextImg = isProductStudioPhoto(remoteImg) ? remoteImg : (cur.imageUrl || remoteImg || resolveCategoryImage(rp.categoryId || cur.categoryId));
-          const changed = cur.priceUah !== nextPrice || cur.availability !== nextAvail || cur.condition !== remoteCond || cur.imageUrl !== nextImg || (remoteSpecs.length > 0 && (!cur.specs || cur.specs.length === 0));
+          const nextSpecial = Boolean(rp.isSpecial) || rp.categoryId === "special";
+          const changed = cur.priceUah !== nextPrice || cur.availability !== nextAvail || cur.condition !== remoteCond || Boolean(cur.isSpecial) !== nextSpecial || cur.imageUrl !== nextImg || (remoteSpecs.length > 0 && (!cur.specs || cur.specs.length === 0));
           cur.sku = scrubSupplier(rp.sku || cur.sku || "");
           cur.categoryId = rp.categoryId || cur.categoryId;
           cur.subCategory = scrubSupplier(rp.subCategory || cur.subCategory || "");
@@ -435,6 +502,7 @@
           cur.priceUah = nextPrice;
           cur.availability = nextAvail;
           cur.condition = remoteCond;
+          cur.isSpecial = nextSpecial;
           cur.imageUrl = nextImg;
           if (remoteSpecs.length > 0) cur.specs = remoteSpecs;
           if (rp.summary && rp.summary.length > (cur.summary || "").length) cur.summary = scrubSupplier(rp.summary);
@@ -484,7 +552,7 @@
       brands: Array.from(brandMap.values()),
       products: Array.from(prodMap.values())
     };
-    persistCatalog();
+    persistCatalog(true);
     return { added, updated };
   }
 
@@ -842,7 +910,7 @@
           selectedCatId = c.id;
           selectedSubCat = "";
           selectedBrandId = "";
-          visibleLimit = 36;
+          visibleLimit = PAGE_STEP;
           viewMode = "all";
           renderStorefront(container, ctx);
         });
@@ -869,7 +937,7 @@
           selectedBrandId = b.id;
           selectedCatId = "";
           selectedSubCat = "";
-          visibleLimit = 36;
+          visibleLimit = PAGE_STEP;
           viewMode = "all";
           renderStorefront(container, ctx);
         });
@@ -891,7 +959,7 @@
           selectedSubCat = "";
           selectedBrandId = "";
           conditionFilter = "ALL";
-          visibleLimit = 36;
+          visibleLimit = PAGE_STEP;
           viewMode = "all";
           renderStorefront(container, ctx);
         });
@@ -906,7 +974,7 @@
           moreWrap.innerHTML = `<button class="secondary-btn focusable" id="ytLoadMoreBtn" type="button">Показати ще (${filtered.length - visibleLimit})</button>`;
           mainArea.appendChild(moreWrap);
           moreWrap.querySelector("#ytLoadMoreBtn")?.addEventListener("click", () => {
-            visibleLimit += 36;
+            visibleLimit += PAGE_STEP;
             renderStorefront(container, ctx);
           });
         }
@@ -931,14 +999,14 @@
     });
     container.querySelector("#ytSearchInput")?.addEventListener("input", (e) => {
       searchQuery = e.target.value;
-      visibleLimit = 36;
+      visibleLimit = PAGE_STEP;
       renderStorefront(container, ctx);
       const inp = container.querySelector("#ytSearchInput");
       if (inp) { inp.focus(); inp.setSelectionRange(searchQuery.length, searchQuery.length); }
     });
     container.querySelector("#ytClearSearchBtn")?.addEventListener("click", () => {
       searchQuery = "";
-      visibleLimit = 36;
+      visibleLimit = PAGE_STEP;
       renderStorefront(container, ctx);
     });
     container.querySelector("#ytResetFilterBtn")?.addEventListener("click", () => {
@@ -946,7 +1014,7 @@
       selectedSubCat = "";
       selectedBrandId = "";
       conditionFilter = "ALL";
-      visibleLimit = 36;
+      visibleLimit = PAGE_STEP;
       renderStorefront(container, ctx);
     });
     container.querySelectorAll("[data-yt-special]").forEach((btn) => {
@@ -960,7 +1028,7 @@
           conditionFilter = "ALL";
         }
         viewMode = "all";
-        visibleLimit = 36;
+        visibleLimit = PAGE_STEP;
         renderStorefront(container, ctx);
       });
     });
@@ -969,21 +1037,21 @@
         const nextCond = btn.dataset.ytCond || "ALL";
         conditionFilter = conditionFilter === nextCond ? "ALL" : nextCond;
         viewMode = "all";
-        visibleLimit = 36;
+        visibleLimit = PAGE_STEP;
         renderStorefront(container, ctx);
       });
     });
     container.querySelectorAll("[data-yt-subcat]").forEach((btn) => {
       btn.addEventListener("click", () => {
         selectedSubCat = btn.dataset.ytSubcat || "";
-        visibleLimit = 36;
+        visibleLimit = PAGE_STEP;
         renderStorefront(container, ctx);
       });
     });
     container.querySelectorAll("[data-yt-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         viewMode = btn.dataset.ytMode;
-        visibleLimit = 36;
+        visibleLimit = PAGE_STEP;
         if (viewMode === "all") { selectedCatId = ""; selectedSubCat = ""; selectedBrandId = ""; conditionFilter = "ALL"; }
         if (viewMode === "categories") { selectedCatId = ""; selectedSubCat = ""; selectedBrandId = ""; }
         if (viewMode === "brands") { selectedBrandId = ""; selectedCatId = ""; selectedSubCat = ""; }

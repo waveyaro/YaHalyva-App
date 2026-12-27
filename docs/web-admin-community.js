@@ -595,15 +595,30 @@
       b.onclick = () => {
         const s = find(b.dataset.sApp);
         if (!s) return;
-        st.upsertInLocal("submissions", "id", Object.assign({}, s, { status: "APPROVED" }));
+        const now = Date.now();
+        st.upsertInLocal("submissions", "id", Object.assign({}, s, { status: "APPROVED", approvedAt: now }));
+        const allApproved = (st.local.submissions || []).filter((x) => x && x.status === "APPROVED" && String(x.authorName || "").trim());
+        const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+        const pool = allApproved.filter((x) => Number(x.approvedAt || x.createdAt || 0) >= weekAgo);
+        const targetName = String(s.authorName || "Користувач").trim();
+        const myCount = pool.filter((x) => String(x.authorName || "").trim() === targetName).length;
+        let maxCount = myCount;
+        const tally = new Map();
+        pool.forEach((x) => {
+          const n = String(x.authorName || "").trim();
+          const c = (tally.get(n) || 0) + 1;
+          tally.set(n, c);
+          if (c > maxCount) maxCount = c;
+        });
+        const isLeader = myCount > 0 && myCount === maxCount;
         ctx.publishDealFromSubmission({
-          syncKey: `user_deal_${Date.now()}`,
+          syncKey: `user_deal_${now}`,
           title: s.title,
-          summary: s.summary || s.description || `Пропозиція від ${s.authorName || "спільноти"}`,
+          summary: s.summary || s.description || `Пропозиція від ${targetName}`,
           description: s.description || s.summary || s.title,
           category: s.category || "GUTSCHEINE",
-          badge: "NEU",
-          brandName: `${s.authorName || "Користувач"} • Спільнота`,
+          badge: s.category === "GRATISPROBEN" ? "GRATIS" : "NEU",
+          brandName: isLeader ? `🏆 Мисливець тижня • ${targetName}` : `${targetName} • Спільнота`,
           promoCode: String(s.promoCode || "").toUpperCase(),
           targetUrl: st.safeUrl(s.targetUrl) || "https://yahalyva.pp.ua",
           imageUri: "assets/img_hero_promo_1796315687994.jpg",
@@ -611,7 +626,9 @@
           isFeatured: false,
           isPublished: true
         });
-        ctx.showToast("Заявку схвалено та опубліковано в стрічці!");
+        ctx.showToast(isLeader
+          ? `Заявку схвалено! ${targetName} — 🏆 Мисливець тижня!`
+          : "Заявку схвалено та опубліковано в стрічці!");
         ui.rerender();
       };
     });

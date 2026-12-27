@@ -2782,3 +2782,70 @@ html[data-theme="dark"] .panic-banner-sub {
   }
 }
 
+/* =========================================================
+   SHARE YOUR FIND: «Поділися знахідкою!» + «Мисливець тижня»
+   ========================================================= */
+.share-find-home-cta {
+  margin: 16px 0 10px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(255, 87, 34, 0.42);
+  background: linear-gradient(135deg, rgba(255, 247, 237, 0.96) 0%, rgba(236, 253, 245, 0.92) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+html[data-theme="dark"] .share-find-home-cta {
+  background: linear-gradient(135deg, rgba(67, 20, 7, 0.65) 0%, rgba(6, 78, 59, 0.48) 100%);
+  border-color: rgba(255, 138, 101, 0.42);
+}
+
+.share-find-text {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.share-find-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.share-find-text strong {
+  font-size: 1.02em;
+  color: var(--text);
+}
+
+.share-find-text > span {
+  font-size: 0.87em;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.weekly-hunter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 0.78em;
+  font-weight: 800;
+  background: rgba(245, 158, 11, 0.2);
+  color: #9A3412;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+}
+
+html[data-theme="dark"] .weekly-hunter-pill {
+  background: rgba(251, 191, 36, 0.18);
+  color: #FDE68A;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+

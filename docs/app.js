@@ -355,6 +355,7 @@
     userAuthTab: "login",
     userSubTab: "profile",
     returnToFeedback: false,
+    returnToSubmit: false,
     userRecoveryTarget: "",
     userRecoveryUserId: null,
     userRecoveryCode: "",
@@ -955,6 +956,13 @@
   }
 
   function resumeFeedbackIfPending() {
+    if (state.returnToSubmit) {
+      state.returnToSubmit = false;
+      state.userSubTab = "submit";
+      state.nav = "user";
+      renderUserCabinet();
+      return;
+    }
     if (!state.returnToFeedback) return;
     state.returnToFeedback = false;
     setTimeout(() => {
@@ -962,6 +970,78 @@
         window.YaHalyavaMenu.openFeedbackModal(buildMenuCtx());
       }
     }, 0);
+  }
+
+  function computeWeeklyHunter() {
+    const subs = window.YaHalyavaStore && window.YaHalyavaStore.local && Array.isArray(window.YaHalyavaStore.local.submissions)
+      ? window.YaHalyavaStore.local.submissions
+      : [];
+    const approved = subs.filter((s) => s && s.status === "APPROVED" && String(s.authorName || "").trim());
+    if (approved.length === 0) return null;
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const recent = approved.filter((s) => Number(s.approvedAt || s.createdAt || 0) >= weekAgo);
+    const pool = recent.length > 0 ? recent : approved;
+    const counts = new Map();
+    pool.forEach((s) => {
+      const name = String(s.authorName || "").trim();
+      counts.set(name, (counts.get(name) || 0) + 1);
+    });
+    let bestName = "";
+    let bestCount = 0;
+    counts.forEach((cnt, name) => {
+      if (cnt > bestCount) { bestCount = cnt; bestName = name; }
+    });
+    return bestName ? { name: bestName, count: bestCount, isWeekly: recent.length > 0 } : null;
+  }
+
+  function renderShareFindCard() {
+    const card = document.getElementById("homeShareFindCard");
+    if (!card) return;
+    const titleEl = document.getElementById("homeShareFindTitle");
+    const subEl = document.getElementById("homeShareFindSub");
+    const btnEl = document.getElementById("homeShareFindBtn");
+    const pillEl = document.getElementById("weeklyHunterPill");
+    const i18n = {
+      uk: {
+        title: "🎁 Поділися знахідкою!",
+        sub: "Знайшли халяву, пробник чи промокод? Після перевірки адміном отримаєте +15 балів і шанс стати «Мисливцем тижня»!",
+        btn: "Поділитися →",
+        beFirst: "Стань першим мисливцем тижня!"
+      },
+      de: {
+        title: "🎁 Teile deinen Deal-Fund!",
+        sub: "Gratisprobe oder Gutschein entdeckt? Nach Prüfung gibt es +15 Punkte und das „Jäger der Woche“-Badge!",
+        btn: "Teilen →",
+        beFirst: "Werde erster Jäger der Woche!"
+      },
+      en: {
+        title: "🎁 Share Your Find!",
+        sub: "Spotted a freebie or promo code? After admin review you earn +15 coins and a shot at Hunter of the Week!",
+        btn: "Share →",
+        beFirst: "Be the first Hunter of the Week!"
+      },
+      ru: {
+        title: "🎁 Поделись находкой!",
+        sub: "Нашли халяву, пробник или промокод? После проверки админом получите +15 баллов и значок «Охотник недели»!",
+        btn: "Поделиться →",
+        beFirst: "Стань первым охотником недели!"
+      }
+    }[state.lang] || {
+      title: "🎁 Поділися знахідкою!",
+      sub: "Знайшли халяву, пробник чи промокод? Після перевірки адміном отримаєте +15 балів і шанс стати «Мисливцем тижня»!",
+      btn: "Поділитися →",
+      beFirst: "Стань першим мисливцем тижня!"
+    };
+    if (titleEl) titleEl.textContent = i18n.title;
+    if (subEl) subEl.textContent = i18n.sub;
+    if (btnEl) btnEl.textContent = i18n.btn;
+    if (pillEl) {
+      const hunter = computeWeeklyHunter();
+      pillEl.hidden = false;
+      pillEl.textContent = hunter
+        ? `🏆 ${hunter.name} (${hunter.count})`
+        : `✨ ${i18n.beFirst}`;
+    }
   }
 
   /* =========================================================
@@ -1140,6 +1220,11 @@
         ${state.returnToFeedback ? `
           <div class="feedback-auth-gate is-hint">
             <p>💬 <strong>Щоб надіслати відгук:</strong> увійдіть або зареєструйтеся за Email чи номером телефону — після цього форма відгуку відкриється автоматично.</p>
+          </div>
+        ` : ""}
+        ${state.returnToSubmit ? `
+          <div class="feedback-auth-gate is-hint">
+            <p>🎁 <strong>Щоб поділитися знахідкою:</strong> увійдіть або зареєструйтеся — і одразу відкриється форма додавання акції.</p>
           </div>
         ` : ""}
 
@@ -1579,7 +1664,16 @@
         <div class="form-grid">
           <div class="form-field">
             <label for="subDealTitle">Назва акції *</label>
-            <input id="subDealTitle" type="text" placeholder="Наприклад: Знижка -30% на каву" />
+            <input id="subDealTitle" type="text" placeholder="Наприклад: Безкоштовний пробник або знижка -30%" />
+          </div>
+          <div class="form-field">
+            <label for="subDealCategory">Категорія</label>
+            <select id="subDealCategory">
+              <option value="GRATISPROBEN">Пробники за так</option>
+              <option value="GEWINNSPIELE">Розіграші призів</option>
+              <option value="PRODUKTTESTS">Тест-драйв</option>
+              <option value="GUTSCHEINE" selected>Промокоди</option>
+            </select>
           </div>
           <div class="form-field">
             <label for="subDealPromo">Промокод (якщо є)</label>
@@ -1594,7 +1688,7 @@
           <label for="subDealDesc">Опис акції</label>
           <textarea id="subDealDesc" rows="2" placeholder="Як отримати знижку або подарунок..."></textarea>
         </div>
-        <div><button class="primary-btn" id="submitUserDealBtn" type="button">Опублікувати пропозицію (+15 балів)</button></div>
+        <div><button class="primary-btn" id="submitUserDealBtn" type="button">Надіслати знахідку (+15 балів)</button></div>
       ` : ""}
     `;
 
@@ -1676,6 +1770,7 @@
       box.querySelector("#submitUserDealBtn").onclick = () => {
         const title = box.querySelector("#subDealTitle").value.trim();
         if (!title) { showToast("Вкажіть назву акції"); return; }
+        const cat = (box.querySelector("#subDealCategory")?.value || "GUTSCHEINE").trim();
         const desc = box.querySelector("#subDealDesc").value.trim();
         const promo = box.querySelector("#subDealPromo").value.trim().toUpperCase();
         const url = safeUrl(box.querySelector("#subDealUrl").value);
@@ -1685,7 +1780,7 @@
             title,
             summary: desc || `Пропозиція від ${u.fullName}`,
             description: desc || title,
-            category: "GUTSCHEINE",
+            category: cat,
             promoCode: promo,
             targetUrl: url,
             authorName: u.fullName || u.email || u.phone || "Користувач",
@@ -2354,6 +2449,7 @@
     renderAdSlot("headerAdSlot", "HEADER_BANNER");
     renderCategories();
     renderPanicBanner();
+    renderShareFindCard();
 
     document.getElementById("humorQuoteText").textContent = JOKES[state.jokeIdx % JOKES.length];
 
@@ -2857,6 +2953,7 @@
   document.querySelectorAll("[data-nav]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.returnToFeedback = false;
+      state.returnToSubmit = false;
       state.nav = btn.dataset.nav;
       render();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2865,12 +2962,14 @@
 
   document.querySelector("[data-nav-trigger='home']")?.addEventListener("click", () => {
     state.returnToFeedback = false;
+    state.returnToSubmit = false;
     state.nav = "home";
     render();
   });
 
   document.getElementById("openUserCabinetBtn").addEventListener("click", () => {
     state.returnToFeedback = false;
+    state.returnToSubmit = false;
     state.nav = "user";
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2878,8 +2977,23 @@
 
   document.getElementById("menuOpenUserBtn")?.addEventListener("click", () => {
     state.returnToFeedback = false;
+    state.returnToSubmit = false;
     state.nav = "user";
     render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  document.getElementById("homeShareFindBtn")?.addEventListener("click", () => {
+    state.returnToFeedback = false;
+    if (state.currentUser) {
+      state.returnToSubmit = false;
+      state.userSubTab = "submit";
+    } else {
+      state.returnToSubmit = true;
+      state.userAuthTab = "login";
+    }
+    state.nav = "user";
+    render({ refreshUser: true, refreshAdmin: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
@@ -2891,6 +3005,7 @@
 
   document.getElementById("openAdminBtn").addEventListener("click", () => {
     state.returnToFeedback = false;
+    state.returnToSubmit = false;
     state.nav = "admin";
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });

@@ -172,7 +172,10 @@ fun PortalHomeScreen(
     panicQuoteIndex: Int = 0,
     onTogglePanicMode: () -> Unit = {},
     onNextPanicQuote: () -> Unit = {},
-    onDisablePanicMode: () -> Unit = {}
+    onDisablePanicMode: () -> Unit = {},
+    weeklyHunterName: String? = null,
+    weeklyHunterCount: Int = 0,
+    onOpenShareFind: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -1307,6 +1310,107 @@ fun PortalHomeScreen(
                         onShowMessage = onShowMessage,
                         modifier = Modifier.padding(horizontal = hPad)
                     )
+                }
+            }
+
+            item(key = "home_share_find_cta") {
+                val shareBg = if (isDarkTheme) {
+                    Brush.linearGradient(listOf(Color(0xFF3E1C0E), Color(0xFF0A2E25)))
+                } else {
+                    Brush.linearGradient(listOf(Color(0xFFFFF7ED), Color(0xFFECFDF5)))
+                }
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.5.dp, CoralPrimary.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = hPad)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(shareBg)
+                        .clickable(onClick = onOpenShareFind)
+                        .testTag("home_share_find_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "🎁 Поділися знахідкою!",
+                                    de = "🎁 Teile deinen Fund!",
+                                    en = "🎁 Share Your Find!",
+                                    he = "🎁 שתף מציאה!",
+                                    fr = "🎁 Partage ta trouvaille !",
+                                    ru = "🎁 Поделись находкой!"
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = AmberGold.copy(alpha = if (isDarkTheme) 0.24f else 0.22f),
+                                border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.6f))
+                            ) {
+                                Text(
+                                    text = if (!weeklyHunterName.isNullOrBlank()) {
+                                        "🏆 $weeklyHunterName ($weeklyHunterCount)"
+                                    } else {
+                                        PortalText.tr(
+                                            language,
+                                            uk = "✨ Будь першим!",
+                                            de = "✨ Sei Erster!",
+                                            en = "✨ Be first!",
+                                            he = "✨ היה הראשון!",
+                                            fr = "✨ Sois premier !",
+                                            ru = "✨ Будь первым!"
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDarkTheme) Color(0xFFFDE68A) else Color(0xFF9A3412),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = PortalText.tr(
+                                language,
+                                uk = "Знайшли халяву, пробник чи промокод? Після перевірки адміном отримаєте +50🪙 і шанс стати «Мисливцем тижня»!",
+                                de = "Gratisprobe oder Gutschein gefunden? Nach Prüfung gibt es +50🪙 und das „Jäger der Woche“-Badge!",
+                                en = "Spotted a freebie or promo code? After review you earn +50🪙 and a shot at Hunter of the Week!",
+                                he = "מצאתם מתנה או קופון? אחרי אישור תקבלו +50🪙!",
+                                fr = "Bon plan repéré ? Après validation, gagne +50🪙 !",
+                                ru = "Нашли халяву, пробник или промокод? После проверки админом получите +50🪙 и значок «Охотник недели»!"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = onOpenShareFind,
+                            modifier = Modifier.testTag("home_share_find_button")
+                        ) {
+                            Text(
+                                PortalText.tr(
+                                    language,
+                                    uk = "Поділитися →",
+                                    de = "Teilen →",
+                                    en = "Share →",
+                                    he = "שתף →",
+                                    fr = "Partager →",
+                                    ru = "Поделиться →"
+                                )
+                            )
+                        }
+                    }
                 }
             }
 

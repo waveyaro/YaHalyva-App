@@ -21,7 +21,7 @@
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="alternate" type="application/rss+xml" title="YaHalyava — RSS" href="https://yahalyva.pp.ua/rss.xml" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=panic1" />
+  <link rel="stylesheet" href="styles.css?v=share1" />
   <link rel="stylesheet" href="content-guard.css?v=wm3" />
   <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -241,7 +241,19 @@
           </div>
           <div class="deals-grid" id="dealsGrid"></div>
 
-          <!-- 10. Feedback CTA Card (Matches Android Home Prompt) -->
+          <!-- 10A. Share Your Find CTA Card -->
+          <div class="share-find-home-cta" id="homeShareFindCard">
+            <div class="share-find-text">
+              <div class="share-find-title-row">
+                <strong id="homeShareFindTitle">🎁 Поділися знахідкою!</strong>
+                <span class="weekly-hunter-pill" id="weeklyHunterPill" hidden></span>
+              </div>
+              <span id="homeShareFindSub">Знайшли халяву, пробник чи промокод? Після перевірки адміном отримаєте +15 балів і титул «Мисливець тижня»!</span>
+            </div>
+            <button class="primary-btn focusable" id="homeShareFindBtn" type="button">Поділитися →</button>
+          </div>
+
+          <!-- 10B. Feedback CTA Card (Matches Android Home Prompt) -->
           <div class="feedback-home-cta" id="homeFeedbackCard">
             <div class="feedback-home-cta-text">
               <strong id="homeFeedbackTitle">💬 Знайшли помилку чи маєте ідею?</strong>
@@ -416,11 +428,11 @@
   <script src="portal-store.js"></script>
   <script src="cloud-users.js?v=users3"></script>
   <script src="web-menu.js"></script>
-  <script src="web-admin-community.js?v=panic1"></script>
+  <script src="web-admin-community.js?v=share1"></script>
   <script src="web-admin.js"></script>
   <script src="yatech.js?v=yatech8"></script>
   <script src="content-guard.js?v=wm3"></script>
-  <script src="app.js?v=panic1"></script>
+  <script src="app.js?v=share1"></script>
   <script>
     (function () {
       function initTgMiniApp() {

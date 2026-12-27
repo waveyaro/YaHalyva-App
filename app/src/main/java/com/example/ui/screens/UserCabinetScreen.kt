@@ -171,6 +171,9 @@ fun UserCabinetScreen(
     initialAuthTab: Int = 0,
     initialAuthTabNonce: Int = 0,
     returnToFeedbackHint: Boolean = false,
+    initialSubTab: Int = 0,
+    initialSubTabNonce: Int = 0,
+    openSubmissionDialogOnLaunch: Boolean = false,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -276,6 +279,9 @@ fun UserCabinetScreen(
                     onOpenFeedback = onOpenFeedback,
                     equippedHunterBadge = equippedHunterBadge,
                     onOpenHunterQuiz = onOpenHunterQuiz,
+                    initialSubTab = initialSubTab,
+                    initialSubTabNonce = initialSubTabNonce,
+                    openSubmissionDialogOnLaunch = openSubmissionDialogOnLaunch,
                     onShowMessage = onShowMessage
                 )
             }
@@ -1088,13 +1094,26 @@ private fun UserCabinetContent(
     onOpenFeedback: () -> Unit,
     equippedHunterBadge: HunterBadgeProfile? = null,
     onOpenHunterQuiz: () -> Unit = {},
+    initialSubTab: Int = 0,
+    initialSubTabNonce: Int = 0,
+    openSubmissionDialogOnLaunch: Boolean = false,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var subTab by remember { mutableIntStateOf(0) } // 0 = Giveaways/What's New, 1 = Submit Deal, 2 = Profile, 3 = Invite Friends
+    var subTab by remember { mutableIntStateOf(initialSubTab.coerceIn(0, 3)) } // 0 = Giveaways/What's New, 1 = Submit Deal, 2 = Profile, 3 = Invite Friends
     var showSubmissionDialog by remember { mutableStateOf(false) }
     var editingSubmission by remember { mutableStateOf<UserSubmissionEntity?>(null) }
+
+    LaunchedEffect(initialSubTabNonce, initialSubTab, openSubmissionDialogOnLaunch) {
+        if (initialSubTabNonce > 0) {
+            subTab = initialSubTab.coerceIn(0, 3)
+            if (openSubmissionDialogOnLaunch && initialSubTab == 1) {
+                editingSubmission = null
+                showSubmissionDialog = true
+            }
+        }
+    }
 
     val todayEpoch = System.currentTimeMillis() / (24L * 60L * 60L * 1000L)
     val alreadyCheckedInToday = user.lastCheckInDayEpoch >= todayEpoch

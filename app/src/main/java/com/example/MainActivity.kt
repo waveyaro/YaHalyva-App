@@ -301,6 +301,9 @@ fun YaHalyavaApp(
     var returnToFeedbackAfterAuth by rememberSaveable { mutableStateOf(false) }
     var userCabinetInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var userCabinetTabNonce by rememberSaveable { mutableIntStateOf(0) }
+    var userCabinetInitialSubTab by rememberSaveable { mutableIntStateOf(0) }
+    var userCabinetSubTabNonce by rememberSaveable { mutableIntStateOf(0) }
+    var openSubmissionOnCabinetLaunch by rememberSaveable { mutableStateOf(false) }
 
     val firebaseUserFlow = remember(firebaseAuth) {
         firebaseAuth?.authStateFlow() ?: flowOf<FirebaseUser?>(null)
@@ -383,6 +386,23 @@ fun YaHalyavaApp(
     val allUsersAdmin by viewModel.allUsersForAdmin.collectAsStateWithLifecycle()
     val allAdvertisersAdmin by viewModel.allAdvertisersForAdmin.collectAsStateWithLifecycle()
     val allSubmissionsAdmin by viewModel.allSubmissionsForAdmin.collectAsStateWithLifecycle()
+    val weeklyHunter = remember(allSubmissionsAdmin) {
+        val approved = allSubmissionsAdmin.filter {
+            it.status == com.example.data.model.SubmissionStatus.APPROVED.name &&
+                it.authorName.isNotBlank()
+        }
+        if (approved.isEmpty()) {
+            null
+        } else {
+            val weekAgo = System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1000L
+            val recent = approved.filter { it.createdAt >= weekAgo }
+            val pool = recent.ifEmpty { approved }
+            pool.groupingBy { it.authorName.trim() }
+                .eachCount()
+                .maxByOrNull { it.value }
+                ?.let { it.key to it.value }
+        }
+    }
     val currentUserLocalFeedback by viewModel.currentUserLocalFeedback.collectAsStateWithLifecycle()
     val allLocalFeedbackAdmin by viewModel.allLocalFeedbackForAdmin.collectAsStateWithLifecycle()
     val lastLocalFeedbackSubmittedId by viewModel.lastLocalFeedbackSubmittedId.collectAsStateWithLifecycle()
@@ -856,6 +876,16 @@ fun YaHalyavaApp(
                             onTogglePanicMode = viewModel::togglePanicMode,
                             onNextPanicQuote = viewModel::nextPanicQuote,
                             onDisablePanicMode = viewModel::disablePanicMode,
+                            weeklyHunterName = weeklyHunter?.first,
+                            weeklyHunterCount = weeklyHunter?.second ?: 0,
+                            onOpenShareFind = {
+                                userCabinetInitialSubTab = 1
+                                userCabinetSubTabNonce += 1
+                                openSubmissionOnCabinetLaunch = true
+                                navController.navigate(Routes.USER_CABINET) {
+                                    launchSingleTop = true
+                                }
+                            },
                             selectedCategoryKey = selectedCategoryKey,
                             categoryButtons = visibleCategoryButtons,
                             searchQuery = searchQuery,
@@ -1146,8 +1176,12 @@ fun YaHalyavaApp(
                             initialAuthTab = userCabinetInitialTab,
                             initialAuthTabNonce = userCabinetTabNonce,
                             returnToFeedbackHint = returnToFeedbackAfterAuth,
+                            initialSubTab = userCabinetInitialSubTab,
+                            initialSubTabNonce = userCabinetSubTabNonce,
+                            openSubmissionDialogOnLaunch = openSubmissionOnCabinetLaunch,
                             onBack = {
                                 returnToFeedbackAfterAuth = false
+                                openSubmissionOnCabinetLaunch = false
                                 navController.popBackStack()
                             }
                         )

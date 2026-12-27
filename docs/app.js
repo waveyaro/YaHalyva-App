@@ -955,6 +955,42 @@
     b.textContent = btn;
   }
 
+  function renderHomeAdPromoBanner() {
+    const copyEl = document.getElementById("homeAdPromoCopy");
+    const priceBtn = document.getElementById("homeAdPromoPricingBtn");
+    const cabBtn = document.getElementById("homeAdPromoCabinetBtn");
+    if (!copyEl || !priceBtn || !cabBtn) return;
+    const copy = {
+      uk: [
+        "😂 ТУТ МОГЛА БУТИ ВАША РЕКЛАМА!\nАле ви ще думаєте…\nА конкуренти вже рекламуються! 🤣\nНе гальмуй — замовляй! YaHalyava",
+        "Прайс і замовлення (₴/€/$/₿) →",
+        "Кабінет"
+      ],
+      ru: [
+        "😂 ТУТ МОГЛА БЫТЬ ВАША РЕКЛАМА!\nНо вы всё ещё думаете…\nА конкуренты уже рекламируются! 🤣\nНе тормози — заказывай! YaHalyava",
+        "Расценки и заказ (₴/€/$/₿) →",
+        "Кабинет"
+      ],
+      en: [
+        "😂 YOUR AD COULD BE RIGHT HERE!\nWhile you're still thinking…\nyour competitors are already advertising! 🤣\nDon't wait — order now! YaHalyava",
+        "Ad Rates & Order ($/€/₿/₴) →",
+        "Cabinet"
+      ],
+      de: [
+        "😂 HIER KÖNNTE IHRE WERBUNG STEHEN!\nWährend Sie noch überlegen…\nwerben Ihre Konkurrenten bereits! 🤣\nNicht zögern — jetzt buchen! YaHalyava",
+        "Preise & Buchen (€/$/₿/₴) →",
+        "Konto"
+      ]
+    };
+    const [text, pricingLbl, cabLbl] = copy[state.lang] || copy.uk;
+    copyEl.textContent = text;
+    priceBtn.textContent = pricingLbl;
+    const adv = (window.YaHalyavaMenu && typeof window.YaHalyavaMenu.getCurrentAdvertiser === "function")
+      ? window.YaHalyavaMenu.getCurrentAdvertiser()
+      : null;
+    cabBtn.textContent = adv ? `🏢 ${adv.companyName}` : cabLbl;
+  }
+
   function resumeFeedbackIfPending() {
     if (state.returnToSubmit) {
       state.returnToSubmit = false;
@@ -2450,6 +2486,7 @@
     renderCategories();
     renderPanicBanner();
     renderShareFindCard();
+    renderHomeAdPromoBanner();
 
     document.getElementById("humorQuoteText").textContent = JOKES[state.jokeIdx % JOKES.length];
 
@@ -3001,6 +3038,37 @@
     if (window.YaHalyavaMenu && typeof window.YaHalyavaMenu.openFeedbackModal === "function") {
       window.YaHalyavaMenu.openFeedbackModal(buildMenuCtx());
     }
+  });
+
+  function openAdPricingFromHome() {
+    if (window.YaHalyavaMenu && typeof window.YaHalyavaMenu.openAdPricingModal === "function") {
+      window.YaHalyavaMenu.openAdPricingModal(buildMenuCtx());
+    }
+  }
+
+  function openAdvertiserCabinetFromHome() {
+    if (window.YaHalyavaMenu && typeof window.YaHalyavaMenu.openAdvertiserCabinetModal === "function") {
+      window.YaHalyavaMenu.openAdvertiserCabinetModal(buildMenuCtx());
+    }
+  }
+
+  document.getElementById("homeAdPromoPricingBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openAdPricingFromHome();
+  });
+
+  document.getElementById("homeAdPromoCabinetBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openAdvertiserCabinetFromHome();
+  });
+
+  document.getElementById("homeAdPromoBanner")?.addEventListener("click", () => {
+    openAdPricingFromHome();
+  });
+
+  document.getElementById("footerAdOrderLink")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    openAdPricingFromHome();
   });
 
   document.getElementById("openAdminBtn").addEventListener("click", () => {

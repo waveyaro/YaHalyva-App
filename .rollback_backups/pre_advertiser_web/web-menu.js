@@ -1,0 +1,932 @@
+(() => {
+  const S = () => window.YaHalyavaStore;
+  const expandedMenuKeys = {};
+  const FEEDBACK_COOLDOWN_MS = 15000;
+  let lastFeedbackSubmitAt = 0;
+
+  function fallbackHumanChallenge() {
+    const left = 3 + Math.floor(Math.random() * 14);
+    const right = 2 + Math.floor(Math.random() * 12);
+    return { prompt: `${left} + ${right} = ?`, answer: left + right };
+  }
+
+  function openModal(title, renderFn) {
+    const modal = document.getElementById("adminModal");
+    const titleEl = document.getElementById("adminModalTitle");
+    const bodyEl = document.getElementById("adminModalBody");
+    if (!modal || !titleEl || !bodyEl) return;
+    titleEl.textContent = title || "YaHalyava";
+    bodyEl.innerHTML = "";
+    renderFn(bodyEl, () => { modal.hidden = true; });
+    modal.hidden = false;
+  }
+
+  function accentClass(accent) {
+    const map = {
+      CORAL: "ad-accent-coral",
+      EMERALD: "ad-accent-emerald",
+      BLUE: "ad-accent-blue",
+      GOLD: "ad-accent-gold",
+      DARK: "ad-accent-dark"
+    };
+    return map[accent] || "ad-accent-coral";
+  }
+
+  function renderAdBannerElement(ad) {
+    const st = S();
+    const wrap = document.createElement("div");
+    wrap.className = `live-ad-card ${accentClass(ad.textAccentColor)}`;
+    const link = st.safeUrl(ad.targetUrl);
+    const height = Math.max(72, Math.min(260, Number(ad.heightDp) || 120));
+
+    if (ad.adType === "HTML_CODE" && ad.htmlCode) {
+      wrap.classList.add("is-html-ad");
+      const label = document.createElement("div");
+      label.className = "ad-micro-tag";
+      label.textContent = "РЕКЛАМА";
+      wrap.appendChild(label);
+      const frame = document.createElement("iframe");
+      frame.className = "ad-sandbox-frame";
+      frame.setAttribute("sandbox", "");
+      frame.setAttribute("referrerpolicy", "no-referrer");
+      frame.setAttribute("title", ad.title || "Реклама");
+      frame.style.height = `${height}px`;
+      frame.srcdoc = String(ad.htmlCode);
+      wrap.appendChild(frame);
+      return wrap;
+    }
+
+    if (ad.adType === "IMAGE_BANNER") {
+      const imgSrc = st.safeImageUrl(ad.imageUri, "");
+      wrap.classList.add("is-image-ad");
+      wrap.innerHTML = `
+        <div class="ad-micro-tag">РЕКЛАМА</div>
+        ${imgSrc ? `<img class="ad-banner-img" style="max-height:${height + 40}px;" src="${st.escapeHtml(imgSrc)}" alt="${st.escapeHtml(ad.title)}" referrerpolicy="no-referrer" />` : ""}
+        <div class="ad-image-caption">
+          <strong>${st.escapeHtml(ad.textHeadline || ad.title)}</strong>
+          ${link ? `<a class="claim-btn focusable" href="${st.escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${st.escapeHtml(ad.textCtaLabel || "Детальніше →")}</a>` : ""}
+        </div>
+      `;
+      return wrap;
+    }
+
+    wrap.innerHTML = `
+      <div class="live-ad-text">
+        <span class="ad-micro-tag">РЕКЛАМА • YAHALYAVA</span>
+        <strong>${st.escapeHtml(ad.textHeadline || ad.title)}</strong>
+        ${ad.textBody ? `<p>${st.escapeHtml(ad.textBody)}</p>` : ""}
+      </div>
+      ${link ? `<a class="claim-btn focusable" href="${st.escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${st.escapeHtml(ad.textCtaLabel || "Детальніше →")}</a>` : ""}
+    `;
+    return wrap;
+  }
+
+  const ADSENSE_CLIENT_ID = "ca-pub-9602366387367665";
+
+  function renderGoogleAdElement(styleKind, lang, rawCfg, slotKind) {
+    const st = S();
+    const cfg = rawCfg || (st && st.getAdConfig ? st.getAdConfig() : null);
+    if (!cfg || !cfg.googleAdsEnabled) return null;
+    const slotId = slotKind === "detail"
+      ? String(cfg.webDetailSlotId || "").trim()
+      : String(cfg.webInFeedSlotId || "").trim();
+    if (!slotId || !/^[0-9]+$/.test(slotId)) return null;
+
+    const isNative = styleKind === "native";
+    const card = document.createElement("aside");
+    card.className = "google-ad-card " + (isNative ? "is-native" : "is-banner");
+    card.setAttribute("aria-label", st.tr(lang, "Реклама Google", "Google Anzeige", "Google Ad", "Реклама Google"));
+
+    const head = document.createElement("div");
+    head.className = "google-ad-head";
+    const badge = document.createElement("span");
+    badge.className = "google-ad-label";
+    badge.textContent = st.tr(lang, "Реклама", "Anzeige", "Ad", "Реклама");
+    const brand = document.createElement("span");
+    brand.className = "google-ad-brand";
+    brand.textContent = "Google";
+    head.appendChild(badge);
+    head.appendChild(brand);
+
+    const ins = document.createElement("ins");
+    ins.className = "adsbygoogle";
+    ins.style.display = "block";
+    ins.setAttribute("data-ad-client", ADSENSE_CLIENT_ID);
+    ins.setAttribute("data-ad-slot", slotId);
+    ins.setAttribute("data-ad-format", isNative ? "fluid" : "auto");
+    ins.setAttribute("data-full-width-responsive", "true");
+
+    card.appendChild(head);
+    card.appendChild(ins);
+
+    if (typeof MutationObserver !== "undefined") {
+      try {
+        const obs = new MutationObserver(() => {
+          const status = ins.getAttribute("data-ad-status");
+          if (status === "unfilled") {
+            card.classList.add("is-unfilled");
+            obs.disconnect();
+          } else if (status === "filled") {
+            card.classList.remove("is-unfilled");
+            card.classList.add("is-filled");
+            obs.disconnect();
+          }
+        });
+        obs.observe(ins, { attributes: true, attributeFilter: ["data-ad-status"] });
+      } catch (_) {}
+    }
+
+    const pushAd = () => {
+      try {
+        if (!card.isConnected) return;
+        window.adsbygoogle = window.adsbygoogle || [];
+        window.adsbygoogle.push({});
+      } catch (_) {
+        card.classList.add("is-unfilled");
+      }
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(pushAd);
+    } else {
+      setTimeout(pushAd, 50);
+    }
+
+    setTimeout(() => {
+      const status = ins.getAttribute("data-ad-status");
+      const h = ins.offsetHeight || 0;
+      if (status === "unfilled" || (!status && h < 12)) {
+        card.classList.add("is-unfilled");
+      }
+    }, 4500);
+
+    return card;
+  }
+
+  function openMenuInfoModal(item, lang) {
+    const st = S();
+    openModal(item.title || "Інформація", (body, close) => {
+      const img = st.safeImageUrl(item.imageUri, "");
+      const link = st.safeUrl(item.actionValue);
+      body.innerHTML = `
+        ${img ? `<div class="menu-info-hero"><img src="${st.escapeHtml(img)}" alt="${st.escapeHtml(item.title)}" referrerpolicy="no-referrer" /></div>` : ""}
+        <div class="menu-info-head">
+          <span class="menu-info-emoji">${st.escapeHtml(st.menuIconEmoji(item.iconKey))}</span>
+          <div>
+            <h3 style="margin:0;">${st.escapeHtml(item.title)}</h3>
+            ${item.subtitle ? `<p style="margin:4px 0 0;color:var(--text-muted);font-size:0.9em;">${st.escapeHtml(item.subtitle)}</p>` : ""}
+          </div>
+        </div>
+        ${item.bodyText ? `<pre class="modal-description">${st.escapeHtml(item.bodyText)}</pre>` : ""}
+        <div class="modal-actions">
+          ${link ? `<a class="primary-btn focusable" href="${st.escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${st.escapeHtml(item.ctaLabel || st.tr(lang, "Перейти ↗", "Öffnen ↗", "Open ↗", "Перейти ↗"))}</a>` : ""}
+          <button class="secondary-btn focusable" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+        </div>
+        <div class="ad-slot-stack" data-menu-info-ad="1"></div>
+      `;
+      body.querySelector("[data-close-m]").onclick = close;
+      const infoAdSlot = body.querySelector("[data-menu-info-ad]");
+      if (infoAdSlot) {
+        const gAd = renderGoogleAdElement("banner", lang, null, "detail");
+        if (gAd) infoAdSlot.appendChild(gAd);
+      }
+    });
+  }
+
+  function openFeedbackModal(ctx) {
+    const st = S();
+    const lang = ctx.lang;
+    const rawUser = ctx.state.currentUser;
+    const listedUser = rawUser && Array.isArray(ctx.state.usersList)
+      ? ctx.state.usersList.find((item) => String(item.id) === String(rawUser.id))
+      : null;
+    const u = listedUser || rawUser;
+
+    openModal(st.tr(lang, "Повідомити про помилку / Ідея", "Feedback & Ideen", "Report a Bug / Idea", "Сообщить об ошибке / Идея"), (body, close) => {
+      if (!u) {
+        body.innerHTML = `
+          <div class="feedback-auth-gate">
+            <strong>🔒 ${st.escapeHtml(st.tr(lang,
+              "Потрібна реєстрація або вхід",
+              "Registrierung oder Anmeldung erforderlich",
+              "Sign in or register required",
+              "Нужна регистрация или вход"
+            ))}</strong>
+            <p>${st.escapeHtml(st.tr(lang,
+              "Щоб захистити форму від ботів і спаму, надсилати повідомлення можуть лише зареєстровані користувачі (за Email або номером телефону). Після входу форма відкриється автоматично.",
+              "Um Spam und Bots zu verhindern, können nur registrierte Nutzer (per E-Mail oder Telefon) schreiben.",
+              "To prevent bots and spam, only registered users (via Email or phone number) can send feedback.",
+              "Чтобы защитить форму от ботов и спама, писать могут только зарегистрированные пользователи (по Email или номеру телефона). После входа форма откроется автоматически."
+            ))}</p>
+            <div class="feedback-auth-actions">
+              <button class="primary-btn focusable" id="fbGoRegisterBtn" type="button">${st.escapeHtml(st.tr(lang,
+                "Зареєструватися (Email / телефон)",
+                "Registrieren (E-Mail / Telefon)",
+                "Register (Email / Phone)",
+                "Зарегистрироваться (Email / телефон)"
+              ))}</button>
+              <button class="secondary-btn focusable" id="fbGoLoginBtn" type="button">${st.escapeHtml(st.tr(lang,
+                "Увійти",
+                "Anmelden",
+                "Sign in",
+                "Войти"
+              ))}</button>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Скасувати", "Abbrechen", "Cancel", "Отмена")}</button>
+          </div>
+        `;
+        body.querySelector("[data-close-m]").onclick = close;
+        body.querySelector("#fbGoRegisterBtn").onclick = () => {
+          close();
+          if (typeof ctx.openUserAuthForFeedback === "function") {
+            ctx.openUserAuthForFeedback("register");
+          } else {
+            ctx.state.userAuthTab = "register";
+            ctx.state.nav = "user";
+            ctx.render({ refreshUser: true, refreshAdmin: false });
+          }
+        };
+        body.querySelector("#fbGoLoginBtn").onclick = () => {
+          close();
+          if (typeof ctx.openUserAuthForFeedback === "function") {
+            ctx.openUserAuthForFeedback("login");
+          } else {
+            ctx.state.userAuthTab = "login";
+            ctx.state.nav = "user";
+            ctx.render({ refreshUser: true, refreshAdmin: false });
+          }
+        };
+        return;
+      }
+
+      if (u.isActive === false) {
+        body.innerHTML = `
+          <div class="feedback-auth-gate">
+            <strong>⛔ ${st.escapeHtml(st.tr(lang,
+              "Акаунт заблоковано",
+              "Konto gesperrt",
+              "Account blocked",
+              "Аккаунт заблокирован"
+            ))}</strong>
+            <p>${st.escapeHtml(st.tr(lang,
+              "Надсилання звернень тимчасово обмежено для цього акаунту.",
+              "Das Senden von Feedback ist für dieses Konto derzeit gesperrt.",
+              "Submitting feedback is currently disabled for this account.",
+              "Отправка обращений временно ограничена для этого аккаунта."
+            ))}</p>
+          </div>
+          <div class="modal-actions">
+            <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+          </div>
+        `;
+        body.querySelector("[data-close-m]").onclick = close;
+        return;
+      }
+
+      const makeChallenge = () => (typeof ctx.generateHumanChallenge === "function" ? ctx.generateHumanChallenge() : fallbackHumanChallenge());
+      let challenge = makeChallenge();
+      const authorContact = [u.email, u.phone].filter(Boolean).join(" • ");
+      const authChannel = (u.email && u.phone) ? "EMAIL_PHONE" : (u.phone ? "PHONE" : "EMAIL");
+      const channelBadge = authChannel === "EMAIL_PHONE"
+        ? "Email / Тел"
+        : (authChannel === "PHONE" ? st.tr(lang, "Телефон", "Telefon", "Phone", "Телефон") : "Email");
+      const recent = (st.local.feedbackItems || [])
+        .filter((f) => f.authorUserId != null && String(f.authorUserId) === String(u.id))
+        .slice(0, 5);
+
+      body.innerHTML = `
+        <p style="margin:0;color:var(--text-muted);font-size:0.86em;">
+          ${st.escapeHtml(st.tr(lang,
+            "Звернення збережеться в цьому браузері та з'явиться в Адмін-панелі у вкладці «Відгуки».",
+            "Nachrichten werden in diesem Browser gespeichert und erscheinen im Admin-Tab «Feedback».",
+            "Your message is saved in this browser and appears in the Admin panel's Feedback tab.",
+            "Обращение сохранится в этом браузере и появится в Админ-панели во вкладке «Отзывы»."
+          ))}
+        </p>
+        <div class="feedback-author-bar">
+          <div>
+            <strong>👤 ${st.escapeHtml(u.fullName || authorContact || "Користувач")}</strong>
+            ${authorContact ? `<div><span>${st.escapeHtml(authorContact)}</span></div>` : ""}
+          </div>
+          <span class="device-pill">${st.escapeHtml(channelBadge)}</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="fbType">${st.tr(lang, "Тип", "Typ", "Type", "Тип")}</label>
+            <select id="fbType">
+              <option value="IDEA">💡 ${st.tr(lang, "Ідея / Пропозиція", "Idee", "Idea", "Идея / Предложение")}</option>
+              <option value="BUG">🐞 ${st.tr(lang, "Помилка / Баг", "Fehler", "Bug", "Ошибка / Баг")}</option>
+              <option value="PARTNER">🤝 ${st.tr(lang, "Співпраця", "Partner", "Partnership", "Сотрудничество")}</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="fbTitle">${st.tr(lang, "Заголовок (необов'язково)", "Betreff (optional)", "Title (optional)", "Заголовок (необязательно)")}</label>
+            <input id="fbTitle" type="text" maxlength="120" placeholder="${st.escapeHtml(st.tr(lang, "Коротко про суть...", "Kurz zusammengefasst...", "Short summary...", "Коротко о сути..."))}" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="fbMsg">${st.tr(lang, "Повідомлення (від 10 символів)", "Nachricht (mind. 10 Zeichen)", "Message (min 10 chars)", "Сообщение (от 10 символов)")}</label>
+          <textarea id="fbMsg" rows="4" maxlength="1500" placeholder="${st.escapeHtml(st.tr(lang, "Опишіть ідею або проблему...", "Beschreiben Sie...", "Describe your idea or issue...", "Опишите идею или проблему..."))}"></textarea>
+        </div>
+        <div class="hp-trap" aria-hidden="true">
+          <label for="fbWebsiteHp">Website</label>
+          <input id="fbWebsiteHp" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+        <div class="human-check-box">
+          <div class="human-check-head">
+            <strong>🛡️ ${st.escapeHtml(st.tr(lang, "Перевірка: ви людина?", "Sicherheitsfrage", "Human check", "Проверка: вы человек?"))}</strong>
+          </div>
+          <p class="human-check-hint">${st.escapeHtml(st.tr(lang, "Розв'яжіть простий приклад для захисту від ботів:", "Lösen Sie die Aufgabe gegen Bots:", "Solve the quick math check to block bots:", "Решите простой пример для защиты от ботов:"))}</p>
+          <div class="human-check-row">
+            <span class="human-check-q" id="fbCaptchaQ">${st.escapeHtml(challenge.prompt)}</span>
+            <input class="human-check-input" id="fbCaptchaInput" type="text" inputmode="numeric" autocomplete="off" placeholder="${st.escapeHtml(st.tr(lang, "Відповідь", "Antwort", "Answer", "Ответ"))}" />
+            <button class="human-check-refresh focusable" id="fbCaptchaRefresh" type="button" aria-label="${st.escapeHtml(st.tr(lang, "Оновити приклад", "Neue Aufgabe", "Refresh question", "Обновить пример"))}">↻</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="primary-btn" id="fbSendBtn" type="button">${st.tr(lang, "Надіслати", "Senden", "Send", "Отправить")}</button>
+          <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Скасувати", "Abbrechen", "Cancel", "Отмена")}</button>
+        </div>
+        ${recent.length ? `
+          <div class="menu-sub-divider"></div>
+          <strong style="font-size:0.9em;">${st.tr(lang, "Ваші останні звернення", "Ihre letzten Meldungen", "Your recent submissions", "Ваши последние обращения")} (${recent.length})</strong>
+          <div class="stack-sm">
+            ${recent.map((f) => `
+              <div class="tool-result-item">
+                <div class="tool-result-top">
+                  <strong>${st.escapeHtml(f.type === "BUG" ? "🐞" : (f.type === "PARTNER" ? "🤝" : "💡"))} ${st.escapeHtml(f.title || f.author || "Користувач")}</strong>
+                  <span class="status-pill st-${st.escapeHtml((f.status || "NEW").toLowerCase())}">${st.escapeHtml(f.status || "NEW")}</span>
+                </div>
+                <span style="font-size:0.86em;">${st.escapeHtml(f.message)}</span>
+                ${f.adminReply ? `<div class="reply-box"><strong>Адмін:</strong> ${st.escapeHtml(f.adminReply)}</div>` : ""}
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+      `;
+      body.querySelector("[data-close-m]").onclick = close;
+      const refreshChallenge = () => {
+        challenge = makeChallenge();
+        const qEl = body.querySelector("#fbCaptchaQ");
+        const inEl = body.querySelector("#fbCaptchaInput");
+        if (qEl) qEl.textContent = challenge.prompt;
+        if (inEl) inEl.value = "";
+      };
+      body.querySelector("#fbCaptchaRefresh").onclick = refreshChallenge;
+
+      body.querySelector("#fbSendBtn").onclick = () => {
+        const hpVal = body.querySelector("#fbWebsiteHp").value.trim();
+        if (hpVal) {
+          close();
+          return;
+        }
+        const now = Date.now();
+        const waitMs = FEEDBACK_COOLDOWN_MS - (now - lastFeedbackSubmitAt);
+        if (waitMs > 0) {
+          const secs = Math.ceil(waitMs / 1000);
+          ctx.showToast(st.tr(lang,
+            `Зачекайте ${secs} сек. перед наступним зверненням`,
+            `Bitte warten Sie ${secs} Sek.`,
+            `Please wait ${secs}s before sending again`,
+            `Подождите ${secs} сек. перед следующим обращением`
+          ));
+          return;
+        }
+        const freshListed = Array.isArray(ctx.state.usersList)
+          ? ctx.state.usersList.find((item) => String(item.id) === String(u.id))
+          : null;
+        if ((freshListed && freshListed.isActive === false) || u.isActive === false) {
+          ctx.showToast(st.tr(lang, "Акаунт заблоковано", "Konto gesperrt", "Account blocked", "Аккаунт заблокирован"));
+          close();
+          return;
+        }
+        const title = body.querySelector("#fbTitle").value.trim();
+        const msg = body.querySelector("#fbMsg").value.trim();
+        if (title.length > 120) {
+          ctx.showToast(st.tr(lang, "Заголовок занадто довгий (до 120 символів)", "Betreff zu lang (max. 120)", "Title too long (max 120)", "Заголовок слишком длинный (до 120 символов)"));
+          return;
+        }
+        if (msg.length < 10) {
+          ctx.showToast(st.tr(lang, "Напишіть щонайменше 10 символів", "Mindestens 10 Zeichen eingeben", "Please write at least 10 characters", "Напишите минимум 10 символов"));
+          return;
+        }
+        if (msg.length > 1500) {
+          ctx.showToast(st.tr(lang, "Повідомлення занадто довге (до 1500 символів)", "Nachricht zu lang (max. 1500)", "Message too long (max 1500)", "Сообщение слишком длинное (до 1500 символов)"));
+          return;
+        }
+        const rawAns = body.querySelector("#fbCaptchaInput").value.trim();
+        if (!/^-?\d+$/.test(rawAns) || Number(rawAns) !== challenge.answer) {
+          refreshChallenge();
+          body.querySelector("#fbCaptchaInput").focus();
+          ctx.showToast(st.tr(lang, "Невірна відповідь перевірки — спробуйте ще раз", "Falsche Antwort — bitte erneut versuchen", "Incorrect verification answer — try again", "Неверный ответ проверки — попробуйте ещё раз"));
+          return;
+        }
+        const rawType = body.querySelector("#fbType").value;
+        const safeType = (rawType === "BUG" || rawType === "PARTNER" || rawType === "IDEA") ? rawType : "IDEA";
+        st.upsertInLocal("feedbackItems", "id", {
+          id: st.makeId("fb"),
+          authorUserId: u.id,
+          author: u.fullName || u.email || u.phone || "Користувач",
+          authorContact,
+          authChannel,
+          type: safeType,
+          title,
+          message: msg,
+          status: "NEW",
+          adminReply: "",
+          createdAt: now
+        });
+        lastFeedbackSubmitAt = now;
+        ctx.showToast(st.tr(lang, "Дякуємо! Звернення збережено.", "Danke! Gesendet.", "Thank you! Submitted.", "Спасибо! Обращение сохранено."));
+        close();
+        ctx.render({ refreshUser: false, refreshAdmin: true });
+      };
+    });
+  }
+
+  function openAdPricingModal(ctx) {
+    const st = S();
+    const lang = ctx.lang;
+    let selectedCurrency = "UAH";
+    openModal(st.tr(lang, "Замовити рекламу на YaHalyava", "Werbung buchen", "Order Advertising", "Заказать рекламу на YaHalyava"), (body, close) => {
+      function draw() {
+        const plans = st.getPricingPlans().filter((p) => p.isActive !== false);
+        const u = ctx.state.currentUser;
+        body.innerHTML = `
+          <div class="tool-chip-row">
+            ${st.AD_CURRENCIES.map((c) => `
+              <button class="cat-chip ${selectedCurrency === c.code ? "is-active" : ""}" data-cur="${st.escapeHtml(c.code)}" type="button">${st.escapeHtml(c.label)}</button>
+            `).join("")}
+          </div>
+          <div class="stack-sm">
+            ${plans.map((p) => {
+              const rawPrice = selectedCurrency === "EUR" ? p.priceEur : (selectedCurrency === "USD" ? p.priceUsd : (selectedCurrency === "BTC" ? p.priceBtc : p.priceUah));
+              return `
+                <div class="tool-result-item">
+                  <div class="tool-result-top">
+                    <strong>${st.escapeHtml(p.title)}</strong>
+                    <span class="price-tag">${st.escapeHtml(st.formatCurrencyAmount(selectedCurrency, rawPrice))}</span>
+                  </div>
+                  <span style="font-size:0.84em;color:var(--text-muted);">${st.escapeHtml(p.description || "")}</span>
+                  <span style="font-size:0.78em;color:var(--emerald);font-weight:700;">${st.escapeHtml(st.labelFromList(st.AD_SLOTS, p.slot, lang))} • ${st.escapeHtml(String(p.durationValue || ""))} ${st.escapeHtml(st.labelFromList(st.AD_DURATION_UNITS, p.durationUnit, lang))}</span>
+                </div>
+              `;
+            }).join("") || `<p style="color:var(--text-muted);">${st.tr(lang, "Тарифи ще не додані в Адмін-панелі.", "Noch keine Tarife.", "No pricing plans yet.", "Тарифы ещё не добавлены в Админ-панели.")}</p>`}
+          </div>
+          <div class="menu-sub-divider"></div>
+          <h4 style="margin:0;">${st.tr(lang, "Подати заявку на розміщення", "Anfrage senden", "Submit Ad Request", "Подать заявку на размещение")}</h4>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="ordPlan">${st.tr(lang, "Тариф", "Tarif", "Plan", "Тариф")}</label>
+              <select id="ordPlan">
+                ${plans.map((p) => `<option value="${st.escapeHtml(p.id)}">${st.escapeHtml(p.title)}</option>`).join("") || `<option value="custom">${st.tr(lang, "Індивідуальний", "Individuell", "Custom", "Индивидуальный")}</option>`}
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="ordCompany">${st.tr(lang, "Компанія / Ім'я", "Firma / Name", "Company / Name", "Компания / Имя")}</label>
+              <input id="ordCompany" type="text" value="${st.escapeHtml(u ? (u.fullName || "") : "")}" />
+            </div>
+            <div class="form-field">
+              <label for="ordEmail">Email / Телефон / Telegram</label>
+              <input id="ordEmail" type="text" value="${st.escapeHtml(u ? (u.email || u.phone || "") : "")}" />
+            </div>
+            <div class="form-field">
+              <label for="ordTitle">${st.tr(lang, "Заголовок реклами", "Anzeigentitel", "Ad headline", "Заголовок рекламы")}</label>
+              <input id="ordTitle" type="text" />
+            </div>
+            <div class="form-field">
+              <label for="ordUrl">${st.tr(lang, "Посилання (https://...)", "Link (https://...)", "Target URL", "Ссылка (https://...)")}</label>
+              <input id="ordUrl" type="url" placeholder="https://..." />
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="ordBody">${st.tr(lang, "Текст оголошення", "Text", "Ad text", "Текст объявления")}</label>
+            <textarea id="ordBody" rows="2"></textarea>
+          </div>
+          <div class="modal-actions">
+            <button class="primary-btn" id="ordSubmitBtn" type="button">${st.tr(lang, "Відправити заявку", "Absenden", "Submit Order", "Отправить заявку")}</button>
+            <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+          </div>
+        `;
+        body.querySelectorAll("[data-cur]").forEach((b) => {
+          b.onclick = () => { selectedCurrency = b.dataset.cur; draw(); };
+        });
+        body.querySelector("[data-close-m]").onclick = close;
+        body.querySelector("#ordSubmitBtn").onclick = () => {
+          const company = body.querySelector("#ordCompany").value.trim();
+          const title = body.querySelector("#ordTitle").value.trim();
+          if (!company || !title) {
+            ctx.showToast(st.tr(lang, "Вкажіть компанію та заголовок", "Bitte Firma & Titel eingeben", "Enter company and headline", "Укажите компанию и заголовок"));
+            return;
+          }
+          const planId = body.querySelector("#ordPlan").value;
+          const plan = plans.find((p) => p.id === planId) || plans[0] || { title: "Custom", slot: "FEED_INLINE", durationValue: 24, durationUnit: "HOURS", priceUah: "0", priceEur: "0", priceUsd: "0", priceBtc: "0" };
+          const price = selectedCurrency === "EUR" ? plan.priceEur : (selectedCurrency === "USD" ? plan.priceUsd : (selectedCurrency === "BTC" ? plan.priceBtc : plan.priceUah));
+          st.upsertInLocal("adOrders", "id", {
+            id: st.makeId("ord"),
+            companyName: company,
+            advertiserEmail: body.querySelector("#ordEmail").value.trim(),
+            planTitle: plan.title,
+            slot: plan.slot || "FEED_INLINE",
+            adTitle: title,
+            adTextHeadline: title,
+            adTextBody: body.querySelector("#ordBody").value.trim(),
+            targetUrl: st.safeUrl(body.querySelector("#ordUrl").value),
+            currency: selectedCurrency,
+            quotedPrice: String(price || "0"),
+            durationValue: Number(plan.durationValue) || 24,
+            durationUnit: plan.durationUnit || "HOURS",
+            status: "PENDING",
+            createdAt: Date.now()
+          });
+          ctx.showToast(st.tr(lang, "Заявку надіслано на модерацію!", "Anfrage gesendet!", "Order sent for review!", "Заявка отправлена на модерацию!"));
+          close();
+          ctx.render({ refreshUser: false, refreshAdmin: true });
+        };
+      }
+      draw();
+    });
+  }
+
+  function openGiveawaysModal(ctx) {
+    const st = S();
+    const lang = ctx.lang;
+    openModal(st.tr(lang, "Активні розіграші YaHalyava", "Aktive Gewinnspiele", "Active Giveaways", "Активные розыгрыши"), (body, close) => {
+      function draw() {
+        const list = st.getGiveaways().filter((g) => g.isActive !== false);
+        const u = ctx.state.currentUser;
+        body.innerHTML = `
+          <div class="stack-sm">
+            ${list.map((g) => {
+              const key = g.syncKey || g.id;
+              const entries = (st.local.giveawayEntries || []).filter((e) => e.giveawayKey === key);
+              const joined = Boolean(u && entries.some((e) =>
+                (e.userId != null && u.id != null && String(e.userId) === String(u.id)) ||
+                (u.email && e.userEmail && e.userEmail.toLowerCase() === u.email.toLowerCase()) ||
+                (!u.email && u.phone && e.contactInfo && e.contactInfo === u.phone)
+              ));
+              return `
+                <div class="tool-result-item">
+                  <div class="tool-result-top">
+                    <strong>${st.escapeHtml(g.emoji || "🎁")} ${st.escapeHtml(g.title)}</strong>
+                    <span class="device-pill">${entries.length} ${st.tr(lang, "учасн.", "Teiln.", "entries", "участн.")}</span>
+                  </div>
+                  <p style="margin:0;font-size:0.86em;color:var(--text-muted);">${st.escapeHtml(g.prizeDescription || "")}</p>
+                  <span style="font-size:0.78em;color:var(--emerald);font-weight:700;">
+                    ${g.drawDateLabel ? st.escapeHtml(g.drawDateLabel) : st.tr(lang, "Актуально", "Aktiv", "Active", "Актуально")}
+                    ${Number(g.minPointsRequired) > 0 ? ` • від ${Number(g.minPointsRequired)} балів` : ""}
+                  </span>
+                  ${g.winnerName ? `<div class="reply-box">🏆 ${st.tr(lang, "Переможець", "Gewinner", "Winner", "Победитель")}: <strong>${st.escapeHtml(g.winnerName)}</strong></div>` : ""}
+                  <div>
+                    <button class="${joined ? "secondary-btn" : "primary-btn"}" data-join-gw="${st.escapeHtml(key)}" type="button" ${joined ? "disabled" : ""}>
+                      ${joined ? "✓ Ви вже берете участь" : st.tr(lang, "Взяти участь", "Teilnehmen", "Enter Giveaway", "Участвовать")}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join("") || `<p style="color:var(--text-muted);">${st.tr(lang, "Поки що немає активних розіграшів. Їх можна створити в Адмінці → Люди й бізнес → Розіграші.", "Noch keine Gewinnspiele.", "No active giveaways yet.", "Пока нет активных розыгрышей.")}</p>`}
+          </div>
+          <div class="modal-actions">
+            <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+          </div>
+        `;
+        body.querySelector("[data-close-m]").onclick = close;
+        body.querySelectorAll("[data-join-gw]").forEach((b) => {
+          b.onclick = () => {
+            if (!ctx.state.currentUser) {
+              close();
+              ctx.state.nav = "user";
+              ctx.showToast(st.tr(lang, "Увійдіть у кабінет користувача для участі", "Bitte zuerst anmelden", "Sign in to enter", "Войдите в кабинет пользователя для участия"));
+              ctx.render();
+              return;
+            }
+            const gKey = b.dataset.joinGw;
+            const gw = list.find((x) => (x.syncKey || x.id) === gKey);
+            const pts = Number(ctx.state.currentUser.bonusPoints) || 0;
+            if (gw && Number(gw.minPointsRequired) > pts) {
+              ctx.showToast(`Потрібно мінімум ${gw.minPointsRequired} балів`);
+              return;
+            }
+            st.upsertInLocal("giveawayEntries", "id", {
+              id: st.makeId("gwe"),
+              giveawayKey: gKey,
+              userId: ctx.state.currentUser.id || "",
+              userEmail: ctx.state.currentUser.email || "",
+              userName: ctx.state.currentUser.fullName || ctx.state.currentUser.phone || "Учасник",
+              contactInfo: ctx.state.currentUser.phone || ctx.state.currentUser.email || "",
+              createdAt: Date.now()
+            });
+            ctx.showToast(st.tr(lang, "Заявку на участь прийнято!", "Teilnahme bestätigt!", "You're entered!", "Вы участвуете в розыгрыше!"));
+            draw();
+          };
+        });
+      }
+      draw();
+    });
+  }
+
+  function openHunterQuizModal(ctx) {
+    const st = S();
+    const lang = ctx.lang;
+    const questions = [
+      { q: "Що ти робиш, коли бачиш безкоштовний пробник кави?", a: ["Беру два — собі й другу", "Читаю склад і відгуки", "Одразу ділюся в чаті"] },
+      { q: "Твоя улюблена категорія на YaHalyava?", a: ["Промокоди та знижки", "Розіграші призів", "Тест-драйв новинок"] },
+      { q: "Як часто ти перевіряєш нові акції?", a: ["Щоранку з кавою", "Коли щось купую", "Завжди з увімкненими сповіщеннями"] }
+    ];
+    const titles = [
+      "Sparfuchs • Козацький Снайпер Промокодів",
+      "Gratis-Meister • Агент Безкоштовної Кави",
+      "Test-König • Король Тест-Драйвів DE/UA",
+      "Rabatt-Jäger • Магістр Розпродажів"
+    ];
+    let step = 0;
+    let score = 0;
+    openModal(st.tr(lang, "🇩🇪 Тест мисливця за шарою", "🇩🇪 Schnäppchenjäger-Quiz", "🇩🇪 Deal Hunter Quiz", "🇩🇪 Тест охотника за халявой"), (body, close) => {
+      function draw() {
+        if (step >= questions.length) {
+          const badge = titles[score % titles.length];
+          body.innerHTML = `
+            <div style="text-align:center;padding:12px 0;">
+              <div style="font-size:2.6em;">🏆</div>
+              <h3 style="margin:8px 0 4px;">${st.escapeHtml(badge)}</h3>
+              <p style="color:var(--text-muted);margin:0;">${st.tr(lang, "Титул присвоєно! Проходь тест у кабінеті, щоб збирати бонусні бали.", "Titel vergeben!", "Badge earned!", "Титул присвоен!")}</p>
+            </div>
+            <div class="modal-actions" style="justify-content:center;">
+              <button class="primary-btn" id="quizSaveBtn" type="button">${st.tr(lang, "Забрати титул (+15 балів)", "Speichern (+15 Pkt)", "Claim Badge (+15 pts)", "Забрать титул (+15 баллов)")}</button>
+              <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+            </div>
+          `;
+          body.querySelector("[data-close-m]").onclick = close;
+          body.querySelector("#quizSaveBtn").onclick = () => {
+            if (ctx.state.currentUser) {
+              ctx.awardQuizBadge(badge);
+            } else {
+              ctx.showToast(`Твій титул: ${badge}!`);
+            }
+            close();
+          };
+          return;
+        }
+        const cur = questions[step];
+        body.innerHTML = `
+          <div style="font-size:0.8em;color:var(--emerald);font-weight:800;">Питання ${step + 1} / ${questions.length}</div>
+          <h3 style="margin:0;">${st.escapeHtml(cur.q)}</h3>
+          <div class="stack-sm">
+            ${cur.a.map((opt, idx) => `<button class="menu-list-btn" data-ans="${idx}" type="button">${st.escapeHtml(opt)}</button>`).join("")}
+          </div>
+        `;
+        body.querySelectorAll("[data-ans]").forEach((b) => {
+          b.onclick = () => {
+            score += Number(b.dataset.ans) + step;
+            step += 1;
+            draw();
+          };
+        });
+      }
+      draw();
+    });
+  }
+
+  function renderMenu(ctx) {
+    const container = document.getElementById("webMenuContainer");
+    if (!container) return;
+    const st = S();
+    const lang = ctx.lang;
+    const u = ctx.state.currentUser;
+    const catButtons = st.getCategoryButtons().filter((c) => c.isVisible !== false);
+    const allMenu = st.getMenuItems().filter((m) => m.isVisible !== false && m.isPublished !== false);
+    const topItems = allMenu.filter((m) => !m.parentKey);
+    const childrenMap = {};
+    allMenu.filter((m) => m.parentKey).forEach((m) => {
+      if (!childrenMap[m.parentKey]) childrenMap[m.parentKey] = [];
+      childrenMap[m.parentKey].push(m);
+    });
+    const socials = st.getSocialChannels().filter((s) => s.isVisible !== false);
+    const activeGiveaways = st.getGiveaways().filter((g) => g.isActive !== false);
+
+    function catDisplayLabel(cb) {
+      const base = (cb.customLabel || "").trim() || ctx.getBuiltInCategoryLabel(cb.categoryKey) || cb.categoryKey;
+      return cb.emoji ? `${cb.emoji} ${base}` : base;
+    }
+
+    function executeMenuItem(item) {
+      const hasRich = Boolean(item.imageUri || item.bodyText || item.actionType === "INFO_PAGE");
+      if (item.actionType === "SUBMENU_GROUP") {
+        const k = item.syncKey || item.id;
+        expandedMenuKeys[k] = expandedMenuKeys[k] === false;
+        renderMenu(ctx);
+        return;
+      }
+      if (hasRich && item.actionType !== "EXTERNAL_URL") {
+        openMenuInfoModal(item, lang);
+        return;
+      }
+      if (item.actionType === "CATEGORY_FILTER" && item.actionValue) {
+        ctx.selectCategory(item.actionValue);
+        return;
+      }
+      if (item.actionType === "SEARCH_QUERY") {
+        ctx.applySearch(item.actionValue || "");
+        return;
+      }
+      if (item.actionType === "EXTERNAL_URL") {
+        const url = st.safeUrl(item.actionValue);
+        if (url) window.open(url, "_blank", "noopener,noreferrer");
+        else openMenuInfoModal(item, lang);
+        return;
+      }
+      openMenuInfoModal(item, lang);
+    }
+
+    container.innerHTML = `
+      <div class="install-card menu-sheet-card">
+        <div class="menu-sheet-header">
+          <div class="install-hero">
+            <img src="icon.svg" alt="YaHalyava" class="brand-logo-lg" />
+            <div>
+              <h2 style="margin:0;">${st.tr(lang, "Меню та категорії", "Menü & Kategorien", "Menu & Categories", "Меню и категории")}</h2>
+              <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.9em;">${st.tr(lang, "Розділи, підменю, сервіси та швидкий перехід", "Bereiche, Untermenüs & Schnellzugriff", "Sections, submenus & quick actions", "Разделы, подменю, сервисы и быстрый переход")}</p>
+            </div>
+          </div>
+          <button class="secondary-btn focusable" id="wmOpenAdminBtn" type="button">🛡️ ${st.tr(lang, "Адмінка", "Admin", "Admin", "Админка")}</button>
+        </div>
+
+        <div class="menu-block">
+          <div class="menu-block-label">${st.tr(lang, "Кнопки категорій", "Kategorien", "Categories", "Кнопки категорий")}</div>
+          <div class="tool-chip-row">
+            ${catButtons.map((cb) => `
+              <button class="cat-chip focusable ${ctx.state.category === cb.categoryKey ? "is-active" : ""}" data-wm-cat="${st.escapeHtml(cb.categoryKey)}" type="button">
+                ${st.escapeHtml(catDisplayLabel(cb))}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="menu-block">
+          <div class="menu-block-label">${st.tr(lang, "Розділи та підменю", "Menüpunkte", "Menu Sections", "Разделы и подменю")}</div>
+          <div class="stack-sm">
+            ${topItems.map((item) => {
+              const key = item.syncKey || item.id;
+              const kids = childrenMap[key] || [];
+              const isExpanded = expandedMenuKeys[key] !== false;
+              return `
+                <div class="menu-group-card">
+                  <button class="menu-list-btn focusable" data-wm-item="${st.escapeHtml(key)}" type="button">
+                    <span class="menu-row-ico">${st.escapeHtml(st.menuIconEmoji(item.iconKey))}</span>
+                    <span class="menu-row-text">
+                      <strong>${st.escapeHtml(item.title)}</strong>
+                      ${item.subtitle ? `<small>${st.escapeHtml(item.subtitle)}</small>` : ""}
+                    </span>
+                    <span class="menu-row-arrow">${item.actionType === "SUBMENU_GROUP" ? (isExpanded ? "▾" : "▸") : "›"}</span>
+                  </button>
+                  ${kids.length && isExpanded ? `
+                    <div class="menu-children-list">
+                      ${kids.map((ch) => `
+                        <button class="menu-child-btn focusable" data-wm-item="${st.escapeHtml(ch.syncKey || ch.id)}" type="button">
+                          <span>${st.escapeHtml(st.menuIconEmoji(ch.iconKey))}</span>
+                          <span class="menu-row-text">
+                            <strong>${st.escapeHtml(ch.title)}</strong>
+                            ${ch.subtitle ? `<small>${st.escapeHtml(ch.subtitle)}</small>` : ""}
+                          </span>
+                          <span class="menu-row-arrow">›</span>
+                        </button>
+                      `).join("")}
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("") || `<div class="empty-inline-hint">${st.tr(lang, "Пункти меню можна додати в Адмін-панелі → Меню.", "Menüpunkte im Admin-Bereich hinzufügen.", "Add menu items in Admin → Menu.", "Пункты меню можно добавить в Админ-панели → Меню.")}</div>`}
+          </div>
+        </div>
+
+        <div class="menu-block">
+          <div class="menu-block-label">${st.tr(lang, "Сервіси порталу", "Portal-Funktionen", "Portal Services", "Сервисы портала")}</div>
+          <div class="menu-actions-grid">
+            <button class="menu-action-tile tile-coral focusable" id="wmUserBtn" type="button">
+              <span class="tile-ico">🎁</span>
+              <span>
+                <strong>${st.tr(lang, "Кабінет користувача", "Benutzerkonto", "User Cabinet", "Кабинет пользователя")}</strong>
+                <small>${st.escapeHtml(u ? `${u.fullName} • ${u.bonusPoints || 0} балів` : st.tr(lang, "Вхід, бонусні бали та свої акції", "Login, Punkte & Deals", "Sign in, points & submissions", "Вход, бонусы и свои акции"))}</small>
+              </span>
+            </button>
+
+            <button class="menu-action-tile tile-gold focusable" id="wmGiveawaysBtn" type="button">
+              <span class="tile-ico">🏆</span>
+              <span>
+                <strong>${st.tr(lang, "Розіграші подарунків", "Gewinnspiele", "Giveaways", "Розыгрыши подарков")} (${activeGiveaways.length})</strong>
+                <small>${st.tr(lang, "Бери участь у розіграшах за бонусні бали", "An Gewinnspielen teilnehmen", "Enter active prize draws", "Участвуй в розыгрышах призов")}</small>
+              </span>
+            </button>
+
+            <button class="menu-action-tile tile-emerald focusable" id="wmAiBtn" type="button">
+              <span class="tile-ico">🤖</span>
+              <span>
+                <strong>${st.tr(lang, "ІІ-Помічник YaHalyava", "KI-Assistent", "AI Assistant", "ИИ-Помощник YaHalyava")}</strong>
+                <small>${st.tr(lang, "Швидкий підбір акцій і промокодів", "Schnelle Deal-Suche", "Quick deal & coupon finder", "Быстрый подбор акций и промокодов")}</small>
+              </span>
+            </button>
+
+            <button class="menu-action-tile tile-blue focusable" id="wmQuizBtn" type="button">
+              <span class="tile-ico">🇩🇪</span>
+              <span>
+                <strong>${st.tr(lang, "Тест мисливця за шарою", "Schnäppchen-Quiz", "Deal Hunter Quiz", "Тест охотника за халявой")}</strong>
+                <small>${st.tr(lang, "Отримай німецький титул та +15 балів", "Titel & +15 Punkte", "Earn a German title & +15 pts", "Получи немецкий титул и +15 баллов")}</small>
+              </span>
+            </button>
+
+            <button class="menu-action-tile focusable" id="wmFeedbackBtn" type="button">
+              <span class="tile-ico">💬</span>
+              <span>
+                <strong>${st.tr(lang, "Повідомити про помилку / Ідея", "Feedback / Idee", "Bug Report / Idea", "Сообщить об ошибке / Идея")}</strong>
+                <small>${st.tr(lang, "Прямий зв'язок з командою та статус", "Direkter Kontakt zum Team", "Direct message to the team", "Прямая связь с командой")}</small>
+              </span>
+            </button>
+
+            <button class="menu-action-tile focusable" id="wmAdOrderBtn" type="button">
+              <span class="tile-ico">📣</span>
+              <span>
+                <strong>${st.tr(lang, "Замовити рекламу", "Werbung buchen", "Advertise With Us", "Заказать рекламу")}</strong>
+                <small>${st.tr(lang, "Прайс у UAH, EUR, USD, BTC", "Preise in UAH, EUR, USD, BTC", "Pricing in UAH, EUR, USD, BTC", "Прайс в UAH, EUR, USD, BTC")}</small>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        ${socials.length ? `
+          <div class="menu-block">
+            <div class="menu-block-label">${st.tr(lang, "Соцмережі та месенджери", "Socials & Messenger", "Socials & Messengers", "Соцсети и мессенджеры")}</div>
+            <div class="tool-chip-row">
+              ${socials.map((soc) => {
+                const url = st.safeUrl(soc.url);
+                const badge = soc.callsOnly || soc.channelType === "CALL_ONLY_MESSENGER" ? " 📞" : "";
+                if (url) {
+                  return `<a class="social-pill-link focusable" href="${st.escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${st.escapeHtml(st.socialPlatformEmoji(soc.platformKey))} ${st.escapeHtml(soc.title)}${badge}</a>`;
+                }
+                return `<span class="social-pill-link">${st.escapeHtml(st.socialPlatformEmoji(soc.platformKey))} ${st.escapeHtml(soc.title)}${badge}</span>`;
+              }).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        <div class="install-grid">
+          <div class="device-guide-box">
+            <h3 style="margin:0 0 6px;">Android Додаток (APK)</h3>
+            <p style="margin:0 0 10px;color:var(--text-muted);font-size:0.86em;">${st.tr(lang, "Завантажте актуальний APK напряму без Google Play.", "Aktuelle APK direkt laden.", "Download the latest APK directly.", "Скачайте актуальный APK напрямую без Google Play.")}</p>
+            <a class="primary-btn focusable" href="https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">
+              ${st.tr(lang, "Завантажити YaHalyava.apk", "YaHalyava.apk laden", "Download YaHalyava.apk", "Скачать YaHalyava.apk")}
+            </a>
+          </div>
+
+          <div class="device-guide-box">
+            <h3 style="margin:0 0 6px;">${st.tr(lang, "Вигляд екрана", "Ansicht", "Display Mode", "Вид экрана")}</h3>
+            <div class="menu-mode-buttons" style="margin-bottom:10px;">
+              <button class="mode-chip focusable ${ctx.state.deviceMode === "auto" ? "is-active" : ""}" data-wm-mode="auto" type="button">Auto</button>
+              <button class="mode-chip focusable ${ctx.state.deviceMode === "mobile" ? "is-active" : ""}" data-wm-mode="mobile" type="button">Смартфон</button>
+              <button class="mode-chip focusable ${ctx.state.deviceMode === "pc" ? "is-active" : ""}" data-wm-mode="pc" type="button">ПК</button>
+              <button class="mode-chip focusable ${ctx.state.deviceMode === "tv" ? "is-active" : ""}" data-wm-mode="tv" type="button">TV</button>
+            </div>
+            <div class="menu-mode-buttons">
+              <button class="secondary-btn focusable" id="wmSyncBtn" type="button">${st.tr(lang, "Оновити акції", "Aktualisieren", "Refresh Deals", "Обновить акции")}</button>
+              <button class="secondary-btn focusable" id="wmCopyBtn" type="button">${st.tr(lang, "Копіювати посилання", "Link kopieren", "Copy Link", "Копировать ссылку")}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    container.querySelector("#wmOpenAdminBtn").onclick = () => { ctx.state.nav = "admin"; ctx.render(); };
+    container.querySelector("#wmUserBtn").onclick = () => { ctx.state.nav = "user"; ctx.render(); };
+    container.querySelector("#wmGiveawaysBtn").onclick = () => openGiveawaysModal(ctx);
+    container.querySelector("#wmAiBtn").onclick = () => ctx.openAdvisor();
+    container.querySelector("#wmQuizBtn").onclick = () => openHunterQuizModal(ctx);
+    container.querySelector("#wmFeedbackBtn").onclick = () => openFeedbackModal(ctx);
+    container.querySelector("#wmAdOrderBtn").onclick = () => openAdPricingModal(ctx);
+    container.querySelector("#wmSyncBtn").onclick = () => ctx.syncNow();
+    container.querySelector("#wmCopyBtn").onclick = () => ctx.copySiteLink();
+    container.querySelectorAll("[data-wm-mode]").forEach((b) => {
+      b.onclick = () => ctx.setDeviceMode(b.dataset.wmMode);
+    });
+    container.querySelectorAll("[data-wm-cat]").forEach((b) => {
+      b.onclick = () => ctx.selectCategory(b.dataset.wmCat);
+    });
+    container.querySelectorAll("[data-wm-item]").forEach((b) => {
+      b.onclick = () => {
+        const hit = allMenu.find((m) => (m.syncKey || m.id) === b.dataset.wmItem);
+        if (hit) executeMenuItem(hit);
+      };
+    });
+  }
+
+  window.YaHalyavaMenu = {
+    openModal,
+    renderAdBannerElement,
+    renderGoogleAdElement,
+    openMenuInfoModal,
+    openFeedbackModal,
+    openAdPricingModal,
+    openGiveawaysModal,
+    openHunterQuizModal,
+    renderMenu
+  };
+})();

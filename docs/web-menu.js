@@ -445,19 +445,377 @@
     });
   }
 
+  const ADVERTISER_SESSION_KEY = "yahalyava_current_advertiser";
+  const ADVERTISER_CONTACT_EMAIL = "waveyaro@gmail.com";
+
+  function getCurrentAdvertiser() {
+    const st = S();
+    try {
+      const raw = localStorage.getItem(ADVERTISER_SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.id) return null;
+      const list = (st && st.local && Array.isArray(st.local.advertisers)) ? st.local.advertisers : [];
+      const fresh = list.find((a) => String(a.id) === String(parsed.id));
+      if (!fresh) return null;
+      return {
+        id: fresh.id,
+        companyName: fresh.companyName || "",
+        email: fresh.email || "",
+        phone: fresh.phone || "",
+        messengerHandle: fresh.messengerHandle || "",
+        isActive: fresh.isActive !== false,
+        createdAt: fresh.createdAt || 0
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function setCurrentAdvertiser(adv) {
+    try {
+      if (!adv) {
+        localStorage.removeItem(ADVERTISER_SESSION_KEY);
+        return;
+      }
+      localStorage.setItem(ADVERTISER_SESSION_KEY, JSON.stringify({
+        id: adv.id,
+        companyName: adv.companyName || "",
+        email: adv.email || "",
+        phone: adv.phone || "",
+        messengerHandle: adv.messengerHandle || ""
+      }));
+    } catch (_) {}
+  }
+
+  function makeAdvSalt() {
+    try {
+      if (window.crypto && typeof crypto.getRandomValues === "function") {
+        const bytes = new Uint8Array(12);
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+    } catch (_) {}
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  }
+
+  async function hashAdvPassword(password, salt) {
+    const input = `yahalyava_adv:${salt}:${String(password || "")}`;
+    if (window.YaHalyavaCloudUsers && typeof window.YaHalyavaCloudUsers.sha256Hex === "function") {
+      return window.YaHalyavaCloudUsers.sha256Hex(input);
+    }
+    if (window.crypto && crypto.subtle && typeof TextEncoder === "function") {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    let h = 2166136261;
+    for (let i = 0; i < input.length; i++) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return "fnv_" + (h >>> 0).toString(16);
+  }
+
+  function buildAdOrderMailto(order) {
+    const st = S();
+    const subject = `YaHalyava — Заявка на рекламу: ${order.companyName || ""}`;
+    const lines = [
+      "Заявка на розміщення реклами на YaHalyava (yahalyva.pp.ua)",
+      `Компанія: ${order.companyName || "—"}`,
+      `Контакт: ${order.advertiserEmail || "—"}`,
+      `Тариф: ${order.planTitle || "—"} (${st.formatCurrencyAmount(order.currency, order.quotedPrice)})`,
+      `Заголовок: ${order.adTextHeadline || order.adTitle || "—"}`,
+      `Текст: ${order.adTextBody || "—"}`,
+      `Посилання: ${order.targetUrl || "—"}`
+    ];
+    return `mailto:${ADVERTISER_CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
+  }
+
+  function openAdvertiserCabinetModal(ctx, initialTab) {
+    const st = S();
+    const lang = ctx.lang;
+    let authTab = initialTab === "register" ? "register" : "login";
+    let errorMsg = "";
+
+    openModal(st.tr(lang, "🏢 Кабінет рекламодавця", "🏢 Werbekonto", "🏢 Advertiser Cabinet", "🏢 Кабинет рекламодателя"), (body, close) => {
+      function draw() {
+        const adv = getCurrentAdvertiser();
+        if (adv) {
+          const allOrders = (st.local && Array.isArray(st.local.adOrders)) ? st.local.adOrders : [];
+          const myOrders = allOrders.filter((o) =>
+            (o.advertiserId && String(o.advertiserId) === String(adv.id)) ||
+            (adv.email && o.advertiserEmail && String(o.advertiserEmail).toLowerCase() === adv.email.toLowerCase())
+          );
+          body.innerHTML = `
+            <div class="adv-cabinet-header">
+              <div>
+                <strong style="display:block;font-size:1.02em;">${st.escapeHtml(adv.companyName)}</strong>
+                <span style="font-size:0.84em;color:var(--text-muted);">${st.escapeHtml(adv.email || adv.phone || "")}${adv.messengerHandle ? " • " + st.escapeHtml(adv.messengerHandle) : ""}</span>
+              </div>
+              <span class="adv-order-badge ${adv.isActive ? "is-approved" : "is-rejected"}">${adv.isActive ? st.tr(lang, "Активний", "Aktiv", "Active", "Активен") : st.tr(lang, "Заблоковано", "Gesperrt", "Blocked", "Заблокирован")}</span>
+            </div>
+            <div class="adv-top-bar">
+              <strong style="font-size:0.94em;">${st.tr(lang, "Мої рекламні заявки", "Meine Buchungen", "My Ad Orders", "Мои рекламные заявки")} (${myOrders.length})</strong>
+              <button class="primary-btn" id="advNewOrderBtn" type="button">+ ${st.tr(lang, "Прайс і нова заявка", "Preise & Buchen", "Rates & New Order", "Прайс и новая заявка")}</button>
+            </div>
+            <div class="stack-sm">
+              ${myOrders.map((o) => {
+                const status = String(o.status || "PENDING").toUpperCase();
+                const stInfo = st.AD_ORDER_STATUSES[status] || { uk: status, de: status, en: status, ru: status };
+                const stClass = status === "APPROVED" ? "is-approved" : (status === "REJECTED" ? "is-rejected" : "");
+                const dateStr = o.createdAt ? new Date(o.createdAt).toLocaleDateString() : "";
+                return `
+                  <div class="tool-result-item">
+                    <div class="tool-result-top">
+                      <strong>${st.escapeHtml(o.adTitle || o.adTextHeadline || "—")}</strong>
+                      <span class="adv-order-badge ${stClass}">${st.escapeHtml(stInfo[lang] || stInfo.uk)}</span>
+                    </div>
+                    <span style="font-size:0.83em;color:var(--text-muted);">${st.escapeHtml(o.planTitle || "")} • <strong>${st.escapeHtml(st.formatCurrencyAmount(o.currency, o.quotedPrice))}</strong>${dateStr ? " • " + st.escapeHtml(dateStr) : ""}</span>
+                    ${o.targetUrl ? `<span style="font-size:0.79em;color:var(--emerald);word-break:break-all;">${st.escapeHtml(o.targetUrl)}</span>` : ""}
+                    <div>
+                      <a class="secondary-btn" style="display:inline-flex;font-size:0.8em;padding:5px 10px;text-decoration:none;" href="${st.escapeHtml(buildAdOrderMailto(o))}">✉️ ${st.tr(lang, "Надіслати копію на Email", "Per E-Mail senden", "Send copy via Email", "Отправить копию на Email")}</a>
+                    </div>
+                  </div>
+                `;
+              }).join("") || `<p style="margin:4px 0;color:var(--text-muted);font-size:0.88em;">${st.tr(lang, "У вас ще немає рекламних заявок. Натисніть «Прайс і нова заявка», щоб обрати тариф у ₴ / € / $ / ₿.", "Noch keine Anfragen.", "No ad orders yet.", "У вас пока нет рекламных заявок. Нажмите «Прайс и новая заявка», чтобы выбрать тариф.")}</p>`}
+            </div>
+            <div class="adv-note-box">
+              ${st.tr(lang,
+                "💡 Заявки та профіль зберігаються у цьому браузері для модерації в Адмінці. Щоб миттєво передати замовлення менеджеру, натисніть «Надіслати копію на Email» (waveyaro@gmail.com).",
+                "💡 Anfragen werden lokal gespeichert. Nutzen Sie „Per E-Mail senden“, um sie direkt an waveyaro@gmail.com zu schicken.",
+                "💡 Orders are stored locally in this browser. Use “Send copy via Email” to send directly to waveyaro@gmail.com.",
+                "💡 Заявки и профиль сохраняются в этом браузере. Чтобы сразу передать заказ администратору, нажмите «Отправить копию на Email» (waveyaro@gmail.com)."
+              )}
+            </div>
+            <div class="modal-actions">
+              <button class="secondary-btn" id="advLogoutBtn" type="button">${st.tr(lang, "Вийти з кабінету", "Abmelden", "Log out", "Выйти из кабинета")}</button>
+              <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+            </div>
+          `;
+          body.querySelector("#advNewOrderBtn").onclick = () => {
+            close();
+            openAdPricingModal(ctx);
+          };
+          body.querySelector("#advLogoutBtn").onclick = () => {
+            setCurrentAdvertiser(null);
+            ctx.showToast(st.tr(lang, "Ви вийшли з кабінету рекламодавця", "Abgemeldet", "Logged out", "Вы вышли из кабинета рекламодателя"));
+            ctx.render({ refreshUser: false, refreshAdmin: false });
+            draw();
+          };
+          body.querySelector("[data-close-m]").onclick = close;
+          return;
+        }
+
+        body.innerHTML = `
+          <div class="adv-top-bar">
+            <div class="tool-chip-row" style="margin:0;">
+              <button class="cat-chip ${authTab === "login" ? "is-active" : ""}" id="advTabLogin" type="button">${st.tr(lang, "Вхід", "Anmelden", "Login", "Вход")}</button>
+              <button class="cat-chip ${authTab === "register" ? "is-active" : ""}" id="advTabReg" type="button">${st.tr(lang, "Реєстрація", "Registrieren", "Register", "Регистрация")}</button>
+            </div>
+            <button class="secondary-btn" id="advViewRatesBtn" type="button">💰 ${st.tr(lang, "Прайс (₴/€/$/₿)", "Preise", "Rates", "Расценки")}</button>
+          </div>
+          ${authTab === "login" ? `
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="advLoginId">${st.tr(lang, "Email або телефон *", "E-Mail oder Telefon *", "Email or phone *", "Email или телефон *")}</label>
+                <input id="advLoginId" type="text" autocomplete="username" placeholder="company@example.com" />
+              </div>
+              <div class="form-field">
+                <label for="advLoginPass">${st.tr(lang, "Пароль *", "Passwort *", "Password *", "Пароль *")}</label>
+                <input id="advLoginPass" type="password" autocomplete="current-password" />
+              </div>
+            </div>
+            ${errorMsg ? `<div class="adv-error-box">${st.escapeHtml(errorMsg)}</div>` : ""}
+            <div class="modal-actions">
+              <button class="primary-btn" id="advLoginSubmit" type="button">${st.tr(lang, "Увійти", "Anmelden", "Sign in", "Войти")}</button>
+              <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+            </div>
+          ` : `
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="advRegCompany">${st.tr(lang, "Компанія / Бренд *", "Firma / Marke *", "Company / Brand *", "Компания / Бренд *")}</label>
+                <input id="advRegCompany" type="text" placeholder="Моя кав'ярня" />
+              </div>
+              <div class="form-field">
+                <label for="advRegEmail">Email *</label>
+                <input id="advRegEmail" type="email" autocomplete="email" placeholder="brand@example.com" />
+              </div>
+              <div class="form-field">
+                <label for="advRegPhone">${st.tr(lang, "Телефон", "Telefon", "Phone", "Телефон")}</label>
+                <input id="advRegPhone" type="tel" placeholder="+380..." />
+              </div>
+              <div class="form-field">
+                <label for="advRegMsg">Telegram / Месенджер</label>
+                <input id="advRegMsg" type="text" placeholder="@username" />
+              </div>
+              <div class="form-field">
+                <label for="advRegPass">${st.tr(lang, "Пароль (мін. 6 символів) *", "Passwort (min. 6 Zeichen) *", "Password (min 6 chars) *", "Пароль (мин. 6 символов) *")}</label>
+                <input id="advRegPass" type="password" autocomplete="new-password" />
+              </div>
+              <div class="form-field">
+                <label for="advRegPass2">${st.tr(lang, "Підтвердіть пароль *", "Passwort bestätigen *", "Confirm password *", "Подтвердите пароль *")}</label>
+                <input id="advRegPass2" type="password" autocomplete="new-password" />
+              </div>
+            </div>
+            ${errorMsg ? `<div class="adv-error-box">${st.escapeHtml(errorMsg)}</div>` : ""}
+            <div class="modal-actions">
+              <button class="primary-btn" id="advRegSubmit" type="button">${st.tr(lang, "Створити кабінет", "Konto erstellen", "Create Account", "Создать кабинет")}</button>
+              <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+            </div>
+          `}
+          <div class="adv-note-box">
+            ${st.tr(lang,
+              "Прямі контакти з питань реклами: waveyaro@gmail.com. Пароль зберігається у зашифрованому вигляді (SHA-256 із сіллю).",
+              "Direkter Werbekontakt: waveyaro@gmail.com.",
+              "Direct advertising contact: waveyaro@gmail.com.",
+              "Прямые контакты по рекламе: waveyaro@gmail.com. Пароль хранится в виде хеша SHA-256 с солью."
+            )}
+          </div>
+        `;
+
+        body.querySelector("#advTabLogin").onclick = () => { authTab = "login"; errorMsg = ""; draw(); };
+        body.querySelector("#advTabReg").onclick = () => { authTab = "register"; errorMsg = ""; draw(); };
+        body.querySelector("#advViewRatesBtn").onclick = () => { close(); openAdPricingModal(ctx); };
+        body.querySelector("[data-close-m]").onclick = close;
+
+        if (authTab === "login") {
+          body.querySelector("#advLoginSubmit").onclick = async () => {
+            const loginId = body.querySelector("#advLoginId").value.trim().toLowerCase();
+            const pass = body.querySelector("#advLoginPass").value;
+            if (!loginId || !pass) {
+              errorMsg = st.tr(lang, "Введіть Email/телефон і пароль.", "Bitte Zugangsdaten eingeben.", "Enter email/phone and password.", "Введите Email/телефон и пароль.");
+              draw();
+              return;
+            }
+            const list = (st.local && Array.isArray(st.local.advertisers)) ? st.local.advertisers : [];
+            const found = list.find((a) =>
+              (a.email && String(a.email).trim().toLowerCase() === loginId) ||
+              (a.phone && String(a.phone).replace(/[^\d+]/g, "") === loginId.replace(/[^\d+]/g, "") && loginId.replace(/\D/g, "").length >= 6)
+            );
+            if (!found || !found.passwordHash || !found.passwordSalt) {
+              errorMsg = st.tr(lang, "Акаунт рекламодавця не знайдено або ще не активований.", "Konto nicht gefunden.", "Advertiser account not found.", "Аккаунт рекламодателя не найден.");
+              draw();
+              return;
+            }
+            const candidate = await hashAdvPassword(pass, found.passwordSalt);
+            if (candidate !== found.passwordHash) {
+              errorMsg = st.tr(lang, "Невірний пароль.", "Falsches Passwort.", "Incorrect password.", "Неверный пароль.");
+              draw();
+              return;
+            }
+            if (found.isActive === false) {
+              errorMsg = st.tr(lang, "Цей акаунт рекламодавця тимчасово заблоковано адміністратором.", "Konto gesperrt.", "This account is currently disabled.", "Этот аккаунт временно заблокирован.");
+              draw();
+              return;
+            }
+            setCurrentAdvertiser(found);
+            errorMsg = "";
+            ctx.showToast(st.tr(lang, "Вітаємо у кабінеті рекламодавця!", "Willkommen!", "Welcome!", "Добро пожаловать в кабинет рекламодателя!"));
+            ctx.render({ refreshUser: false, refreshAdmin: false });
+            draw();
+          };
+        } else {
+          body.querySelector("#advRegSubmit").onclick = async () => {
+            const companyName = body.querySelector("#advRegCompany").value.trim();
+            const email = body.querySelector("#advRegEmail").value.trim().toLowerCase();
+            const phone = body.querySelector("#advRegPhone").value.trim();
+            const messengerHandle = body.querySelector("#advRegMsg").value.trim();
+            const pass = body.querySelector("#advRegPass").value;
+            const pass2 = body.querySelector("#advRegPass2").value;
+            if (!companyName || !email || !email.includes("@")) {
+              errorMsg = st.tr(lang, "Вкажіть назву компанії та коректний Email.", "Firma und gültige E-Mail angeben.", "Enter company name and valid email.", "Укажите название компании и корректный Email.");
+              draw();
+              return;
+            }
+            if (pass.length < 6) {
+              errorMsg = st.tr(lang, "Пароль має містити щонайменше 6 символів.", "Passwort min. 6 Zeichen.", "Password must be at least 6 characters.", "Пароль должен содержать минимум 6 символов.");
+              draw();
+              return;
+            }
+            if (pass !== pass2) {
+              errorMsg = st.tr(lang, "Паролі не збігаються.", "Passwörter stimmen nicht überein.", "Passwords do not match.", "Пароли не совпадают.");
+              draw();
+              return;
+            }
+            const list = (st.local && Array.isArray(st.local.advertisers)) ? st.local.advertisers : [];
+            if (list.some((a) => a.email && String(a.email).trim().toLowerCase() === email)) {
+              errorMsg = st.tr(lang, "Рекламодавець із таким Email уже зареєстрований. Перейдіть у «Вхід».", "E-Mail existiert bereits.", "Email already registered. Please sign in.", "Рекламодатель с таким Email уже зарегистрирован.");
+              draw();
+              return;
+            }
+            const salt = makeAdvSalt();
+            const passwordHash = await hashAdvPassword(pass, salt);
+            const record = {
+              id: st.makeId("adv"),
+              companyName,
+              email,
+              phone,
+              messengerHandle,
+              notes: "Зареєстровано на сайті",
+              passwordSalt: salt,
+              passwordHash,
+              isActive: true,
+              createdAt: Date.now()
+            };
+            st.upsertInLocal("advertisers", "id", record);
+            setCurrentAdvertiser(record);
+            errorMsg = "";
+            ctx.showToast(st.tr(lang, "Кабінет рекламодавця створено!", "Konto erstellt!", "Advertiser account created!", "Кабинет рекламодателя создан!"));
+            ctx.render({ refreshUser: false, refreshAdmin: true });
+            draw();
+          };
+        }
+      }
+      draw();
+    });
+  }
+
   function openAdPricingModal(ctx) {
     const st = S();
     const lang = ctx.lang;
     let selectedCurrency = "UAH";
+    let submittedOrder = null;
     openModal(st.tr(lang, "Замовити рекламу на YaHalyava", "Werbung buchen", "Order Advertising", "Заказать рекламу на YaHalyava"), (body, close) => {
       function draw() {
         const plans = st.getPricingPlans().filter((p) => p.isActive !== false);
+        const adv = getCurrentAdvertiser();
         const u = ctx.state.currentUser;
+        if (submittedOrder) {
+          body.innerHTML = `
+            <div class="adv-cabinet-header">
+              <div>
+                <strong style="display:block;font-size:1.02em;">✅ ${st.tr(lang, "Заявку збережено!", "Anfrage gespeichert!", "Order saved!", "Заявка сохранена!")}</strong>
+                <span style="font-size:0.86em;color:var(--text-muted);">${st.escapeHtml(submittedOrder.companyName)} • ${st.escapeHtml(submittedOrder.planTitle)} (${st.escapeHtml(st.formatCurrencyAmount(submittedOrder.currency, submittedOrder.quotedPrice))})</span>
+              </div>
+            </div>
+            <p style="margin:0 0 12px;font-size:0.9em;line-height:1.5;color:var(--text);">
+              ${st.tr(lang,
+                "Заявка передана в чергу модерації у цьому браузері. Щоб власник сайту гарантовано отримав її на пошту та погодив запуск/оплату, натисніть кнопку нижче:",
+                "Um den Eigentümer direkt per E-Mail zu informieren, klicken Sie unten:",
+                "To notify the site owner directly and confirm launch/payment, click below:",
+                "Заявка добавлена в очередь модерации в этом браузере. Чтобы владелец сайта сразу получил её на почту и согласовал запуск, нажмите кнопку ниже:"
+              )}
+            </p>
+            <div class="modal-actions" style="flex-wrap:wrap;">
+              <a class="primary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="${st.escapeHtml(buildAdOrderMailto(submittedOrder))}">✉️ ${st.tr(lang, "Надіслати на Email", "Per E-Mail senden", "Send via Email", "Отправить на Email")}</a>
+              <button class="secondary-btn" id="ordOpenAdvCabBtn" type="button">🏢 ${st.tr(lang, "Кабінет рекламодавця", "Werbekonto", "Advertiser Cabinet", "Кабинет рекламодателя")}</button>
+              <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
+            </div>
+          `;
+          body.querySelector("#ordOpenAdvCabBtn").onclick = () => { close(); openAdvertiserCabinetModal(ctx, adv ? "cabinet" : "register"); };
+          body.querySelector("[data-close-m]").onclick = close;
+          return;
+        }
+        const preCompany = adv ? adv.companyName : (u ? (u.fullName || "") : "");
+        const preContact = adv ? (adv.email || adv.phone || "") : (u ? (u.email || u.phone || "") : "");
         body.innerHTML = `
-          <div class="tool-chip-row">
-            ${st.AD_CURRENCIES.map((c) => `
-              <button class="cat-chip ${selectedCurrency === c.code ? "is-active" : ""}" data-cur="${st.escapeHtml(c.code)}" type="button">${st.escapeHtml(c.label)}</button>
-            `).join("")}
+          <div class="adv-top-bar">
+            <div class="tool-chip-row" style="margin:0;">
+              ${st.AD_CURRENCIES.map((c) => `
+                <button class="cat-chip ${selectedCurrency === c.code ? "is-active" : ""}" data-cur="${st.escapeHtml(c.code)}" type="button">${st.escapeHtml(c.label)}</button>
+              `).join("")}
+            </div>
+            <button class="secondary-btn" id="ordCabBtn" type="button">🏢 ${adv ? st.escapeHtml(adv.companyName) : st.tr(lang, "Вхід / Реєстрація", "Login / Registrieren", "Login / Register", "Вход / Регистрация")}</button>
           </div>
           <div class="stack-sm">
             ${plans.map((p) => {
@@ -484,15 +842,15 @@
               </select>
             </div>
             <div class="form-field">
-              <label for="ordCompany">${st.tr(lang, "Компанія / Ім'я", "Firma / Name", "Company / Name", "Компания / Имя")}</label>
-              <input id="ordCompany" type="text" value="${st.escapeHtml(u ? (u.fullName || "") : "")}" />
+              <label for="ordCompany">${st.tr(lang, "Компанія / Ім'я *", "Firma / Name *", "Company / Name *", "Компания / Имя *")}</label>
+              <input id="ordCompany" type="text" value="${st.escapeHtml(preCompany)}" />
             </div>
             <div class="form-field">
               <label for="ordEmail">Email / Телефон / Telegram</label>
-              <input id="ordEmail" type="text" value="${st.escapeHtml(u ? (u.email || u.phone || "") : "")}" />
+              <input id="ordEmail" type="text" value="${st.escapeHtml(preContact)}" />
             </div>
             <div class="form-field">
-              <label for="ordTitle">${st.tr(lang, "Заголовок реклами", "Anzeigentitel", "Ad headline", "Заголовок рекламы")}</label>
+              <label for="ordTitle">${st.tr(lang, "Заголовок реклами *", "Anzeigentitel *", "Ad headline *", "Заголовок рекламы *")}</label>
               <input id="ordTitle" type="text" />
             </div>
             <div class="form-field">
@@ -504,6 +862,14 @@
             <label for="ordBody">${st.tr(lang, "Текст оголошення", "Text", "Ad text", "Текст объявления")}</label>
             <textarea id="ordBody" rows="2"></textarea>
           </div>
+          <div class="adv-note-box">
+            ${st.tr(lang,
+              "Оплата узгоджується особисто після модерації банера (без прихованих списань). Прямий контакт: waveyaro@gmail.com.",
+              "Die Zahlung wird nach Prüfung direkt abgestimmt. Kontakt: waveyaro@gmail.com.",
+              "Payment is arranged directly after ad review. Contact: waveyaro@gmail.com.",
+              "Оплата согласовывается лично после модерации объявления (без скрытых списаний). Прямой контакт: waveyaro@gmail.com."
+            )}
+          </div>
           <div class="modal-actions">
             <button class="primary-btn" id="ordSubmitBtn" type="button">${st.tr(lang, "Відправити заявку", "Absenden", "Submit Order", "Отправить заявку")}</button>
             <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
@@ -512,6 +878,10 @@
         body.querySelectorAll("[data-cur]").forEach((b) => {
           b.onclick = () => { selectedCurrency = b.dataset.cur; draw(); };
         });
+        body.querySelector("#ordCabBtn").onclick = () => {
+          close();
+          openAdvertiserCabinetModal(ctx, adv ? "cabinet" : "login");
+        };
         body.querySelector("[data-close-m]").onclick = close;
         body.querySelector("#ordSubmitBtn").onclick = () => {
           const company = body.querySelector("#ordCompany").value.trim();
@@ -523,8 +893,9 @@
           const planId = body.querySelector("#ordPlan").value;
           const plan = plans.find((p) => p.id === planId) || plans[0] || { title: "Custom", slot: "FEED_INLINE", durationValue: 24, durationUnit: "HOURS", priceUah: "0", priceEur: "0", priceUsd: "0", priceBtc: "0" };
           const price = selectedCurrency === "EUR" ? plan.priceEur : (selectedCurrency === "USD" ? plan.priceUsd : (selectedCurrency === "BTC" ? plan.priceBtc : plan.priceUah));
-          st.upsertInLocal("adOrders", "id", {
+          const orderRecord = {
             id: st.makeId("ord"),
+            advertiserId: adv ? adv.id : "",
             companyName: company,
             advertiserEmail: body.querySelector("#ordEmail").value.trim(),
             planTitle: plan.title,
@@ -539,10 +910,12 @@
             durationUnit: plan.durationUnit || "HOURS",
             status: "PENDING",
             createdAt: Date.now()
-          });
+          };
+          st.upsertInLocal("adOrders", "id", orderRecord);
+          submittedOrder = orderRecord;
           ctx.showToast(st.tr(lang, "Заявку надіслано на модерацію!", "Anfrage gesendet!", "Order sent for review!", "Заявка отправлена на модерацию!"));
-          close();
           ctx.render({ refreshUser: false, refreshAdmin: true });
+          draw();
         };
       }
       draw();
@@ -925,6 +1298,8 @@
     openMenuInfoModal,
     openFeedbackModal,
     openAdPricingModal,
+    openAdvertiserCabinetModal,
+    getCurrentAdvertiser,
     openGiveawaysModal,
     openHunterQuizModal,
     renderMenu

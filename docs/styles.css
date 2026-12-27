@@ -2917,5 +2917,164 @@ html[data-theme="dark"] .weekly-hunter-pill {
   color: var(--coral, #FF5722);
 }
 
+/* Advertiser Promo Banner (Matches Android OrderYourAdPromoBanner) */
+.ad-promo-banner {
+  margin-top: 12px;
+  padding: 15px 18px;
+  border-radius: 18px;
+  background: linear-gradient(125deg, #1F1638 0%, #3E194D 52%, #B33817 100%);
+  border: 1.5px solid rgba(255, 193, 7, 0.78);
+  color: #FFFFFF;
+  box-shadow: 0 8px 24px rgba(31, 22, 56, 0.24);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ad-promo-banner:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(31, 22, 56, 0.34);
+}
+
+.ad-promo-copy {
+  margin: 0 0 12px;
+  white-space: pre-line;
+  font-size: 0.96em;
+  font-weight: 800;
+  line-height: 1.42;
+  color: #FFFFFF;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+}
+
+.ad-promo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ad-promo-btn-primary {
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: #FFD600;
+  color: #181410;
+  font-size: 0.86em;
+  font-weight: 800;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.ad-promo-btn-primary:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.ad-promo-btn-ghost {
+  appearance: none;
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.44);
+  color: #FFFFFF;
+  font-size: 0.86em;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ad-promo-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* Advertiser Cabinet inside modal */
+.adv-cabinet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(125deg, rgba(62, 25, 77, 0.12), rgba(255, 193, 7, 0.14));
+  border: 1px solid rgba(255, 193, 7, 0.42);
+  margin-bottom: 12px;
+}
+
+html[data-theme="dark"] .adv-cabinet-header {
+  background: linear-gradient(125deg, rgba(62, 25, 77, 0.55), rgba(179, 56, 23, 0.32));
+}
+
+.adv-note-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.82em;
+  line-height: 1.45;
+  color: var(--text-muted);
+  background: var(--surface-alt, #F4F0E8);
+  border: 1px solid var(--outline, #E6DFD3);
+  margin-top: 10px;
+}
+
+.adv-error-box {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.84em;
+  font-weight: 700;
+  color: #991B1B;
+  background: #FEE2E2;
+  border: 1px solid #FCA5A5;
+  margin-top: 8px;
+}
+
+html[data-theme="dark"] .adv-error-box {
+  color: #FECACA;
+  background: rgba(153, 27, 27, 0.32);
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+.adv-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.adv-order-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.76em;
+  font-weight: 800;
+  background: rgba(245, 158, 11, 0.2);
+  color: #92400E;
+}
+
+.adv-order-badge.is-approved {
+  background: rgba(16, 185, 129, 0.18);
+  color: #065F46;
+}
+
+.adv-order-badge.is-rejected {
+  background: rgba(239, 68, 68, 0.18);
+  color: #991B1B;
+}
+
+html[data-theme="dark"] .adv-order-badge {
+  color: #FDE68A;
+}
+
+html[data-theme="dark"] .adv-order-badge.is-approved {
+  color: #6EE7B7;
+}
+
+html[data-theme="dark"] .adv-order-badge.is-rejected {
+  color: #FCA5A5;
+}
+
+
 
 

@@ -117,6 +117,8 @@ import com.example.ui.components.ContentProtectionWatermark
 import com.example.ui.components.HolidayVisualOverlay
 import com.example.ui.components.PortalMenuSheet
 import com.example.ui.components.SmartSearchDialog
+import com.example.ui.components.SupportHelpFab
+import com.example.ui.components.SupportHelpSheet
 import com.example.ui.components.YaHalyavaStartupSplash
 import com.example.ui.screens.AdPricingAndOrderScreen
 import com.example.ui.screens.AdminAuthScreen
@@ -604,6 +606,7 @@ fun YaHalyavaApp(
     var showCloudAlertsDialog by rememberSaveable { mutableStateOf(false) }
     var showSmartSearchDialog by rememberSaveable { mutableStateOf(false) }
     var showAiAssistantDialog by rememberSaveable { mutableStateOf(false) }
+    var showSupportSheet by rememberSaveable { mutableStateOf(false) }
     var showStartupSplash by rememberSaveable { mutableStateOf(true) }
     var homeScrollSignal by remember { mutableIntStateOf(0) }
 
@@ -680,6 +683,19 @@ fun YaHalyavaApp(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            floatingActionButton = {
+                val showSupportFab = showTopLevelNav &&
+                    !showMenuSheet &&
+                    !showStartupSplash &&
+                    !isPlayingFullScreenGame &&
+                    currentRoute in listOf(Routes.HOME, Routes.SAVED, Routes.YATECH, Routes.YAGAME)
+                if (showSupportFab) {
+                    SupportHelpFab(
+                        language = language,
+                        onClick = { showSupportSheet = true }
+                    )
+                }
+            },
             bottomBar = {
                 if (showTopLevelNav && !useRail) {
                     NavigationBar(
@@ -1918,6 +1934,21 @@ fun YaHalyavaApp(
                 },
                 onResetChat = { aiAssistantVm.resetChat(language) },
                 onDismiss = { showAiAssistantDialog = false }
+            )
+        }
+
+        if (showSupportSheet) {
+            SupportHelpSheet(
+                language = language,
+                socialChannels = visibleSocialChannels,
+                isScreenProtectionActive = !isAdminAuthenticated,
+                onOpenFeedback = {
+                    navController.navigate(Routes.FEEDBACK) {
+                        launchSingleTop = true
+                    }
+                },
+                onShowMessage = viewModel::postStatusMessage,
+                onDismiss = { showSupportSheet = false }
             )
         }
         }

@@ -79,6 +79,19 @@
       pb.textContent = "Джерело матеріалу: " + SITE_URL + " (YaHalyava — копіювання без посилання заборонено)";
       document.body.insertBefore(pb, document.body.firstChild);
     }
+    if (!document.getElementById("yhBlurShield")) {
+      var shield = document.createElement("div");
+      shield.id = "yhBlurShield";
+      shield.className = "yh-blur-shield";
+      shield.setAttribute("aria-hidden", "true");
+      shield.innerHTML =
+        '<div class="yh-blur-shield-card">' +
+        '<div class="yh-blur-shield-ico">&#128737;</div>' +
+        '<div class="yh-blur-shield-title">YaHalyava • Контент захищено</div>' +
+        '<div class="yh-blur-shield-sub">yahalyva.pp.ua</div>' +
+        '</div>';
+      document.body.appendChild(shield);
+    }
     if (!document.getElementById("yhGuardToast")) {
       var toast = document.createElement("div");
       toast.id = "yhGuardToast";
@@ -118,12 +131,21 @@
     }
   }
 
+  function isIframeFocused() {
+    try {
+      var active = document.activeElement;
+      return Boolean(active && (active.tagName || "").toUpperCase() === "IFRAME");
+    } catch (e) {
+      return false;
+    }
+  }
+
   function flashBlur() {
     setBlur(true);
     if (blurTimer) clearTimeout(blurTimer);
     blurTimer = setTimeout(function () {
       if (!document.hidden) setBlur(false);
-    }, 1200);
+    }, 1400);
   }
 
   function onVisibilityChange() {
@@ -138,8 +160,28 @@
       if (blurTimer) clearTimeout(blurTimer);
       blurTimer = setTimeout(function () {
         setBlur(false);
-      }, 280);
+      }, 220);
     }
+  }
+
+  function onWindowBlur() {
+    if (isAdmin()) {
+      setBlur(false);
+      return;
+    }
+    if (blurTimer) clearTimeout(blurTimer);
+    blurTimer = setTimeout(function () {
+      if (isAdmin()) return;
+      if (isIframeFocused() || isEditable(document.activeElement)) return;
+      setBlur(true);
+    }, 40);
+  }
+
+  function onWindowFocus() {
+    if (blurTimer) clearTimeout(blurTimer);
+    blurTimer = setTimeout(function () {
+      if (!document.hidden) setBlur(false);
+    }, 160);
   }
 
   function onPageHide() {
@@ -314,6 +356,8 @@
   document.addEventListener("keydown", onKeyDown, true);
   document.addEventListener("keyup", onKeyUp, true);
   document.addEventListener("visibilitychange", onVisibilityChange, true);
+  window.addEventListener("blur", onWindowBlur, true);
+  window.addEventListener("focus", onWindowFocus, true);
   window.addEventListener("pagehide", onPageHide, true);
   window.addEventListener("pageshow", onPageShow, true);
 

@@ -77,10 +77,58 @@ html.yh-guard-active .yh-watermark-layer {
   opacity: 1;
 }
 
-html.yh-guard-blur body > *:not(.yh-guard-toast):not(.yh-watermark-layer) {
-  filter: blur(10px);
-  -webkit-filter: blur(10px);
-  transition: filter 0.12s ease;
+html.yh-guard-blur body > *:not(.yh-guard-toast):not(.yh-watermark-layer):not(.yh-blur-shield) {
+  filter: blur(18px);
+  -webkit-filter: blur(18px);
+  transition: filter 0.08s ease;
+}
+
+.yh-blur-shield {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10020;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.78);
+  pointer-events: none;
+}
+
+html.yh-guard-blur .yh-blur-shield {
+  display: flex;
+}
+
+.yh-blur-shield-card {
+  max-width: 320px;
+  padding: 20px 24px;
+  border-radius: 20px;
+  background: rgba(26, 28, 30, 0.92);
+  border: 1.5px solid rgba(255, 87, 34, 0.65);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  color: #FFFFFF;
+  text-align: center;
+}
+
+.yh-blur-shield-ico {
+  font-size: 2rem;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.yh-blur-shield-title {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.yh-blur-shield-sub {
+  margin-top: 4px;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .yh-guard-toast {

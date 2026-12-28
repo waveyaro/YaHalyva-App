@@ -50,6 +50,7 @@ import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SponsoredPartnerRegion
 import com.example.ui.PortalText
+import com.example.ui.localized
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
@@ -74,6 +75,7 @@ fun HeroSpotlightCard(
     }
     val category = DealCategory.fromName(deal.category)
     val badge = DealBadge.fromName(deal.badge)
+    val loc = deal.localized(language)
 
     Surface(
         modifier = modifier
@@ -89,7 +91,7 @@ fun HeroSpotlightCard(
         Box(modifier = Modifier.fillMaxSize()) {
             DealMediaImage(
                 imageUri = deal.imageUri,
-                contentDescription = deal.title,
+                contentDescription = loc.title,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
@@ -146,7 +148,7 @@ fun HeroSpotlightCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = deal.title,
+                    text = loc.title,
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
                     maxLines = 2,
@@ -154,7 +156,7 @@ fun HeroSpotlightCard(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = deal.summary,
+                    text = loc.summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.85f),
                     maxLines = 1,
@@ -206,6 +208,7 @@ fun DealFeedCard(
     }
     val category = DealCategory.fromName(deal.category)
     val badge = DealBadge.fromName(deal.badge)
+    val loc = deal.localized(language)
 
     Surface(
         modifier = modifier
@@ -227,7 +230,7 @@ fun DealFeedCard(
             ) {
                 DealMediaImage(
                     imageUri = deal.imageUri,
-                    contentDescription = deal.title,
+                    contentDescription = loc.title,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
@@ -362,7 +365,7 @@ fun DealFeedCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = deal.title,
+                    text = loc.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
@@ -371,7 +374,7 @@ fun DealFeedCard(
 
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = deal.summary,
+                    text = loc.summary,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -418,7 +421,7 @@ fun DealFeedCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (deal.expiresAtLabel.isNotBlank()) {
+                    if (loc.expiresAtLabel.isNotBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f, fill = false)
@@ -431,7 +434,7 @@ fun DealFeedCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = deal.expiresAtLabel,
+                                text = loc.expiresAtLabel,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

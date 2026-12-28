@@ -210,7 +210,7 @@
           </button>
           <button class="smart-tool-pill focusable" id="openYaTechHomeBtn" type="button" style="width:100%;margin-top:8px;padding:6px 14px;justify-content:center;gap:10px;border-color:rgba(255,87,34,0.45);background:rgba(255,87,34,0.11);color:inherit;">
             <img class="section-btn-logo" src="assets/yatech-logo.png?v=sharp1" alt="" aria-hidden="true" />
-            <span>YaTech • каталог техніки та бренди</span>
+            <span data-i18n="tool_yatech">YaTech • каталог техніки та бренди</span>
           </button>
 
           <!-- 6. Category Chips -->
@@ -219,11 +219,11 @@
 
           <!-- 7. Ukrainian Humor Banner + Live Sync Refresh Button -->
           <div class="humor-card focusable" tabindex="0" id="humorBanner">
-            <div class="humor-badge">Халявний Гумор</div>
+            <div class="humor-badge" data-i18n="humor_badge">Халявний Гумор</div>
             <p class="humor-quote" id="humorQuoteText"></p>
             <div class="humor-actions">
               <button class="humor-next-btn focusable" id="nextJokeBtn" type="button"><span data-i18n="btn_next_joke">Ще жарт</span></button>
-              <button class="humor-next-btn focusable" id="syncRefreshBtn" type="button" title="Оновити акції з сайтів">Оновити акції</button>
+              <button class="humor-next-btn focusable" id="syncRefreshBtn" type="button" title="Оновити акції з сайтів" data-i18n="btn_sync_deals">Оновити акції</button>
             </div>
           </div>
 
@@ -277,24 +277,24 @@
           <!-- 10C. Static Editorial Guides Strip (Visible without JS for crawlers & readers) -->
           <section class="seo-guides-strip" aria-label="Корисні гайди YaHalyava">
             <div class="seo-guides-head">
-              <h2>📚 Корисні гайди та поради YaHalyava</h2>
-              <a class="seo-guides-all" href="guides/index.html">Усі 10 гайдів →</a>
+              <h2 data-i18n="guides_heading">📚 Корисні гайди та поради YaHalyava</h2>
+              <a class="seo-guides-all" href="guides/index.html" data-i18n="guides_all">Усі 10 гайдів →</a>
             </div>
-            <p class="seo-guides-desc">
+            <p class="seo-guides-desc" data-i18n="guides_desc">
               YaHalyava — інформаційний портал про акції, безкоштовні пробники в Україні, перевірені розіграші та розумний вибір техніки для дому.
               Перед публікацією зовнішні посилання проходять ручну перевірку, а нижче зібрані короткі практичні інструкції без води.
             </p>
             <div class="seo-guides-links">
-              <a href="guides/bezkoshtovni-probnyky-ukraina.html">🎁 Безкоштовні пробники в Україні</a>
-              <a href="guides/promokody-ta-keshbek.html">🎫 Промокоди та кешбек</a>
-              <a href="guides/rozigrashi-bez-shahrayiv.html">🔒 Чесні розіграші без шахраїв</a>
-              <a href="guides/ekonomiia-do-zarplaty.html">🆘 План економії до зарплати</a>
-              <a href="guides/invertor-ta-akumuliator.html">🔋 Інвертор та акумулятор</a>
-              <a href="guides/soniachna-stantsiia-doma.html">⚡ Станція чи комплект LiFePO4</a>
-              <a href="guides/rezervne-osvitlennia-ta-internet.html">📶 Інтернет і світло без електрики</a>
-              <a href="guides/perevirka-bu-tehniky.html">🔍 Перевірка б/у та уціненої техніки</a>
-              <a href="guides/videonagliad-dlia-domu.html">📹 Відеоспостереження для дому</a>
-              <a href="guides/faq.html">❓ Часті запитання (FAQ)</a>
+              <a href="guides/bezkoshtovni-probnyky-ukraina.html" data-i18n="guide_1">🎁 Безкоштовні пробники в Україні</a>
+              <a href="guides/promokody-ta-keshbek.html" data-i18n="guide_2">🎫 Промокоди та кешбек</a>
+              <a href="guides/rozigrashi-bez-shahrayiv.html" data-i18n="guide_3">🔒 Чесні розіграші без шахраїв</a>
+              <a href="guides/ekonomiia-do-zarplaty.html" data-i18n="guide_4">🆘 План економії до зарплати</a>
+              <a href="guides/invertor-ta-akumuliator.html" data-i18n="guide_5">🔋 Інвертор та акумулятор</a>
+              <a href="guides/soniachna-stantsiia-doma.html" data-i18n="guide_6">⚡ Станція чи комплект LiFePO4</a>
+              <a href="guides/rezervne-osvitlennia-ta-internet.html" data-i18n="guide_7">📶 Інтернет і світло без електрики</a>
+              <a href="guides/perevirka-bu-tehniky.html" data-i18n="guide_8">🔍 Перевірка б/у та уціненої техніки</a>
+              <a href="guides/videonagliad-dlia-domu.html" data-i18n="guide_9">📹 Відеоспостереження для дому</a>
+              <a href="guides/faq.html" data-i18n="guide_10">❓ Часті запитання (FAQ)</a>
             </div>
           </section>
         </section>
@@ -315,21 +315,21 @@
               <img src="assets/yadopoboga-logo.png?v=sharp1" alt="YaDopoboga" style="width:82px;height:82px;object-fit:contain;flex-shrink:0;image-rendering:-webkit-optimize-contrast;filter:drop-shadow(0 2px 6px rgba(15,23,42,0.28));" />
               <div style="flex:1;min-width:200px;">
                 <div class="section-heading-row" style="margin:0 0 4px;">
-                  <h2 style="margin:0;" id="aidPageTitle">Гуманітарна допомога та новини</h2>
+                  <h2 style="margin:0;" id="aidPageTitle" data-i18n="aid_title">Гуманітарна допомога та новини</h2>
                   <span class="deal-count-pill" id="aidCountPill">0</span>
                 </div>
-                <p style="margin:0;color:var(--text-muted);font-size:0.93em;" id="aidPageSubtitle">
+                <p style="margin:0;color:var(--text-muted);font-size:0.93em;" id="aidPageSubtitle" data-i18n="aid_subtitle">
                   Автоматична підбірка новин про виплати, продукти й підтримку з відкритих джерел та партнерів.
                   🔒 Усі зовнішні посилання проходять перевірку адміністратором перед відкриттям переходу.
                 </p>
               </div>
             </div>
             <div class="btn-row" style="flex-wrap:wrap;gap:8px;align-items:center;">
-              <button class="secondary-btn focusable" id="aidBackHomeBtn" type="button">← На головну</button>
-              <button class="cat-chip focusable is-active" id="aidFilterAllBtn" type="button">Усі новини</button>
-              <button class="cat-chip focusable" id="aidFilterApprovedBtn" type="button">✓ Лише перевірені</button>
-              <button class="secondary-btn focusable" id="aidSyncNowBtn" type="button">🔄 Оновити</button>
-              <button class="primary-btn focusable" id="aidAdminManageBtn" type="button" hidden>🔒 Керувати в Адмінці</button>
+              <button class="secondary-btn focusable" id="aidBackHomeBtn" type="button" data-i18n="aid_back">← На головну</button>
+              <button class="cat-chip focusable is-active" id="aidFilterAllBtn" type="button" data-i18n="aid_filter_all">Усі новини</button>
+              <button class="cat-chip focusable" id="aidFilterApprovedBtn" type="button" data-i18n="aid_filter_approved">✓ Лише перевірені</button>
+              <button class="secondary-btn focusable" id="aidSyncNowBtn" type="button" data-i18n="aid_sync">🔄 Оновити</button>
+              <button class="primary-btn focusable" id="aidAdminManageBtn" type="button" hidden data-i18n="aid_admin_btn">🔒 Керувати в Адмінці</button>
             </div>
           </div>
           <div class="deals-grid" id="aidGrid"></div>
@@ -361,15 +361,15 @@
         </section>
 
         <footer class="portal-footer">
-          <span>YaHalyava Portal • Зроблено в Україні • Yarovoy Studio</span>
+          <span data-i18n="footer_brand">YaHalyava Portal • Зроблено в Україні • Yarovoy Studio</span>
           <span style="display:inline-flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:0.92em;">
-            <a href="guides/index.html">Гайди</a>
-            <a href="#advertisers" id="footerAdOrderLink">Рекламодавцям</a>
-            <a href="about.html">Про нас</a>
-            <a href="terms.html">Угода користувача</a>
-            <a href="data-policy.html">Обробка даних</a>
-            <a href="privacy.html">Політика конфіденційності</a>
-            <a href="copyright.html">Авторські права</a>
+            <a href="guides/index.html" data-i18n="footer_guides">Гайди</a>
+            <a href="#advertisers" id="footerAdOrderLink" data-i18n="footer_ads">Рекламодавцям</a>
+            <a href="about.html" data-i18n="footer_about">Про нас</a>
+            <a href="terms.html" data-i18n="footer_terms">Угода користувача</a>
+            <a href="data-policy.html" data-i18n="footer_data">Обробка даних</a>
+            <a href="privacy.html" data-i18n="footer_privacy">Політика конфіденційності</a>
+            <a href="copyright.html" data-i18n="footer_copyright">Авторські права</a>
             <a href="rss.xml" type="application/rss+xml">RSS</a>
             <a href="https://github.com/waveyaro/YaHalyva-App/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>
           </span>
@@ -430,9 +430,9 @@
         <pre class="modal-description" id="modalDescription"></pre>
         <div class="modal-actions">
           <button class="promo-copy-btn focusable" id="modalPromoBtn" hidden></button>
-          <a class="primary-btn focusable" id="modalOpenUrlBtn" href="#" target="_blank" rel="noopener noreferrer">Перейти до акції ↗</a>
+          <a class="primary-btn focusable" id="modalOpenUrlBtn" href="#" target="_blank" rel="noopener noreferrer" data-i18n="modal_open_offer">Перейти до акції ↗</a>
           <button class="secondary-btn" id="modalLockedUrlBtn" type="button" disabled hidden style="opacity:0.75;cursor:not-allowed;">🔒 Посилання на перевірці</button>
-          <button class="secondary-btn focusable" id="modalShareBtn" type="button">↗ Поділитися</button>
+          <button class="secondary-btn focusable" id="modalShareBtn" type="button" data-i18n="modal_share">↗ Поділитися</button>
         </div>
         <p id="modalLinkReviewNote" hidden style="margin:6px 0 0;font-size:0.86em;color:var(--text-muted);">Матеріал доступний для перегляду. Перехід за посиланням відкриється після перевірки адміністратором.</p>
         <div id="modalAdSlot" class="ad-slot-stack"></div>
@@ -469,10 +469,10 @@
   <script src="web-menu.js?v=tools1"></script>
   <script src="web-admin-community.js?v=tools1"></script>
   <script src="web-admin.js"></script>
-  <script src="yatech.js?v=yatech8"></script>
+  <script src="yatech.js?v=i18n1"></script>
   <script src="content-guard.js?v=wm4"></script>
-  <script src="site-tools.js?v=tools1"></script>
-  <script src="app.js?v=tools1"></script>
+  <script src="site-tools.js?v=i18n1"></script>
+  <script src="app.js?v=i18n1"></script>
   <script>
     (function () {
       function initTgMiniApp() {

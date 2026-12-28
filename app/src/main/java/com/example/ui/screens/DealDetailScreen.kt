@@ -71,6 +71,7 @@ import com.example.data.model.SponsoredPartnerRegion
 import com.example.ui.DealAiHelperMode
 import com.example.ui.DealAiHelperState
 import com.example.ui.PortalText
+import com.example.ui.localized
 import com.example.ui.components.AdMobBannerCard
 import com.example.ui.components.AdPlacementBlock
 import com.example.ui.components.BadgePill
@@ -138,6 +139,7 @@ fun DealDetailScreen(
 
     val category = DealCategory.fromName(deal.category)
     val badge = DealBadge.fromName(deal.badge)
+    val loc = deal.localized(language)
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -158,7 +160,7 @@ fun DealDetailScreen(
                 ) {
                     DealMediaImage(
                         imageUri = deal.imageUri,
-                        contentDescription = deal.title,
+                        contentDescription = loc.title,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
@@ -213,8 +215,8 @@ fun DealDetailScreen(
                                             context = context,
                                             clipboard = clipboard,
                                             target = SocialShareTarget.SYSTEM_CHOOSER,
-                                            title = deal.title,
-                                            summary = deal.summary,
+                                            title = loc.title,
+                                            summary = loc.summary,
                                             url = if (deal.isLinkApproved) deal.targetUrl else "",
                                             promoCode = deal.promoCode,
                                             language = language,
@@ -306,7 +308,7 @@ fun DealDetailScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = deal.title,
+                        text = loc.title,
                         style = MaterialTheme.typography.headlineMedium
                     )
 
@@ -315,7 +317,7 @@ fun DealDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (deal.expiresAtLabel.isNotBlank()) {
+                        if (loc.expiresAtLabel.isNotBlank()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Rounded.Schedule,
@@ -325,7 +327,7 @@ fun DealDetailScreen(
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = deal.expiresAtLabel,
+                                    text = loc.expiresAtLabel,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -455,7 +457,7 @@ fun DealDetailScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = deal.summary,
+                            text = loc.summary,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -475,7 +477,7 @@ fun DealDetailScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = deal.description,
+                            text = loc.description,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -646,8 +648,8 @@ fun DealDetailScreen(
 
             item(key = "deal_social_share") {
                 SocialShareSection(
-                    title = deal.title,
-                    summary = deal.summary.ifBlank { deal.description.take(180) },
+                    title = loc.title,
+                    summary = loc.summary.ifBlank { loc.description.take(180) },
                     url = if (deal.isLinkApproved) deal.targetUrl else "",
                     promoCode = deal.promoCode,
                     language = language,

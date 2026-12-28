@@ -14,8 +14,10 @@
 
   const I18N = {
     uk: {
+      doc_title: "YaHalyava — Світ Халяви, Знижок і Промокодів",
       nav_home: "Шара",
       nav_saved: "Скарбничка",
+      nav_aid: "Допомога",
       nav_menu: "Меню",
       nav_admin: "Адмінка",
       patriotic_line1: "Немає війни • Слава Україні!",
@@ -25,23 +27,79 @@
       search_placeholder: "Шукати шару, пробники, промокоди...",
       tool_match: "Підбір",
       tool_ai: "ІІ-Чат",
+      tool_aid: "Гуманітарна допомога • новини",
+      tool_yatech: "YaTech • каталог техніки та бренди",
       tv_hint_title: "Режим Smart TV активовано:",
       tv_hint_body: "керуйте стрілками пульта ◀ ▲ ▼ ▶ та кнопкою OK / Enter",
+      humor_badge: "Халявний Гумор",
       btn_next_joke: "Ще жарт",
+      btn_sync_deals: "Оновити акції",
       featured_title: "Гаряча шара та партнери UA / DE 🔥",
       feed_title: "Свіжі пропозиції та халява",
       saved_title: "Моя скарбничка шари",
       partners_title: "Партнерські мережі UA / DE",
+      partner_open_btn: "Відкрити кабінет ↗",
       install_subtitle: "Один портал для смартфонів Android, ПК, планшетів та Smart TV.",
       guide_android: "Завантажте актуальний APK напряму без Google Play.",
       guide_pc: "Перемикайте вигляд між смартфоном, ПК або Smart TV у будь-який момент.",
       claim: "До акції →",
+      details_btn: "Деталі",
+      link_review_pill: "🔒 Посилання на перевірці",
+      link_review_note: "Матеріал доступний для перегляду. Перехід за посиланням відкриється після перевірки адміністратором.",
+      modal_open_offer: "Перейти до акції ↗",
+      modal_share: "↗ Поділитися",
+      modal_promo_prefix: "Промокод: ",
       copied: "Скопійовано: ",
-      empty_saved: "У скарбничці поки порожньо. Натисніть зірочку на будь-якій акції!"
+      empty_saved: "У скарбничці поки порожньо. Натисніть зірочку на будь-якій акції!",
+      device_mobile: "Смартфон",
+      device_tablet: "Планшет",
+      device_pc: "ПК / Web",
+      device_tv: "Smart TV",
+      guides_heading: "📚 Корисні гайди та поради YaHalyava",
+      guides_all: "Усі 10 гайдів →",
+      guides_desc: "YaHalyava — інформаційний портал про акції, безкоштовні пробники в Україні, перевірені розіграші та розумний вибір техніки для дому. Перед публікацією зовнішні посилання проходять ручну перевірку, а нижче зібрані короткі практичні інструкції без води.",
+      guide_1: "🎁 Безкоштовні пробники в Україні",
+      guide_2: "🎫 Промокоди та кешбек",
+      guide_3: "🔒 Чесні розіграші без шахраїв",
+      guide_4: "🆘 План економії до зарплати",
+      guide_5: "🔋 Інвертор та акумулятор",
+      guide_6: "⚡ Станція чи комплект LiFePO4",
+      guide_7: "📶 Інтернет і світло без електрики",
+      guide_8: "🔍 Перевірка б/у та уціненої техніки",
+      guide_9: "📹 Відеоспостереження для дому",
+      guide_10: "❓ Часті запитання (FAQ)",
+      aid_title: "Гуманітарна допомога та новини",
+      aid_subtitle: "Автоматична підбірка новин про виплати, продукти й підтримку з відкритих джерел та партнерів. 🔒 Усі зовнішні посилання проходять перевірку адміністратором перед відкриттям переходу.",
+      aid_back: "← На головну",
+      aid_filter_all: "Усі новини",
+      aid_filter_approved: "✓ Лише перевірені",
+      aid_sync: "🔄 Оновити",
+      aid_admin_btn: "🔒 Керувати в Адмінці",
+      aid_loading: "⏳ Завантаження новин гуманітарної допомоги...",
+      aid_empty: "Поки немає новин у цьому розділі",
+      aid_empty_sub: "Новини підтягуються автоматично з відкритих джерел. Натисніть «Оновити», щоб перевірити зараз.",
+      footer_brand: "YaHalyava Portal • Зроблено в Україні • Yarovoy Studio",
+      footer_guides: "Гайди",
+      footer_ads: "Рекламодавцям",
+      footer_about: "Про нас",
+      footer_terms: "Угода користувача",
+      footer_data: "Обробка даних",
+      footer_privacy: "Політика конфіденційності",
+      footer_copyright: "Авторські права",
+      ttl_cabinet: "Кабінет користувача",
+      ttl_theme: "Перемкнути тему",
+      ttl_lang: "Мова",
+      ttl_admin: "Кабінет адміна",
+      ttl_clear: "Очистити пошук",
+      ttl_save: "Зберегти",
+      ttl_edit: "Редагувати акцію",
+      ttl_close: "Закрити"
     },
     de: {
+      doc_title: "YaHalyava — Gratisproben, Rabatte & Gutscheine",
       nav_home: "Deals",
       nav_saved: "Gemerkte",
+      nav_aid: "Hilfe",
       nav_menu: "Menü",
       nav_admin: "Admin",
       patriotic_line1: "Kein Krieg • Ruhm der Ukraine!",
@@ -51,23 +109,79 @@
       search_placeholder: "Aktionen, Gratisproben, Gutscheine suchen...",
       tool_match: "Suche",
       tool_ai: "KI-Chat",
+      tool_aid: "Humanitäre Hilfe • News",
+      tool_yatech: "YaTech • Technik-Katalog & Marken",
       tv_hint_title: "Smart-TV-Modus aktiv:",
       tv_hint_body: "Navigation mit Fernbedienung ◀ ▲ ▼ ▶ & OK / Enter",
+      humor_badge: "Deal-Humor",
       btn_next_joke: "Nächster Witz",
+      btn_sync_deals: "Deals aktualisieren",
       featured_title: "Top-Empfehlungen & Partner UA / DE 🔥",
       feed_title: "Aktuelle Aktionen & Gratis-Deals",
       saved_title: "Gespeicherte Aktionen",
       partners_title: "Partnernetzwerke UA / DE",
+      partner_open_btn: "Portal öffnen ↗",
       install_subtitle: "Ein Portal für Android-Handys, PC, Tablets und Smart TV.",
       guide_android: "Aktuelle APK direkt über GitHub Releases ohne Google Play laden.",
       guide_pc: "Jederzeit zwischen Smartphone-, PC- und Smart-TV-Ansicht wechseln.",
       claim: "Zum Deal →",
+      details_btn: "Details",
+      link_review_pill: "🔒 Link wird geprüft",
+      link_review_note: "Sie können das Angebot jetzt lesen. Der externe Link wird nach Admin-Prüfung freigegeben.",
+      modal_open_offer: "Zum Angebot ↗",
+      modal_share: "↗ Teilen",
+      modal_promo_prefix: "Gutscheincode: ",
       copied: "Kopiert: ",
-      empty_saved: "Noch keine Favoriten gespeichert."
+      empty_saved: "Noch keine Favoriten gespeichert.",
+      device_mobile: "Smartphone",
+      device_tablet: "Tablet",
+      device_pc: "PC / Web",
+      device_tv: "Smart TV",
+      guides_heading: "📚 Praktische Ratgeber & Tipps",
+      guides_all: "Alle 10 Guides →",
+      guides_desc: "YaHalyava ist ein Informationsportal für Aktionen, kostenlose Proben in der Ukraine, geprüfte Gewinnspiele und clevere Haustechnik. Externe Links werden vorab geprüft.",
+      guide_1: "🎁 Kostenlose Proben in der Ukraine",
+      guide_2: "🎫 Gutscheine & Cashback",
+      guide_3: "🔒 Faire Gewinnspiele ohne Betrug",
+      guide_4: "🆘 Sparplan bis zum Gehalt",
+      guide_5: "🔋 Wechselrichter & Akku",
+      guide_6: "⚡ Powerstation oder LiFePO4-Set",
+      guide_7: "📶 Internet & Licht ohne Strom",
+      guide_8: "🔍 Gebrauchttechnik richtig prüfen",
+      guide_9: "📹 Videoüberwachung fürs Zuhause",
+      guide_10: "❓ Häufige Fragen (FAQ)",
+      aid_title: "Humanitäre Hilfe & Nachrichten",
+      aid_subtitle: "Automatische Übersicht über Zahlungen, Lebensmittelhilfe und Unterstützung aus offenen Quellen. 🔒 Externe Links werden vor der Freigabe manuell geprüft.",
+      aid_back: "← Zur Startseite",
+      aid_filter_all: "Alle News",
+      aid_filter_approved: "✓ Nur geprüfte",
+      aid_sync: "🔄 Aktualisieren",
+      aid_admin_btn: "🔒 Im Admin verwalten",
+      aid_loading: "⏳ Nachrichten zur humanitären Hilfe werden geladen...",
+      aid_empty: "Noch keine Einträge in diesem Bereich",
+      aid_empty_sub: "Nachrichten werden automatisch geladen. Klicken Sie auf «Aktualisieren».",
+      footer_brand: "YaHalyava Portal • Made in Ukraine • Yarovoy Studio",
+      footer_guides: "Guides",
+      footer_ads: "Für Werbekunden",
+      footer_about: "Über uns",
+      footer_terms: "Nutzungsbedingungen",
+      footer_data: "Datenverarbeitung",
+      footer_privacy: "Datenschutz",
+      footer_copyright: "Urheberrecht",
+      ttl_cabinet: "Benutzerkonto",
+      ttl_theme: "Design wechseln",
+      ttl_lang: "Sprache",
+      ttl_admin: "Admin-Bereich",
+      ttl_clear: "Suche leeren",
+      ttl_save: "Merken",
+      ttl_edit: "Deal bearbeiten",
+      ttl_close: "Schließen"
     },
     en: {
+      doc_title: "YaHalyava — Freebies, Discounts & Promo Codes",
       nav_home: "Deals",
       nav_saved: "Saved",
+      nav_aid: "Aid",
       nav_menu: "Menu",
       nav_admin: "Admin",
       patriotic_line1: "No War • Glory to Ukraine!",
@@ -77,23 +191,79 @@
       search_placeholder: "Search freebies, giveaways, coupons...",
       tool_match: "Match",
       tool_ai: "AI Chat",
+      tool_aid: "Humanitarian Aid • news",
+      tool_yatech: "YaTech • tech catalog & brands",
       tv_hint_title: "Smart TV Mode Active:",
       tv_hint_body: "Use remote arrows ◀ ▲ ▼ ▶ and OK / Enter",
+      humor_badge: "Freebie Humor",
       btn_next_joke: "Next Joke",
+      btn_sync_deals: "Refresh Deals",
       featured_title: "Featured UA & DE Partner Picks 🔥",
       feed_title: "Latest Deals & Freebies",
       saved_title: "Saved Deals",
       partners_title: "Partner Networks UA / DE",
+      partner_open_btn: "Open Dashboard ↗",
       install_subtitle: "One responsive portal for Android phones, PCs, tablets, and Smart TVs.",
       guide_android: "Download the latest APK directly from GitHub Releases without Google Play.",
       guide_pc: "Switch instantly between Mobile, PC, and Smart TV layouts in any browser.",
       claim: "Claim Offer →",
+      details_btn: "View",
+      link_review_pill: "🔒 Link under review",
+      link_review_note: "You can read the offer now. External link opens after admin approval.",
+      modal_open_offer: "Open Offer ↗",
+      modal_share: "↗ Share",
+      modal_promo_prefix: "Promo code: ",
       copied: "Copied: ",
-      empty_saved: "No saved deals yet. Tap the star on any deal card!"
+      empty_saved: "No saved deals yet. Tap the star on any deal card!",
+      device_mobile: "Mobile",
+      device_tablet: "Tablet",
+      device_pc: "PC / Web",
+      device_tv: "Smart TV",
+      guides_heading: "📚 Helpful YaHalyava Guides & Tips",
+      guides_all: "All 10 guides →",
+      guides_desc: "YaHalyava is an info portal for deals, free samples in Ukraine, verified giveaways, and smart home tech choices. External links are manually reviewed before publishing.",
+      guide_1: "🎁 Free samples in Ukraine",
+      guide_2: "🎫 Promo codes & cashback",
+      guide_3: "🔒 Honest giveaways without scams",
+      guide_4: "🆘 Budget plan until payday",
+      guide_5: "🔋 Inverter & battery guide",
+      guide_6: "⚡ Power station vs LiFePO4 kit",
+      guide_7: "📶 Backup internet & lighting",
+      guide_8: "🔍 Inspecting used & discounted gear",
+      guide_9: "📹 Home video surveillance",
+      guide_10: "❓ Frequently Asked Questions (FAQ)",
+      aid_title: "Humanitarian Aid & News",
+      aid_subtitle: "Automatic roundup of payouts, food aid, and support news from open sources and partners. 🔒 All external links are manually reviewed by admin before opening.",
+      aid_back: "← Back to Home",
+      aid_filter_all: "All news",
+      aid_filter_approved: "✓ Verified only",
+      aid_sync: "🔄 Refresh",
+      aid_admin_btn: "🔒 Manage in Admin",
+      aid_loading: "⏳ Loading humanitarian aid news...",
+      aid_empty: "No news in this section yet",
+      aid_empty_sub: "News updates automatically from open sources. Tap Refresh to check now.",
+      footer_brand: "YaHalyava Portal • Made in Ukraine • Yarovoy Studio",
+      footer_guides: "Guides",
+      footer_ads: "Advertisers",
+      footer_about: "About",
+      footer_terms: "Terms of Use",
+      footer_data: "Data Policy",
+      footer_privacy: "Privacy Policy",
+      footer_copyright: "Copyright",
+      ttl_cabinet: "User Cabinet",
+      ttl_theme: "Switch theme",
+      ttl_lang: "Language",
+      ttl_admin: "Admin Panel",
+      ttl_clear: "Clear search",
+      ttl_save: "Save",
+      ttl_edit: "Edit deal",
+      ttl_close: "Close"
     },
     ru: {
+      doc_title: "YaHalyava — Мир Халявы, Скидок и Промокодов",
       nav_home: "Акции",
       nav_saved: "Избранное",
+      nav_aid: "Помощь",
       nav_menu: "Меню",
       nav_admin: "Админка",
       patriotic_line1: "Нет войне • Слава Украине!",
@@ -103,21 +273,90 @@
       search_placeholder: "Поиск акций, пробников, промокодов...",
       tool_match: "Подбор",
       tool_ai: "ИИ-Чат",
+      tool_aid: "Гуманитарная помощь • новости",
+      tool_yatech: "YaTech • каталог техники и бренды",
       tv_hint_title: "Режим Smart TV активен:",
       tv_hint_body: "управляйте стрелками пульта ◀ ▲ ▼ ▶ и кнопкой OK / Enter",
+      humor_badge: "Халявный Юмор",
       btn_next_joke: "Ещё шутка",
+      btn_sync_deals: "Обновить акции",
       featured_title: "Топ предложения и партнёры UA / DE 🔥",
       feed_title: "Свежие акции и халява",
       saved_title: "Избранные акции",
       partners_title: "Партнёрские сети UA / DE",
+      partner_open_btn: "Открыть кабинет ↗",
       install_subtitle: "Единый портал для смартфонов Android, ПК, планшетов и Smart TV.",
       guide_android: "Скачайте актуальный APK напрямую без Google Play.",
       guide_pc: "Переключайте режим экрана под смартфон, ПК или Smart TV в один клик.",
       claim: "К акции →",
+      details_btn: "Открыть",
+      link_review_pill: "🔒 Ссылка на проверке",
+      link_review_note: "Акция уже доступна для просмотра. Переход по ссылке откроется после проверки администратором.",
+      modal_open_offer: "Перейти к акции ↗",
+      modal_share: "↗ Поделиться",
+      modal_promo_prefix: "Промокод: ",
       copied: "Скопировано: ",
-      empty_saved: "В избранном пока пусто. Нажмите звёздочку на любой карточке!"
+      empty_saved: "В избранном пока пусто. Нажмите звёздочку на любой карточке!",
+      device_mobile: "Смартфон",
+      device_tablet: "Планшет",
+      device_pc: "ПК / Web",
+      device_tv: "Smart TV",
+      guides_heading: "📚 Полезные гайды и советы YaHalyava",
+      guides_all: "Все 10 гайдов →",
+      guides_desc: "YaHalyava — информационный портал об акциях, бесплатных пробниках в Украине, проверенных розыгрышах и разумном выборе техники для дома. Внешние ссылки проверяются вручную.",
+      guide_1: "🎁 Бесплатные пробники в Украине",
+      guide_2: "🎫 Промокоды и кешбэк",
+      guide_3: "🔒 Честные розыгрыши без мошенников",
+      guide_4: "🆘 План экономии до зарплаты",
+      guide_5: "🔋 Инвертор и аккумулятор",
+      guide_6: "⚡ Станция или комплект LiFePO4",
+      guide_7: "📶 Интернет и свет без электричества",
+      guide_8: "🔍 Проверка б/у и уценённой техники",
+      guide_9: "📹 Видеонаблюдение для дома",
+      guide_10: "❓ Частые вопросы (FAQ)",
+      aid_title: "Гуманитарная помощь и новости",
+      aid_subtitle: "Автоматическая подборка новостей о выплатах, продуктах и поддержке из открытых источников. 🔒 Все внешние ссылки проверяются администратором перед открытием.",
+      aid_back: "← На главную",
+      aid_filter_all: "Все новости",
+      aid_filter_approved: "✓ Только проверенные",
+      aid_sync: "🔄 Обновить",
+      aid_admin_btn: "🔒 Управлять в Админке",
+      aid_loading: "⏳ Загрузка новостей гуманитарной помощи...",
+      aid_empty: "Пока нет новостей в этом разделе",
+      aid_empty_sub: "Новости подтягиваются автоматически. Нажмите «Обновить», чтобы проверить сейчас.",
+      footer_brand: "YaHalyava Portal • Сделано в Украине • Yarovoy Studio",
+      footer_guides: "Гайды",
+      footer_ads: "Рекламодателям",
+      footer_about: "О нас",
+      footer_terms: "Соглашение",
+      footer_data: "Обработка данных",
+      footer_privacy: "Конфиденциальность",
+      footer_copyright: "Авторские права",
+      ttl_cabinet: "Кабинет пользователя",
+      ttl_theme: "Переключить тему",
+      ttl_lang: "Язык",
+      ttl_admin: "Кабинет админа",
+      ttl_clear: "Очистить поиск",
+      ttl_save: "Сохранить",
+      ttl_edit: "Редактировать акцию",
+      ttl_close: "Закрыть"
     }
   };
+
+  function trLocal(uk, de, en, ru) {
+    if (state.lang === "de") return de || en || uk;
+    if (state.lang === "en") return en || uk;
+    if (state.lang === "ru") return ru || uk;
+    return uk;
+  }
+
+  function normalizeLangCode(raw) {
+    const l = String(raw || "").trim().toLowerCase();
+    if (l.startsWith("de")) return "de";
+    if (l.startsWith("en")) return "en";
+    if (l.startsWith("ru")) return "ru";
+    return "uk";
+  }
 
   const CATEGORIES = [
     { key: "ALL", uk: "Усе на шару", de: "Alle", en: "All Deals", ru: "Все" },
@@ -222,12 +461,37 @@
     }
   ];
 
-  const JOKES = [
-    "На шару і оцет солодкий, а з промокодом YaHalyava — ще й доставка безкоштовна!",
-    "Хто рано встає — тому знижка 50% і безкоштовна кава з Німеччини дістається!",
-    "Справжній мисливець за халявою бачить слово GRATIS навіть через зачинені штори!",
-    "Порада дня: не купуй за повну ціну те, що можна протестувати за так!"
-  ];
+  const JOKES_I18N = {
+    uk: [
+      "На шару і оцет солодкий, а з промокодом YaHalyava — ще й доставка безкоштовна!",
+      "Хто рано встає — тому знижка 50% і безкоштовна кава дістається!",
+      "Справжній мисливець за халявою бачить слово GRATIS навіть через зачинені штори!",
+      "Порада дня: не купуй за повну ціну те, що можна протестувати за так!"
+    ],
+    de: [
+      "Gratis schmeckt besser als ein Doppel-Espresso — und mit Gutschein ist sogar der Versand frei!",
+      "Wer früh aufsteht, schnappt sich 50 % Rabatt und kostenlosen Kaffee zuerst!",
+      "Echte Schnäppchenjäger erkennen das Wort GRATIS selbst durch geschlossene Vorhänge!",
+      "Tipp des Tages: Zahle nie voll für etwas, das du gratis testen kannst!"
+    ],
+    en: [
+      "Freebies taste even better than morning coffee — and with a promo code, shipping is free too!",
+      "The early bird gets 50% off and the best free samples first!",
+      "A true deal hunter spots the word FREE through closed curtains!",
+      "Tip of the day: never pay full price for something you can try for free!"
+    ],
+    ru: [
+      "На шару и уксус сладкий, а с промокодом YaHalyava — ещё и доставка бесплатная!",
+      "Кто рано встаёт — тому скидка 50% и бесплатный кофе достаётся!",
+      "Настоящий охотник за халявой видит слово GRATIS даже сквозь закрытые шторы!",
+      "Совет дня: не покупай по полной цене то, что можно протестировать даром!"
+    ]
+  };
+  const JOKES = JOKES_I18N.uk;
+
+  function getActiveJokes() {
+    return JOKES_I18N[state.lang] || JOKES_I18N.uk;
+  }
 
   const STARTER_DEALS = [
     {
@@ -242,7 +506,27 @@
       targetUrl: "https://salesdoubler.pro",
       imageUri: "assets/img_deal_samples_1796315687202.jpg",
       expiresAtLabel: "Поки не розгребли",
-      isFeatured: true
+      isFeatured: true,
+      i18n: {
+        de: {
+          title: "Gratis: Espresso-Set & Pflegebox",
+          summary: "Partner UA: kostenlose Testbox mit Kaffee und Serum per Post!",
+          description: "1. Angebot öffnen.\n2. Lieferformular ausfüllen.\n3. Geschenkbox erhalten und genießen!",
+          expiresAtLabel: "Solange der Vorrat reicht"
+        },
+        en: {
+          title: "Freebie: Espresso Kit & Skincare Box",
+          summary: "UA Partner: free trial box with coffee and serum delivered by mail!",
+          description: "1. Tap the offer button.\n2. Fill out the delivery form.\n3. Receive your gift box and enjoy!",
+          expiresAtLabel: "While supplies last"
+        },
+        ru: {
+          title: "На шару: Эспрессо-набор + уход",
+          summary: "Партнёр UA: бесплатный тест-бокс с кофе и сывороткой почтой!",
+          description: "1. Нажми кнопку акции.\n2. Заполни форму доставки.\n3. Получи подарочный бокс и улыбку дня!",
+          expiresAtLabel: "Пока не разобрали"
+        }
+      }
     },
     {
       syncKey: "sponsored_de_seed_1",
@@ -256,7 +540,27 @@
       targetUrl: "https://www.google.com/search?q=gutscheine+deutschland",
       imageUri: "assets/img_ad_banner_de_1796315687784.jpg",
       expiresAtLabel: "До 30.12.2026",
-      isFeatured: true
+      isFeatured: true,
+      i18n: {
+        de: {
+          title: "15 € Gutschein + 10 % Cashback",
+          summary: "Partner DE: exklusiver Gutscheincode für Online-Shopping in Deutschland!",
+          description: "1. Code HALYAVA15 kopieren.\n2. Partner-Shop öffnen.\n3. Im Warenkorb einlösen und sofort sparen!",
+          expiresAtLabel: "Bis 30.12.2026"
+        },
+        en: {
+          title: "€15 Voucher + 10% Cashback",
+          summary: "DE Partner: promo code for online shopping in Germany!",
+          description: "1. Copy promo code HALYAVA15.\n2. Visit the German partner store.\n3. Apply at checkout and save!",
+          expiresAtLabel: "Until 30.12.2026"
+        },
+        ru: {
+          title: "15 € Gutschein + 10% кешбэк",
+          summary: "Партнёр DE: секретный промокод для онлайн-шопинга в Германии!",
+          description: "1. Скопируй промокод HALYAVA15.\n2. Перейди к немецкому партнёру.\n3. Примени в корзине и экономь сразу!",
+          expiresAtLabel: "До 30.12.2026"
+        }
+      }
     },
     {
       syncKey: "seed_tech_club",
@@ -270,7 +574,27 @@
       targetUrl: "https://www.google.com/search?q=gewinnspiel+technik+deutschland",
       imageUri: "assets/img_deal_prizes_1796315688180.jpg",
       expiresAtLabel: "До 31.12.2026",
-      isFeatured: true
+      isFeatured: true,
+      i18n: {
+        de: {
+          title: "Mega-Gewinnspiel: 5G-Smartphone + Kopfhörer",
+          summary: "Gewinne ein Smartphone und Top-Kopfhörer kostenlos!",
+          description: "Teilnahmebedingungen:\n1. Ab 18 Jahren.\n2. E-Mail für die Auslosung hinterlassen.",
+          expiresAtLabel: "Bis 31.12.2026"
+        },
+        en: {
+          title: "Mega Giveaway: 5G Smartphone + Headphones",
+          summary: "Win a smartphone and premium headphones for free!",
+          description: "How to enter:\n1. 18+ and good vibes.\n2. Leave your email for the prize draw.",
+          expiresAtLabel: "Until 31.12.2026"
+        },
+        ru: {
+          title: "Мега-розыгрыш: 5G-смартфон + наушники",
+          summary: "Выиграй смартфон и топовые наушники бесплатно!",
+          description: "Условия участия:\n1. Возраст 18+.\n2. Оставь email для участия в розыгрыше.",
+          expiresAtLabel: "До 31.12.2026"
+        }
+      }
     },
     {
       syncKey: "seed_konsumtest",
@@ -284,17 +608,122 @@
       targetUrl: "https://www.google.com/search?q=produkttest+deutschland",
       imageUri: "assets/img_hero_promo_1796315687994.jpg",
       expiresAtLabel: "Набір до 20.12.2026",
-      isFeatured: false
+      isFeatured: false,
+      i18n: {
+        de: {
+          title: "Produkttest: Haushalts-Neuheiten kostenlos testen",
+          summary: "Gadgets gratis testen und für ehrliches Feedback behalten!",
+          description: "1. Im Testerclub anmelden.\n2. Kategorie wählen und Testpaket erhalten.",
+          expiresAtLabel: "Anmeldung bis 20.12.2026"
+        },
+        en: {
+          title: "Product Test: Try Home Gadgets Free",
+          summary: "Test gadgets for free and keep them in exchange for an honest review!",
+          description: "1. Join the tester club.\n2. Pick a category and receive your parcel.",
+          expiresAtLabel: "Open until 20.12.2026"
+        },
+        ru: {
+          title: "Produkttest: Новинки для дома бесплатно",
+          summary: "Тестируй гаджеты бесплатно — оставляй товар себе за честный отзыв!",
+          description: "1. Зарегистрируйся в клубе тестеров.\n2. Выбери категорию и получи посылку.",
+          expiresAtLabel: "Набор до 20.12.2026"
+        }
+      }
     }
   ];
 
+  function getLocalizedDeal(deal) {
+    if (!deal) return deal;
+    const trPack = deal.i18n && deal.i18n[state.lang];
+    let exp = String(deal.expiresAtLabel || "");
+    if (state.lang !== "uk" && exp) {
+      if (exp === "Поки не розгребли") exp = trLocal(exp, "Solange der Vorrat reicht", "While supplies last", "Пока не разобрали");
+      else if (exp === "Постійна пропозиція") exp = trLocal(exp, "Dauerangebot", "Ongoing offer", "Постоянное предложение");
+      else if (/^Діє до /i.test(exp)) exp = exp.replace(/^Діє до /i, trLocal("Діє до ", "Gültig bis ", "Valid until ", "Действует до "));
+      else if (/^Набір до /i.test(exp)) exp = exp.replace(/^Набір до /i, trLocal("Набір до ", "Anmeldung bis ", "Open until ", "Набор до "));
+      else if (/^До /i.test(exp)) exp = exp.replace(/^До /i, trLocal("До ", "Bis ", "Until ", "До "));
+    }
+    if (trPack) {
+      return Object.assign({}, deal, {
+        title: trPack.title || deal.title,
+        summary: trPack.summary || deal.summary,
+        description: trPack.description || deal.description,
+        expiresAtLabel: trPack.expiresAtLabel || exp
+      });
+    }
+    return exp !== deal.expiresAtLabel ? Object.assign({}, deal, { expiresAtLabel: exp }) : deal;
+  }
+
   const PARTNER_NETWORKS = [
-    { name: "Google AdSense (Web)", badge: "Підключено • Web", url: "https://adsense.google.com/", desc: "Активний скрипт ca-pub-9602366387367665 підключено на yahalyva.pp.ua + ads.txt. Для Android-додатка потрібен AdMob." },
-    { name: "SalesDoubler", badge: "UA CPA #1", url: "https://salesdoubler.pro", desc: "Актуальний домен CPA-мережі (фінанси, банки, e-commerce, сервіси)." },
-    { name: "Admitad UA", badge: "CPA & Купони", url: "https://www.admitad.com/ua/", desc: "Партнерки магазинів, сервісів, AliExpress, Answear, MEGOGO і купони." },
-    { name: "Adsterra", badge: "Web Script", url: "https://adsterra.com", desc: "Рекламний JS-скрипт без мінімального порогу трафіку (обирайте Display/Native Banner)." },
-    { name: "PropellerAds", badge: "Web Multi-Tag", url: "https://propellerads.com", desc: "Альтернативний скрипт для невеликих сайтів із низьким порогом виплат." },
-    { name: "Promoter.in.ua", badge: "Каталог акцій", url: "https://promoter.in.ua", desc: "Каталог промоакцій для автосинхронізації контенту (не рекламна мережа)." }
+    {
+      name: "Google AdSense (Web)",
+      badge: "Підключено • Web",
+      badgeI18n: { de: "Aktiv • Web", en: "Connected • Web", ru: "Подключено • Web" },
+      url: "https://adsense.google.com/",
+      desc: "Активний скрипт ca-pub-9602366387367665 підключено на yahalyva.pp.ua + ads.txt. Для Android-додатка потрібен AdMob.",
+      descI18n: {
+        de: "Aktives AdSense-Skript ca-pub-9602366387367665 auf yahalyva.pp.ua + ads.txt. Für Android wird AdMob genutzt.",
+        en: "Active script ca-pub-9602366387367665 connected on yahalyva.pp.ua + ads.txt. Android uses AdMob.",
+        ru: "Активный скрипт ca-pub-9602366387367665 подключён на yahalyva.pp.ua + ads.txt. Для Android нужен AdMob."
+      }
+    },
+    {
+      name: "SalesDoubler",
+      badge: "UA CPA #1",
+      url: "https://salesdoubler.pro",
+      desc: "Актуальний домен CPA-мережі (фінанси, банки, e-commerce, сервіси).",
+      descI18n: {
+        de: "CPA-Partnernetzwerk (Finanzen, Banken, E-Commerce, Services).",
+        en: "Leading UA CPA network (finance, banking, e-commerce, services).",
+        ru: "Актуальный домен CPA-сети (финансы, банки, e-commerce, сервисы)."
+      }
+    },
+    {
+      name: "Admitad UA",
+      badge: "CPA & Купони",
+      badgeI18n: { de: "CPA & Gutscheine", en: "CPA & Coupons", ru: "CPA & Купоны" },
+      url: "https://www.admitad.com/ua/",
+      desc: "Партнерки магазинів, сервісів, AliExpress, Answear, MEGOGO і купони.",
+      descI18n: {
+        de: "Affiliate-Programme für Shops, AliExpress, Answear, MEGOGO und Gutscheine.",
+        en: "Affiliate programs for stores, AliExpress, Answear, MEGOGO, and coupons.",
+        ru: "Партнёрки магазинов, сервисов, AliExpress, Answear, MEGOGO и купоны."
+      }
+    },
+    {
+      name: "Adsterra",
+      badge: "Web Script",
+      url: "https://adsterra.com",
+      desc: "Рекламний JS-скрипт без мінімального порогу трафіку (обирайте Display/Native Banner).",
+      descI18n: {
+        de: "Werbe-JS ohne Mindesttraffic (Display/Native Banner empfohlen).",
+        en: "Ad JS script with no minimum traffic threshold (use Display/Native Banner).",
+        ru: "Рекламный JS-скрипт без порога трафика (выбирайте Display/Native Banner)."
+      }
+    },
+    {
+      name: "PropellerAds",
+      badge: "Web Multi-Tag",
+      url: "https://propellerads.com",
+      desc: "Альтернативний скрипт для невеликих сайтів із низьким порогом виплат.",
+      descI18n: {
+        de: "Alternative Werbelösung für kleinere Websites mit niedriger Auszahlungsgrenze.",
+        en: "Alternative ad script for smaller sites with a low payout threshold.",
+        ru: "Альтернативный скрипт для небольших сайтов с низким порогом выплат."
+      }
+    },
+    {
+      name: "Promoter.in.ua",
+      badge: "Каталог акцій",
+      badgeI18n: { de: "Aktionskatalog", en: "Deals Catalog", ru: "Каталог акций" },
+      url: "https://promoter.in.ua",
+      desc: "Каталог промоакцій для автосинхронізації контенту (не рекламна мережа).",
+      descI18n: {
+        de: "Promo-Katalog zur automatischen Inhaltssynchronisierung (kein Werbenetzwerk).",
+        en: "Promo catalog for automatic content sync (not an ad network).",
+        ru: "Каталог промоакций для автосинхронизации контента (не рекламная сеть)."
+      }
+    }
   ];
 
   function readJsonStorage(key, fallback) {
@@ -326,7 +755,7 @@
   }
 
   let state = {
-    lang: localStorage.getItem("yahalyava_lang") || "uk",
+    lang: normalizeLangCode(localStorage.getItem("yahalyava_lang") || "uk"),
     theme: localStorage.getItem("yahalyava_theme") || "light",
     deviceMode: localStorage.getItem("yahalyava_device_mode") || "auto",
     holidayOverride: localStorage.getItem("yahalyava_holiday_override") || "AUTO",
@@ -484,13 +913,14 @@
     const resolvedDevice = state.deviceMode === "auto" ? detectAutoDevice() : state.deviceMode;
     document.documentElement.setAttribute("data-device", resolvedDevice);
     document.documentElement.setAttribute("data-theme", state.theme);
+    const dict = I18N[state.lang] || I18N.uk;
     const badgeMap = {
-      mobile: "Смартфон",
-      tablet: "Планшет",
-      pc: "ПК / Web",
-      tv: "Smart TV"
+      mobile: dict.device_mobile || "Smartphone",
+      tablet: dict.device_tablet || "Tablet",
+      pc: dict.device_pc || "PC / Web",
+      tv: dict.device_tv || "Smart TV"
     };
-    const label = badgeMap[resolvedDevice] || "ПК";
+    const label = badgeMap[resolvedDevice] || dict.device_pc || "PC";
     document.getElementById("railDeviceBadge").textContent = label;
     document.getElementById("detectedDeviceTag").textContent = label;
     document.getElementById("themeToggleBtn").textContent = state.theme === "dark" ? "☀️" : "🌙";
@@ -501,15 +931,40 @@
   }
 
   function applyI18n() {
+    state.lang = normalizeLangCode(state.lang);
     const dict = I18N[state.lang] || I18N.uk;
     document.documentElement.lang = state.lang;
+    if (dict.doc_title) document.title = dict.doc_title;
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       const key = el.getAttribute("data-i18n");
       if (dict[key]) el.textContent = dict[key];
     });
-    document.getElementById("languageSelect").value = state.lang;
-    document.getElementById("patrioticLangPill").textContent = state.lang === "uk" ? "UA" : state.lang.toUpperCase();
-    document.getElementById("searchInput").placeholder = dict.search_placeholder;
+    const langSel = document.getElementById("languageSelect");
+    if (langSel) {
+      langSel.value = state.lang;
+      langSel.setAttribute("aria-label", dict.ttl_lang || "Language");
+    }
+    const pill = document.getElementById("patrioticLangPill");
+    if (pill) pill.textContent = state.lang === "uk" ? "UA" : state.lang.toUpperCase();
+    const searchEl = document.getElementById("searchInput");
+    if (searchEl) searchEl.placeholder = dict.search_placeholder;
+    const cabBtn = document.getElementById("openUserCabinetBtn");
+    if (cabBtn) { cabBtn.title = dict.ttl_cabinet; cabBtn.setAttribute("aria-label", dict.ttl_cabinet); }
+    const thBtn = document.getElementById("themeToggleBtn");
+    if (thBtn) { thBtn.title = dict.ttl_theme; thBtn.setAttribute("aria-label", dict.ttl_theme); }
+    const admBtn = document.getElementById("openAdminBtn");
+    if (admBtn) { admBtn.title = dict.ttl_admin; admBtn.setAttribute("aria-label", dict.ttl_admin); }
+    const clrBtn = document.getElementById("clearSearchBtn");
+    if (clrBtn) clrBtn.setAttribute("aria-label", dict.ttl_clear);
+    const hcBtn = document.getElementById("holidayCloseBtn");
+    if (hcBtn) hcBtn.setAttribute("aria-label", dict.ttl_close);
+    const mcBtn = document.getElementById("modalCloseBtn");
+    if (mcBtn) mcBtn.setAttribute("aria-label", dict.ttl_close);
+    const tcBtn = document.getElementById("toolModalCloseBtn");
+    if (tcBtn) tcBtn.setAttribute("aria-label", dict.ttl_close);
+    if (window.YaHalyavaTools && typeof window.YaHalyavaTools.refreshLang === "function") {
+      window.YaHalyavaTools.refreshLang();
+    }
   }
 
   function resolveImageUrl(uri) {
@@ -613,16 +1068,18 @@
     showToast(`${dict.copied}${code}`);
   }
 
-  function openDealModal(deal) {
+  function openDealModal(rawDeal) {
+    const deal = getLocalizedDeal(rawDeal);
+    const dict = I18N[state.lang] || I18N.uk;
     const modal = document.getElementById("dealModal");
     const region = partnerRegionOf(deal);
     const pill = document.getElementById("modalRegionPill");
     if (region === "ua") {
       pill.hidden = false;
-      pill.textContent = "ПАРТНЕР UA • РЕКЛАМА";
+      pill.textContent = trLocal("ПАРТНЕР UA • РЕКЛАМА", "UA-PARTNER • ANZEIGE", "UA PARTNER • AD", "ПАРТНЁР UA • РЕКЛАМА");
     } else if (region === "de") {
       pill.hidden = false;
-      pill.textContent = "DE PARTNER • ANZEIGE";
+      pill.textContent = trLocal("DE PARTNER • ANZEIGE", "DE PARTNER • ANZEIGE", "DE PARTNER • AD", "DE ПАРТНЁР • РЕКЛАМА");
     } else {
       pill.hidden = true;
     }
@@ -650,7 +1107,7 @@
     const promoBtn = document.getElementById("modalPromoBtn");
     if (deal.promoCode) {
       promoBtn.hidden = false;
-      promoBtn.textContent = `Промокод: ${deal.promoCode}`;
+      promoBtn.textContent = `${dict.modal_promo_prefix || "Code: "}${deal.promoCode}`;
       promoBtn.onclick = () => copyPromo(deal.promoCode);
     } else {
       promoBtn.hidden = true;
@@ -664,6 +1121,7 @@
     if (safeTarget && linkApproved) {
       urlBtn.href = safeTarget;
       urlBtn.onclick = null;
+      urlBtn.textContent = dict.modal_open_offer || "Open Offer ↗";
       urlBtn.hidden = false;
       if (lockedBtn) lockedBtn.hidden = true;
       if (reviewNote) reviewNote.hidden = true;
@@ -673,17 +1131,11 @@
       urlBtn.hidden = true;
       if (lockedBtn) {
         lockedBtn.hidden = false;
-        lockedBtn.textContent = state.lang === "ru"
-          ? "🔒 Ссылка на проверке"
-          : (state.lang === "en" ? "🔒 Link under review" : "🔒 Посилання на перевірці");
+        lockedBtn.textContent = dict.link_review_pill;
       }
       if (reviewNote) {
         reviewNote.hidden = false;
-        reviewNote.textContent = state.lang === "ru"
-          ? "Акция уже доступна для просмотра. Переход по ссылке откроется после проверки администратором."
-          : (state.lang === "en"
-            ? "You can read the offer now. External link opens after admin approval."
-            : "Матеріал доступний для перегляду. Перехід за посиланням відкриється після перевірки адміністратором.");
+        reviewNote.textContent = dict.link_review_note;
       }
     } else {
       urlBtn.removeAttribute("href");
@@ -694,9 +1146,10 @@
     }
     const shareBtn = document.getElementById("modalShareBtn");
     if (shareBtn) {
+      shareBtn.textContent = dict.modal_share || "↗ Share";
       shareBtn.onclick = () => {
         const shareTitle = cleanDisplayText(deal.title || "YaHalyava");
-        const shareText = `${shareTitle}${deal.promoCode ? ` • Промокод: ${deal.promoCode}` : ""}`;
+        const shareText = `${shareTitle}${deal.promoCode ? ` • ${dict.modal_promo_prefix || "Code: "}${deal.promoCode}` : ""}`;
         if (window.YaHalyavaTools && typeof window.YaHalyavaTools.shareItem === "function") {
           window.YaHalyavaTools.shareItem({ title: shareTitle, text: shareText, url: "https://yahalyva.pp.ua/" });
         }
@@ -707,7 +1160,8 @@
     document.getElementById("modalCloseBtn").focus();
   }
 
-  function createDealCardElement(deal) {
+  function createDealCardElement(rawDeal) {
+    const deal = getLocalizedDeal(rawDeal);
     const region = partnerRegionOf(deal);
     const isSaved = state.savedKeys.includes(deal.syncKey);
     const dict = I18N[state.lang] || I18N.uk;
@@ -720,8 +1174,8 @@
 
     const ribbonHtml = region
       ? `<div class="partner-ribbon ${region}">
-           <span>✓ ${region === "ua" ? "ПАРТНЕР UA • РЕКЛАМА" : "DE PARTNER • ANZEIGE"}</span>
-           <span class="ribbon-sub">${region === "ua" ? "Україна" : "Deutschland"}</span>
+           <span>✓ ${region === "ua" ? trLocal("ПАРТНЕР UA • РЕКЛАМА", "UA-PARTNER • ANZEIGE", "UA PARTNER • AD", "ПАРТНЁР UA • РЕКЛАМА") : trLocal("DE PARTNER • ANZEIGE", "DE PARTNER • ANZEIGE", "DE PARTNER • AD", "DE ПАРТНЁР • РЕКЛАМА")}</span>
+           <span class="ribbon-sub">${region === "ua" ? trLocal("Україна", "Ukraine", "Ukraine", "Украина") : trLocal("Deutschland", "Deutschland", "Germany", "Германия")}</span>
          </div>`
       : "";
 
@@ -730,13 +1184,14 @@
       : "";
 
     const cardEditBtnHtml = state.isAdminUnlocked
-      ? `<button class="card-edit-btn focusable" type="button" title="Редагувати акцію" aria-label="Редагувати акцію">✎</button>`
+      ? `<button class="card-edit-btn focusable" type="button" title="${escapeHtml(dict.ttl_edit)}" aria-label="${escapeHtml(dict.ttl_edit)}">✎</button>`
       : "";
 
     const cardLocalFallback = resolveLocalDrawableFallbackUrl(deal.imageUri);
     const cardRawFallback = resolveRawFallbackUrl(deal.imageUri);
     const cardIsAid = Boolean(deal && (deal.category === "HUMANITARIAN" || /^(aid_news_|to4ka_aid_)/i.test(String(deal.syncKey || ""))));
     const cardWmSrc = cardIsAid ? "assets/yadopoboga-logo.png?v=sharp1" : "assets/yahalyava-badge-wm.png";
+    const catLabel = getBuiltInCategoryLabel(deal.category);
     card.innerHTML = `
       ${ribbonHtml}
       <div class="card-visual">
@@ -744,11 +1199,11 @@
         <div class="visual-top-row">
           <div class="visual-badges">
             ${deal.badge ? `<span class="badge-pill">${escapeHtml(deal.badge)}</span>` : ""}
-            <span class="badge-pill cat">${escapeHtml(deal.category)}</span>
+            <span class="badge-pill cat">${escapeHtml(catLabel)}</span>
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
             ${cardEditBtnHtml}
-            <button class="bookmark-btn focusable ${isSaved ? "is-saved" : ""}" type="button" aria-label="Зберегти">${isSaved ? "★" : "☆"}</button>
+            <button class="bookmark-btn focusable ${isSaved ? "is-saved" : ""}" type="button" aria-label="${escapeHtml(dict.ttl_save)}">${isSaved ? "★" : "☆"}</button>
           </div>
         </div>
         <div class="visual-bottom-left">
@@ -760,12 +1215,12 @@
       <div class="card-body">
         <h3 class="card-title">${escapeHtml(deal.title)}</h3>
         <p class="card-summary">${escapeHtml(deal.summary)}</p>
-        ${deal.isLinkApproved === false ? `<div style="margin-bottom:8px;"><span class="status-pill st-pending" style="font-size:0.74em;">🔒 ${state.lang === "ru" ? "Ссылка на проверке" : (state.lang === "en" ? "Link under review" : "Посилання на перевірці")}</span></div>` : ""}
+        ${deal.isLinkApproved === false ? `<div style="margin-bottom:8px;"><span class="status-pill st-pending" style="font-size:0.74em;">${escapeHtml(dict.link_review_pill)}</span></div>` : ""}
         <div class="card-footer">
           <span class="expiry-label">${escapeHtml(deal.expiresAtLabel || "")}</span>
           <div style="display:flex;gap:6px;align-items:center;">
             ${promoHtml}
-            <button class="claim-btn focusable" type="button">${escapeHtml(deal.isLinkApproved === false ? (state.lang === "ru" ? "Открыть" : (state.lang === "en" ? "View" : "Деталі")) : dict.claim)}</button>
+            <button class="claim-btn focusable" type="button">${escapeHtml(deal.isLinkApproved === false ? dict.details_btn : dict.claim)}</button>
           </div>
         </div>
       </div>
@@ -2135,7 +2590,7 @@
      ========================================================= */
   function openSmartMatchModal() {
     const modal = document.getElementById("toolModal");
-    document.getElementById("toolModalTitle").textContent = "Розумний підбір халяви";
+    document.getElementById("toolModalTitle").textContent = trLocal("Розумний підбір халяви", "Smarte Deal-Suche", "Smart Deal Match", "Умный подбор халявы");
     const body = document.getElementById("toolModalBody");
     let filterCountry = "ALL";
     let onlyPromo = false;
@@ -2146,13 +2601,13 @@
         const okCountry = filterCountry === "ALL" || (filterCountry === "UA" && reg === "ua") || (filterCountry === "DE" && reg === "de");
         const okPromo = !onlyPromo || Boolean(d.promoCode);
         return okCountry && okPromo;
-      });
+      }).map(getLocalizedDeal);
       body.innerHTML = `
         <div class="tool-chip-row">
-          <button class="cat-chip ${filterCountry === "ALL" ? "is-active" : ""}" data-mc="ALL">Усі країни</button>
-          <button class="cat-chip ${filterCountry === "UA" ? "is-active" : ""}" data-mc="UA">Україна (UA)</button>
-          <button class="cat-chip ${filterCountry === "DE" ? "is-active" : ""}" data-mc="DE">Німеччина (DE)</button>
-          <button class="cat-chip ${onlyPromo ? "is-active" : ""}" id="togglePromoMatch">Тільки з промокодом</button>
+          <button class="cat-chip ${filterCountry === "ALL" ? "is-active" : ""}" data-mc="ALL">${trLocal("Усі країни", "Alle Länder", "All countries", "Все страны")}</button>
+          <button class="cat-chip ${filterCountry === "UA" ? "is-active" : ""}" data-mc="UA">${trLocal("Україна (UA)", "Ukraine (UA)", "Ukraine (UA)", "Украина (UA)")}</button>
+          <button class="cat-chip ${filterCountry === "DE" ? "is-active" : ""}" data-mc="DE">${trLocal("Німеччина (DE)", "Deutschland (DE)", "Germany (DE)", "Германия (DE)")}</button>
+          <button class="cat-chip ${onlyPromo ? "is-active" : ""}" id="togglePromoMatch">${trLocal("Тільки з промокодом", "Nur mit Code", "Promo code only", "Только с промокодом")}</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${items.map((d, i) => `
@@ -2162,9 +2617,9 @@
                 ${d.promoCode ? `<button class="promo-copy-btn" data-copy="${escapeHtml(d.promoCode)}">${escapeHtml(d.promoCode)}</button>` : ""}
               </div>
               <span style="font-size:0.84em;color:var(--text-muted);">${escapeHtml(d.summary)}</span>
-              <div><button class="claim-btn" data-open-deal="${i}">Відкрити →</button></div>
+              <div><button class="claim-btn" data-open-deal="${i}">${trLocal("Відкрити →", "Öffnen →", "Open →", "Открыть →")}</button></div>
             </div>
-          `).join("") || `<p>Нічого не знайдено за цим фільтром.</p>`}
+          `).join("") || `<p>${trLocal("Нічого не знайдено за цим фільтром.", "Keine Treffer für diesen Filter.", "No matches for this filter.", "Ничего не найдено по этому фильтру.")}</p>`}
         </div>
       `;
       body.querySelectorAll("[data-mc]").forEach((b) => { b.onclick = () => { filterCountry = b.dataset.mc; draw(); }; });
@@ -2180,29 +2635,30 @@
 
   function openAdvisorModal() {
     const modal = document.getElementById("toolModal");
-    document.getElementById("toolModalTitle").textContent = "Помічник YaHalyava (ІІ-Чат)";
+    document.getElementById("toolModalTitle").textContent = trLocal("Помічник YaHalyava (ІІ-Чат)", "YaHalyava Assistent (KI-Chat)", "YaHalyava Assistant (AI Chat)", "Помощник YaHalyava (ИИ-Чат)");
     const body = document.getElementById("toolModalBody");
 
     function renderChat(queryText) {
       const q = (queryText || "").trim().toLowerCase();
+      const locDeals = state.deals.map(getLocalizedDeal);
       const matched = !q
-        ? state.deals.slice(0, 3)
-        : state.deals.filter((d) =>
+        ? locDeals.slice(0, 3)
+        : locDeals.filter((d) =>
             `${d.title} ${d.summary} ${d.brandName} ${d.promoCode} ${d.category}`.toLowerCase().includes(q)
           );
-      const list = matched.length ? matched : state.deals.slice(0, 2);
+      const list = matched.length ? matched : locDeals.slice(0, 2);
 
       body.innerHTML = `
-        <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Оберіть тему або напишіть, що шукаєте (кава, промокод, смартфон, Німеччина):</p>
+        <p style="margin:0;color:var(--text-muted);font-size:0.9em;">${trLocal("Оберіть тему або напишіть, що шукаєте (кава, промокод, смартфон, Німеччина):", "Thema wählen oder Suchbegriff eingeben (Kaffee, Gutschein, Smartphone, DE):", "Pick a topic or type what you need (coffee, promo, phone, Germany):", "Выберите тему или напишите, что ищете (кофе, промокод, смартфон, Германия):")}</p>
         <div class="tool-chip-row">
-          <button class="cat-chip" data-q="промокод">Промокоди на знижку</button>
-          <button class="cat-chip" data-q="кава">Пробники та кава</button>
-          <button class="cat-chip" data-q="смартфон">Розіграші техніки</button>
-          <button class="cat-chip" data-q="de">Акції Німеччини</button>
+          <button class="cat-chip" data-q="${trLocal("промокод", "gutschein", "promo", "промокод")}">${trLocal("Промокоди на знижку", "Rabattcodes", "Promo codes", "Промокоды на скидку")}</button>
+          <button class="cat-chip" data-q="${trLocal("кава", "kaffee", "coffee", "кофе")}">${trLocal("Пробники та кава", "Proben & Kaffee", "Samples & coffee", "Пробники и кофе")}</button>
+          <button class="cat-chip" data-q="${trLocal("смартфон", "smartphone", "smartphone", "смартфон")}">${trLocal("Розіграші техніки", "Technik-Gewinnspiele", "Tech giveaways", "Розыгрыши техники")}</button>
+          <button class="cat-chip" data-q="de">${trLocal("Акції Німеччини", "Deals Deutschland", "Germany deals", "Акции Германии")}</button>
         </div>
         <div class="chat-input-row">
-          <input type="text" id="advisorInput" placeholder="Наприклад: промокод або тест-бокс..." value="${escapeHtml(queryText || "")}" />
-          <button class="primary-btn" id="advisorAskBtn" type="button">Знайти</button>
+          <input type="text" id="advisorInput" placeholder="${escapeHtml(trLocal("Наприклад: промокод або тест-бокс...", "z. B. Gutschein oder Testbox...", "e.g. promo code or free sample...", "Например: промокод или тест-бокс..."))}" value="${escapeHtml(queryText || "")}" />
+          <button class="primary-btn" id="advisorAskBtn" type="button">${trLocal("Знайти", "Suchen", "Find", "Найти")}</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${list.map((d, i) => `
@@ -2212,7 +2668,7 @@
                 ${d.promoCode ? `<button class="promo-copy-btn" data-copy="${escapeHtml(d.promoCode)}">${escapeHtml(d.promoCode)}</button>` : ""}
               </div>
               <span style="font-size:0.84em;color:var(--text-muted);">${escapeHtml(d.summary)}</span>
-              <div><button class="claim-btn" data-open-idx="${i}">Детальніше →</button></div>
+              <div><button class="claim-btn" data-open-idx="${i}">${trLocal("Детальніше →", "Details →", "Details →", "Подробнее →")}</button></div>
             </div>
           `).join("")}
         </div>
@@ -2231,16 +2687,16 @@
 
   function openAlertsModal() {
     const modal = document.getElementById("toolModal");
-    document.getElementById("toolModalTitle").textContent = "FCM Сповіщення та Оновлення";
+    document.getElementById("toolModalTitle").textContent = trLocal("FCM Сповіщення та Оновлення", "FCM-Hinweise & Updates", "FCM Alerts & Updates", "FCM Уведомления и Обновления");
     const body = document.getElementById("toolModalBody");
     const ann = state.announcement;
     const holiday = resolveActiveHoliday();
     body.innerHTML = `
       ${ann ? `
         <div class="tool-result-item">
-          <strong>${escapeHtml(ann.title || "Оновлення YaHalyava")}</strong>
+          <strong>${escapeHtml(ann.title || trLocal("Оновлення YaHalyava", "YaHalyava-Update", "YaHalyava Update", "Обновление YaHalyava"))}</strong>
           <span style="font-size:0.86em;color:var(--text-muted);">${escapeHtml(ann.message || "")}</span>
-          ${safeUrl(ann.targetUrl) ? `<div><a class="claim-btn" href="${escapeHtml(safeUrl(ann.targetUrl))}" target="_blank" rel="noopener noreferrer">Відкрити →</a></div>` : ""}
+          ${safeUrl(ann.targetUrl) ? `<div><a class="claim-btn" href="${escapeHtml(safeUrl(ann.targetUrl))}" target="_blank" rel="noopener noreferrer">${trLocal("Відкрити →", "Öffnen →", "Open →", "Открыть →")}</a></div>` : ""}
         </div>
       ` : ""}
       ${holiday ? `
@@ -2250,20 +2706,20 @@
         </div>
       ` : ""}
       <div class="tool-result-item">
-        <strong>Синхронізація акцій: ${escapeHtml(state.syncSource)} (всього ${state.deals.length})</strong>
-        <span style="font-size:0.86em;color:var(--text-muted);">Акції підтягуються автоматично з Promoter.in.ua, YarPrint та GitHub.</span>
+        <strong>${trLocal("Синхронізація акцій:", "Deal-Sync:", "Deal Sync:", "Синхронизация акций:")} ${escapeHtml(state.syncSource)} (${trLocal("всього", "gesamt", "total", "всего")} ${state.deals.length})</strong>
+        <span style="font-size:0.86em;color:var(--text-muted);">${trLocal("Акції підтягуються автоматично з відкритих джерел та GitHub.", "Deals werden automatisch aus offenen Quellen und GitHub aktualisiert.", "Deals sync automatically from open sources and GitHub.", "Акции подтягиваются автоматически из открытых источников и GitHub.")}</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="secondary-btn" id="modalSyncRefreshBtn" type="button">Оновити акції зараз</button>
-          <a class="primary-btn" href="https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">Скачати APK</a>
+          <button class="secondary-btn" id="modalSyncRefreshBtn" type="button">${trLocal("Оновити акції зараз", "Jetzt aktualisieren", "Refresh deals now", "Обновить акции сейчас")}</button>
+          <a class="primary-btn" href="https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">${trLocal("Скачати APK", "APK laden", "Download APK", "Скачать APK")}</a>
         </div>
       </div>
       <div class="tool-result-item">
-        <strong>Повернення та нагадування (без реєстрацій)</strong>
-        <span style="font-size:0.86em;color:var(--text-muted);">Отримуйте нагадування браузера, читайте RSS або додайте сайт на екран телефону.</span>
+        <strong>${trLocal("Повернення та нагадування (без реєстрацій)", "Erinnerungen & RSS (ohne Anmeldung)", "Alerts & Reminders (no sign-up)", "Возврат и напоминания (без регистрации)")}</strong>
+        <span style="font-size:0.86em;color:var(--text-muted);">${trLocal("Отримуйте нагадування браузера, читайте RSS або додайте сайт на екран телефону.", "Browser-Hinweise aktivieren, RSS lesen oder Website auf dem Startbildschirm speichern.", "Enable browser alerts, subscribe via RSS, or add the site to your home screen.", "Получайте напоминания браузера, читайте RSS или добавьте сайт на экран телефона.")}</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="secondary-btn" id="modalNotifPermBtn" type="button">⚡ Сповіщення браузера</button>
-          <a class="secondary-btn" style="text-decoration:none;" href="rss.xml" target="_blank" rel="noopener noreferrer">RSS-стрічка</a>
-          ${window.YaHalyavaPWA && window.YaHalyavaPWA.canInstall() ? `<button class="primary-btn" id="modalPwaInstallBtn" type="button">📲 На екран</button>` : ""}
+          <button class="secondary-btn" id="modalNotifPermBtn" type="button">⚡ ${trLocal("Сповіщення браузера", "Browser-Hinweise", "Browser alerts", "Уведомления браузера")}</button>
+          <a class="secondary-btn" style="text-decoration:none;" href="rss.xml" target="_blank" rel="noopener noreferrer">${trLocal("RSS-стрічка", "RSS-Feed", "RSS Feed", "RSS-лента")}</a>
+          ${window.YaHalyavaPWA && window.YaHalyavaPWA.canInstall() ? `<button class="primary-btn" id="modalPwaInstallBtn" type="button">📲 ${trLocal("На екран", "Installieren", "Install", "На экран")}</button>` : ""}
         </div>
       </div>
     `;
@@ -2460,18 +2916,21 @@
   }
 
   function renderPartners() {
+    const dict = I18N[state.lang] || I18N.uk;
     const grid = document.getElementById("partnersGrid");
     grid.innerHTML = "";
     PARTNER_NETWORKS.forEach((p) => {
+      const badge = (state.lang !== "uk" && p.badgeI18n && p.badgeI18n[state.lang]) || p.badge;
+      const desc = (state.lang !== "uk" && p.descI18n && p.descI18n[state.lang]) || p.desc;
       const box = document.createElement("div");
       box.className = "partner-card";
       box.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <strong>${escapeHtml(p.name)}</strong>
-          <span class="device-pill">${escapeHtml(p.badge)}</span>
+          <span class="device-pill">${escapeHtml(badge)}</span>
         </div>
-        <p style="margin:0 0 12px;color:var(--text-muted);font-size:0.88em;">${escapeHtml(p.desc)}</p>
-        <a class="primary-btn focusable" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">Відкрити кабінет ↗</a>
+        <p style="margin:0 0 12px;color:var(--text-muted);font-size:0.88em;">${escapeHtml(desc)}</p>
+        <a class="primary-btn focusable" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(dict.partner_open_btn || "Open ↗")}</a>
       `;
       grid.appendChild(box);
     });
@@ -2488,12 +2947,12 @@
     }
     el.innerHTML = `
       <div style="min-width:0;flex:1;">
-        <strong>${escapeHtml(ann.title || "Оголошення YaHalyava")}</strong>
+        <strong>${escapeHtml(ann.title || trLocal("Оголошення YaHalyava", "YaHalyava-Hinweis", "YaHalyava Announcement", "Объявление YaHalyava"))}</strong>
         ${ann.message ? `<div style="font-size:0.86em;color:var(--text-muted);margin-top:2px;">${escapeHtml(ann.message)}</div>` : ""}
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
-        ${safeUrl(ann.targetUrl) ? `<a class="claim-btn" href="${escapeHtml(safeUrl(ann.targetUrl))}" target="_blank" rel="noopener noreferrer">Відкрити →</a>` : ""}
-        <button class="secondary-btn" id="closeOtaBannerBtn" type="button" aria-label="Закрити">✕</button>
+        ${safeUrl(ann.targetUrl) ? `<a class="claim-btn" href="${escapeHtml(safeUrl(ann.targetUrl))}" target="_blank" rel="noopener noreferrer">${trLocal("Відкрити →", "Öffnen →", "Open →", "Открыть →")}</a>` : ""}
+        <button class="secondary-btn" id="closeOtaBannerBtn" type="button" aria-label="${escapeHtml((I18N[state.lang] || I18N.uk).ttl_close)}">✕</button>
       </div>
     `;
     triggerBannerEntrance(el, ann.id || `${ann.title}|${ann.message}`);
@@ -2522,7 +2981,8 @@
     renderShareFindCard();
     renderHomeAdPromoBanner();
 
-    document.getElementById("humorQuoteText").textContent = JOKES[state.jokeIdx % JOKES.length];
+    const activeJokes = getActiveJokes();
+    document.getElementById("humorQuoteText").textContent = activeJokes[state.jokeIdx % activeJokes.length];
 
     const savedCountEl = document.getElementById("railSavedCount");
     savedCountEl.textContent = String(state.savedKeys.length);
@@ -2589,9 +3049,10 @@
           if (!aidLiveFetchStarted) {
             fetchLiveHumanitarianFromBrowser(false);
           }
+          const dict = I18N[state.lang] || I18N.uk;
           aidGrid.innerHTML = `<div class="cabinet-card" style="grid-column:1/-1;text-align:center;">
-            <p style="margin:0 0 8px;"><strong>${aidLiveLoading ? "⏳ Завантаження новин гуманітарної допомоги..." : "Поки немає новин у цьому розділі"}</strong></p>
-            <p style="margin:0;color:var(--text-muted);font-size:0.9em;">Новини підтягуються автоматично з відкритих джерел. Натисніть «Оновити», щоб перевірити зараз.</p>
+            <p style="margin:0 0 8px;"><strong>${escapeHtml(aidLiveLoading ? dict.aid_loading : dict.aid_empty)}</strong></p>
+            <p style="margin:0;color:var(--text-muted);font-size:0.9em;">${escapeHtml(dict.aid_empty_sub)}</p>
           </div>`;
         } else {
           aidItems.forEach((d) => aidGrid.appendChild(createDealCardElement(d)));
@@ -3169,7 +3630,7 @@
   });
 
   document.getElementById("languageSelect").addEventListener("change", (e) => {
-    state.lang = e.target.value;
+    state.lang = normalizeLangCode(e.target.value);
     localStorage.setItem("yahalyava_lang", state.lang);
     updateHomeFeedbackCta();
     render();
@@ -3189,7 +3650,8 @@
   });
 
   document.getElementById("nextJokeBtn").addEventListener("click", () => {
-    state.jokeIdx = (state.jokeIdx + 1) % JOKES.length;
+    const activeJokes = getActiveJokes();
+    state.jokeIdx = (state.jokeIdx + 1) % activeJokes.length;
     render();
   });
 

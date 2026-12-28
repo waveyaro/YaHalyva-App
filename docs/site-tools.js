@@ -8,6 +8,26 @@
   var MAX_ERRORS = 30;
   var deferredInstallPrompt = null;
 
+  function getLang() {
+    var l = "";
+    try { l = String(document.documentElement.lang || "").toLowerCase(); } catch (e) {}
+    if (!l) {
+      try { l = String(localStorage.getItem("yahalyava_lang") || "").toLowerCase(); } catch (e) {}
+    }
+    if (l.indexOf("de") === 0) return "de";
+    if (l.indexOf("en") === 0) return "en";
+    if (l.indexOf("ru") === 0) return "ru";
+    return "uk";
+  }
+
+  function tr(uk, de, en, ru) {
+    var l = getLang();
+    if (l === "de") return de || en || uk;
+    if (l === "en") return en || uk;
+    if (l === "ru") return ru || uk;
+    return uk;
+  }
+
   var INDEXNOW_URLS = [
     "https://yahalyva.pp.ua/",
     "https://yahalyva.pp.ua/about.html",
@@ -112,12 +132,12 @@
     bar.id = "yhPwaBar";
     bar.className = "yh-pwa-bar";
     bar.setAttribute("role", "region");
-    bar.setAttribute("aria-label", "Встановити YaHalyava");
+    bar.setAttribute("aria-label", tr("Встановити YaHalyava", "YaHalyava installieren", "Install YaHalyava", "Установить YaHalyava"));
     bar.innerHTML =
-      '<span class="yh-pwa-text"><strong>📲 Встановити YaHalyava</strong><small>Швидкий доступ з екрана та офлайн-гайди</small></span>' +
+      '<span class="yh-pwa-text"><strong>📲 ' + tr("Встановити YaHalyava", "YaHalyava installieren", "Install YaHalyava", "Установить YaHalyava") + '</strong><small>' + tr("Швидкий доступ з екрана та офлайн-гайди", "Schnellzugriff & Offline-Guides", "Quick home-screen access & offline guides", "Быстрый доступ с экрана и офлайн-гайды") + '</small></span>' +
       '<div class="yh-pwa-actions">' +
-      '<button type="button" class="primary-btn" id="yhPwaInstallBtn">Встановити</button>' +
-      '<button type="button" class="yh-pwa-close" id="yhPwaDismissBtn" aria-label="Сховати">✕</button>' +
+      '<button type="button" class="primary-btn" id="yhPwaInstallBtn">' + tr("Встановити", "Installieren", "Install", "Установить") + '</button>' +
+      '<button type="button" class="yh-pwa-close" id="yhPwaDismissBtn" aria-label="' + tr("Сховати", "Ausblenden", "Hide", "Скрыть") + '">✕</button>' +
       '</div>';
     document.body.appendChild(bar);
 
@@ -187,7 +207,7 @@
 
   function shareItem(opts) {
     var title = (opts && opts.title) ? String(opts.title) : "YaHalyava";
-    var text = (opts && opts.text) ? String(opts.text) : "Акції, пробники та промокоди на YaHalyava";
+    var text = (opts && opts.text) ? String(opts.text) : tr("Акції, пробники та промокоди на YaHalyava", "Gratisproben & Gutscheine auf YaHalyava", "Deals, free samples & promo codes on YaHalyava", "Акции, пробники и промокоды на YaHalyava");
     var url = (opts && opts.url) ? String(opts.url) : SITE_URL;
     if (navigator.share && typeof navigator.share === "function") {
       navigator.share({ title: title, text: text, url: url }).catch(function () {});
@@ -196,14 +216,14 @@
     var payload = text + "\n" + url;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(payload).then(function () {
-        showMiniToast("Посилання скопійовано для відправки!");
+        showMiniToast(tr("Посилання скопійовано для відправки!", "Link zum Teilen kopiert!", "Link copied to share!", "Ссылка скопирована для отправки!"));
       }).catch(function () {
         fallbackCopy(payload);
-        showMiniToast("Посилання скопійовано!");
+        showMiniToast(tr("Посилання скопійовано!", "Link kopiert!", "Link copied!", "Ссылка скопирована!"));
       });
     } else {
       fallbackCopy(payload);
-      showMiniToast("Посилання скопійовано!");
+      showMiniToast(tr("Посилання скопійовано!", "Link kopiert!", "Link copied!", "Ссылка скопирована!"));
     }
   }
 
@@ -234,8 +254,8 @@
       "DTSTAMP:" + fmtIcsDate(now),
       "DTSTART:" + fmtIcsDate(start),
       "DTEND:" + fmtIcsDate(end),
-      "SUMMARY:" + icsEscape("YaHalyava: " + (gw.title || "Розіграш")),
-      "DESCRIPTION:" + icsEscape((gw.prizeDescription || "Перевірте підсумки розіграшу") + " — " + SITE_URL),
+      "SUMMARY:" + icsEscape("YaHalyava: " + (gw.title || tr("Розіграш", "Gewinnspiel", "Giveaway", "Розыгрыш"))),
+      "DESCRIPTION:" + icsEscape((gw.prizeDescription || tr("Перевірте підсумки розіграшу", "Gewinnspiel-Ergebnisse prüfen", "Check giveaway results", "Проверьте итоги розыгрыша")) + " — " + SITE_URL),
       "URL:" + SITE_URL,
       "END:VEVENT",
       "END:VCALENDAR"
@@ -249,31 +269,31 @@
     a.click();
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    showMiniToast("Файл нагадування .ics збережено!");
+    showMiniToast(tr("Файл нагадування .ics збережено!", "Kalender-Erinnerung (.ics) gespeichert!", "Calendar reminder (.ics) saved!", "Файл напоминания .ics сохранён!"));
   }
 
   /* ── 5. Browser Notification Opt-in Reminder ── */
   function requestReminderPermission() {
     if (!("Notification" in window)) {
-      showMiniToast("Цей браузер не підтримує сповіщення — підпишіться на RSS або Telegram.");
+      showMiniToast(tr("Цей браузер не підтримує сповіщення — підпишіться на RSS або Telegram.", "Dieser Browser unterstützt keine Benachrichtigungen — nutzen Sie RSS oder Telegram.", "This browser does not support notifications — try RSS or Telegram.", "Этот браузер не поддерживает уведомления — подпишитесь на RSS или Telegram."));
       return Promise.resolve("unsupported");
     }
     if (Notification.permission === "granted") {
       try {
-        new Notification("YaHalyava", { body: "Сповіщення вже увімкнені! Заглядайте за свіжими акціями.", icon: "./icon.svg" });
+        new Notification("YaHalyava", { body: tr("Сповіщення вже увімкнені! Заглядайте за свіжими акціями.", "Benachrichtigungen sind bereits aktiv!", "Notifications are already enabled! Check back for fresh deals.", "Уведомления уже включены! Заглядывайте за свежими акциями."), icon: "./icon.svg" });
       } catch (e) {}
-      showMiniToast("Сповіщення браузера вже увімкнені!");
+      showMiniToast(tr("Сповіщення браузера вже увімкнені!", "Browser-Benachrichtigungen sind bereits aktiv!", "Browser notifications are already enabled!", "Уведомления браузера уже включены!"));
       return Promise.resolve("granted");
     }
     if (Notification.permission === "denied") {
-      showMiniToast("Сповіщення вимкнені в налаштуваннях браузера.");
+      showMiniToast(tr("Сповіщення вимкнені в налаштуваннях браузера.", "Benachrichtigungen sind im Browser blockiert.", "Notifications are blocked in browser settings.", "Уведомления отключены в настройках браузера."));
       return Promise.resolve("denied");
     }
     return Notification.requestPermission().then(function (perm) {
       if (perm === "granted") {
-        showMiniToast("Сповіщення увімкнені! Дякуємо.");
+        showMiniToast(tr("Сповіщення увімкнені! Дякуємо.", "Benachrichtigungen aktiviert! Danke.", "Notifications enabled! Thank you.", "Уведомления включены! Спасибо."));
       } else {
-        showMiniToast("Можна завжди користуватися RSS або Telegram.");
+        showMiniToast(tr("Можна завжди користуватися RSS або Telegram.", "Sie können jederzeit RSS oder Telegram nutzen.", "You can always use RSS or Telegram.", "Можно всегда пользоваться RSS или Telegram."));
       }
       return perm;
     }).catch(function () {
@@ -327,20 +347,20 @@
       window.location.href = "mailto:" + SUPPORT_EMAIL;
       return;
     }
-    menuApi.openModal("Підтримка YaHalyava", function (body, close) {
+    menuApi.openModal(tr("Підтримка YaHalyava", "YaHalyava Support", "YaHalyava Support", "Поддержка YaHalyava"), function (body, close) {
       var tg = getTelegramUrl();
       var canInst = Boolean(deferredInstallPrompt && !isStandalone());
       body.innerHTML =
         '<div class="stack-sm">' +
-        '<p style="margin:0;font-size:0.9em;color:var(--text-muted);line-height:1.45;">Швидкі способи зв\'язатися з командою без зайвих реєстрацій і сторонніх чатів:</p>' +
-        '<button type="button" class="primary-btn" id="supFeedbackBtn" style="width:100%;justify-content:center;">✉ Написати через форму на сайті</button>' +
-        '<a class="secondary-btn" style="text-decoration:none;justify-content:center;" href="mailto:' + SUPPORT_EMAIL + '?subject=YaHalyava%20%E2%80%94%20%D0%BF%D0%B8%D1%82%D0%B0%D0%BD%D0%BD%D1%8F">✉ Прямий Email: ' + SUPPORT_EMAIL + '</a>' +
+        '<p style="margin:0;font-size:0.9em;color:var(--text-muted);line-height:1.45;">' + tr("Швидкі способи зв'язатися з командою без зайвих реєстрацій і сторонніх чатів:", "Schneller Kontakt zum Team ohne zusätzliche Registrierung:", "Quick ways to reach the team without extra sign-ups:", "Быстрые способы связаться с командой без лишних регистраций:") + '</p>' +
+        '<button type="button" class="primary-btn" id="supFeedbackBtn" style="width:100%;justify-content:center;">✉ ' + tr("Написати через форму на сайті", "Nachricht über Website-Formular", "Send message via website form", "Написать через форму на сайте") + '</button>' +
+        '<a class="secondary-btn" style="text-decoration:none;justify-content:center;" href="mailto:' + SUPPORT_EMAIL + '?subject=YaHalyava%20Support">✉ ' + tr("Прямий Email: ", "Direkte E-Mail: ", "Direct Email: ", "Прямой Email: ") + SUPPORT_EMAIL + '</a>' +
         (tg ? '<a class="secondary-btn" style="text-decoration:none;justify-content:center;" href="' + tg.replace(/"/g, "&quot;") + '" target="_blank" rel="noopener noreferrer">↗ Telegram YaHalyava</a>' : "") +
-        '<a class="secondary-btn" style="text-decoration:none;justify-content:center;" href="guides/faq.html">? Часті запитання (FAQ)</a>' +
-        '<a class="secondary-btn" style="text-decoration:none;justify-content:center;" href="rss.xml" target="_blank" rel="noopener noreferrer">⚡ Підписатися через RSS</a>' +
-        (canInst ? '<button type="button" class="secondary-btn" id="supInstallBtn" style="width:100%;justify-content:center;">📲 Встановити сайт на екран</button>' : "") +
+        '<a class="secondary-btn" style="text-decoration:none;justify-content:center;" href="guides/faq.html">? ' + tr("Часті запитання (FAQ)", "Häufige Fragen (FAQ)", "FAQ", "Частые вопросы (FAQ)") + '</a>' +
+        '<a class="secondary-btn" style="text-decoration:none;justify-content:center;" href="rss.xml" target="_blank" rel="noopener noreferrer">⚡ ' + tr("Підписатися через RSS", "Per RSS abonnieren", "Subscribe via RSS", "Подписаться через RSS") + '</a>' +
+        (canInst ? '<button type="button" class="secondary-btn" id="supInstallBtn" style="width:100%;justify-content:center;">📲 ' + tr("Встановити сайт на екран", "Website installieren", "Install app on home screen", "Установить сайт на экран") + '</button>' : "") +
         '</div>' +
-        '<div class="modal-actions"><button class="secondary-btn" type="button" data-close-m="1">Закрити</button></div>';
+        '<div class="modal-actions"><button class="secondary-btn" type="button" data-close-m="1">' + tr("Закрити", "Schließen", "Close", "Закрыть") + '</button></div>';
 
       body.querySelector("[data-close-m]").onclick = close;
       body.querySelector("#supFeedbackBtn").onclick = function () {
@@ -358,14 +378,29 @@
     });
   }
 
+  function refreshLang() {
+    var fab = document.getElementById("yhSupportFab");
+    if (fab) {
+      var lbl = tr("Підтримка та допомога", "Support & Hilfe", "Support & Help", "Поддержка и помощь");
+      fab.setAttribute("aria-label", lbl);
+      fab.title = lbl;
+    }
+    var bar = document.getElementById("yhPwaBar");
+    if (bar && bar.parentNode) {
+      bar.parentNode.removeChild(bar);
+      showPwaBar();
+    }
+  }
+
   function mountSupportFab() {
     if (!document.body || document.getElementById("yhSupportFab")) return;
     var btn = document.createElement("button");
     btn.id = "yhSupportFab";
     btn.type = "button";
     btn.className = "yh-support-fab focusable";
-    btn.setAttribute("aria-label", "Підтримка та допомога");
-    btn.title = "Підтримка та допомога";
+    var lbl = tr("Підтримка та допомога", "Support & Hilfe", "Support & Help", "Поддержка и помощь");
+    btn.setAttribute("aria-label", lbl);
+    btn.title = lbl;
     btn.textContent = "?";
     btn.onclick = openSupportModal;
     document.body.appendChild(btn);
@@ -397,6 +432,7 @@
     requestReminderPermission: requestReminderPermission,
     buildIndexNowPayload: buildIndexNowPayload,
     submitIndexNow: submitIndexNow,
-    openSupportModal: openSupportModal
+    openSupportModal: openSupportModal,
+    refreshLang: refreshLang
   };
 })();

@@ -53,6 +53,7 @@ import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 import com.example.data.model.SponsoredPartnerRegion
 import com.example.ui.PortalText
+import com.example.ui.localized
 import com.example.ui.theme.CoralPrimary
 
 private val GermanyCharcoal = Color(0xFF1C1F24)
@@ -166,6 +167,7 @@ fun FeaturedSponsoredHeroCard(
     val category = DealCategory.fromName(deal.category)
     val badge = DealBadge.fromName(deal.badge)
     val theme = partnerVisualTheme(region, language)
+    val loc = deal.localized(language)
 
     Surface(
         modifier = modifier
@@ -182,7 +184,7 @@ fun FeaturedSponsoredHeroCard(
         Box(modifier = Modifier.fillMaxSize()) {
             DealMediaImage(
                 imageUri = deal.imageUri,
-                contentDescription = deal.title,
+                contentDescription = loc.title,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
@@ -274,7 +276,7 @@ fun FeaturedSponsoredHeroCard(
                     }
 
                     Text(
-                        text = deal.title,
+                        text = loc.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
@@ -288,7 +290,7 @@ fun FeaturedSponsoredHeroCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = deal.summary,
+                            text = loc.summary,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.88f),
                             maxLines = 1,
@@ -334,6 +336,7 @@ fun FeaturedSponsoredDealCard(
     val category = DealCategory.fromName(deal.category)
     val badge = DealBadge.fromName(deal.badge)
     val theme = partnerVisualTheme(region, language)
+    val loc = deal.localized(language)
 
     Surface(
         modifier = modifier
@@ -411,7 +414,7 @@ fun FeaturedSponsoredDealCard(
             ) {
                 DealMediaImage(
                     imageUri = deal.imageUri,
-                    contentDescription = deal.title,
+                    contentDescription = loc.title,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
@@ -544,7 +547,7 @@ fun FeaturedSponsoredDealCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (deal.expiresAtLabel.isNotBlank()) {
+                    if (loc.expiresAtLabel.isNotBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f, fill = false)
@@ -557,7 +560,7 @@ fun FeaturedSponsoredDealCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = deal.expiresAtLabel,
+                                text = loc.expiresAtLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -585,7 +588,7 @@ fun FeaturedSponsoredDealCard(
                 }
 
                 Text(
-                    text = deal.title,
+                    text = loc.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -594,7 +597,7 @@ fun FeaturedSponsoredDealCard(
                 )
 
                 Text(
-                    text = deal.summary,
+                    text = loc.summary,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,

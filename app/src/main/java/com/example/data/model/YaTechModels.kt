@@ -42,7 +42,60 @@ enum class YaTechAvailability(
     fun label(lang: PortalLanguage): String = when (lang) {
         PortalLanguage.RU -> labelRu
         PortalLanguage.EN -> labelEn
-        else -> labelUk
+        PortalLanguage.DE -> when (this) {
+            IN_STOCK -> "Auf Lager"
+            ON_ORDER -> "Auf Bestellung"
+            ASK -> "Auf Anfrage"
+            OUT_OF_STOCK -> "Nicht vorrätig"
+        }
+        PortalLanguage.HE -> when (this) {
+            IN_STOCK -> "במלאי"
+            ON_ORDER -> "בהזמנה"
+            ASK -> "לבירור"
+            OUT_OF_STOCK -> "אזל מהמלאי"
+        }
+        PortalLanguage.FR -> when (this) {
+            IN_STOCK -> "En stock"
+            ON_ORDER -> "Sur commande"
+            ASK -> "Sur demande"
+            OUT_OF_STOCK -> "Rupture de stock"
+        }
+        PortalLanguage.UK -> labelUk
+    }
+
+    fun funText(lang: PortalLanguage): String = when (this) {
+        IN_STOCK -> when (lang) {
+            PortalLanguage.RU -> "Есть на складе — хоть сейчас в коробку"
+            PortalLanguage.EN -> "In warehouse — ready to ship"
+            PortalLanguage.DE -> "Auf Lager — sofort versandbereit"
+            PortalLanguage.HE -> "זמין במחסן — מוכן למשלוח"
+            PortalLanguage.FR -> "En stock — prêt à expédier"
+            PortalLanguage.UK -> funUk
+        }
+        ON_ORDER -> when (lang) {
+            PortalLanguage.RU -> "Привезём быстрее, чем остынет кофе"
+            PortalLanguage.EN -> "We will bring it before your coffee cools"
+            PortalLanguage.DE -> "Lieferung schneller als der Kaffee abkühlt"
+            PortalLanguage.HE -> "נביא מהר לפני שהקפה מתקרר"
+            PortalLanguage.FR -> "Livré avant que le café ne refroidisse"
+            PortalLanguage.UK -> funUk
+        }
+        ASK -> when (lang) {
+            PortalLanguage.RU -> "Наличие и цена — в чате за минуту"
+            PortalLanguage.EN -> "Availability and price in chat within a minute"
+            PortalLanguage.DE -> "Verfügbarkeit und Preis in einer Minute im Chat"
+            PortalLanguage.HE -> "זמינות ומחיר בצ'אט תוך דקה"
+            PortalLanguage.FR -> "Stock et prix en chat en une minute"
+            PortalLanguage.UK -> funUk
+        }
+        OUT_OF_STOCK -> when (lang) {
+            PortalLanguage.RU -> "Разобрали, как повербанки зимой"
+            PortalLanguage.EN -> "Sold out like power banks in winter"
+            PortalLanguage.DE -> "Ausverkauft wie Powerbanks im Winter"
+            PortalLanguage.HE -> "אזל מהר כמו סוללות גיבוי בחורף"
+            PortalLanguage.FR -> "Épuisé comme les batteries externes en hiver"
+            PortalLanguage.UK -> funUk
+        }
     }
 
     companion object {
@@ -64,7 +117,22 @@ enum class YaTechCondition(
     fun label(lang: PortalLanguage): String = when (lang) {
         PortalLanguage.RU -> labelRu
         PortalLanguage.EN -> labelEn
-        else -> labelUk
+        PortalLanguage.DE -> when (this) {
+            NEW -> "Neu"
+            USED -> "Gebraucht"
+            DISCOUNTED -> "Reduziert"
+        }
+        PortalLanguage.HE -> when (this) {
+            NEW -> "חדש"
+            USED -> "יד שנייה"
+            DISCOUNTED -> "מוזל"
+        }
+        PortalLanguage.FR -> when (this) {
+            NEW -> "Neuf"
+            USED -> "Occasion"
+            DISCOUNTED -> "Déstockage"
+        }
+        PortalLanguage.UK -> labelUk
     }
 
     companion object {
@@ -91,8 +159,11 @@ data class YaTechCategory(
 ) {
     fun displayName(lang: PortalLanguage): String = when (lang) {
         PortalLanguage.RU -> nameRu.ifBlank { nameUk }
-        PortalLanguage.EN -> nameEn.ifBlank { nameUk }
-        else -> nameUk
+        PortalLanguage.EN,
+        PortalLanguage.DE,
+        PortalLanguage.HE,
+        PortalLanguage.FR -> nameEn.ifBlank { nameUk }
+        PortalLanguage.UK -> nameUk
     }
 }
 
@@ -154,7 +225,10 @@ data class YaTechSettings(
         val askLabel = when (lang) {
             PortalLanguage.RU -> "Цена по запросу"
             PortalLanguage.EN -> "Price on request"
-            else -> "Ціна за запитом"
+            PortalLanguage.DE -> "Preis auf Anfrage"
+            PortalLanguage.HE -> "מחיר לפי בקשה"
+            PortalLanguage.FR -> "Prix sur demande"
+            PortalLanguage.UK -> "Ціна за запитом"
         }
         if (!showPrices) return askLabel
         val finalPrice = computeFinalPrice(basePriceUah) ?: return askLabel
@@ -163,7 +237,7 @@ data class YaTechSettings(
             .chunked(3)
             .joinToString(" ")
             .reversed()
-        val unit = if (lang == PortalLanguage.EN) "UAH" else "грн"
+        val unit = if (lang == PortalLanguage.UK || lang == PortalLanguage.RU) "грн" else "UAH"
         return "$formatted $unit"
     }
 }
@@ -220,4 +294,38 @@ object YaTechBrandGuard {
         "Резервне живлення — це коли ти спокійніший за графік відключень.",
         "Найкращий пароль від роутера — не «12345678», а той, що знає лише єнот."
     )
+
+    fun techJokes(lang: PortalLanguage): List<String> = when (lang) {
+        PortalLanguage.DE -> listOf(
+            "Die Kamera sieht alles, der Wechselrichter schläft nie, und der Waschbär jagt den besten Preis!",
+            "Wenn bei den Nachbarn das Licht ausgeht, kocht beim EcoFlow-Besitzer der Tee.",
+            "Gutes WLAN durchdringt drei Betonwände. Schlechtes gibt schon vor dem Ficus auf.",
+            "Der Bewegungsmelder weiß genau: Einbrecher oder wieder nur die Katze am Kühlschrank."
+        )
+        PortalLanguage.EN -> listOf(
+            "The camera sees all, the inverter never sleeps, and our raccoon hunts the best price!",
+            "When neighbors lose power, EcoFlow owners still have hot tea and memes.",
+            "Good Wi-Fi punches through three concrete walls. Bad Wi-Fi surrenders to a houseplant.",
+            "A motion sensor knows the truth: intruder or the cat checking the fridge again."
+        )
+        PortalLanguage.HE -> listOf(
+            "המצלמה רואה הכל, הממיר לא ישן, והרקון מוצא את המחיר הכי טוב!",
+            "כשלשכנים אין חשמל — לבעלי EcoFlow יש תה חם, אור וממים.",
+            "Wi-Fi טוב עובר שלושה קירות בטון. חלש — נכנע מול עציץ.",
+            "חיישן תנועה אומר אמת: פורץ או שוב החתול בודק את המקרר."
+        )
+        PortalLanguage.FR -> listOf(
+            "La caméra voit tout, l'onduleur ne dort jamais et notre raton laveur chasse le meilleur prix !",
+            "Quand la rue est dans le noir, le propriétaire d'EcoFlow a du thé chaud et du Wi-Fi.",
+            "Un bon Wi-Fi traverse trois murs en béton. Un mauvais abandonne devant un ficus.",
+            "Le capteur de mouvement sait la vérité : intrus ou le chat devant le frigo."
+        )
+        PortalLanguage.RU -> listOf(
+            "Камера всё видит, инвертор не спит, а енот ищет лучшую цену!",
+            "Когда у соседей темно — у владельца EcoFlow чайник, свет и мемчики.",
+            "Хороший Wi-Fi пробивает три бетонные стены. Плохой — сдаётся перед фикусом.",
+            "Датчик движения честно скажет: это вор или кот снова проверяет холодильник."
+        )
+        PortalLanguage.UK -> techJokesUk
+    }
 }

@@ -99,6 +99,7 @@ import com.example.ui.components.AdMobNativeCard
 import com.example.data.model.UserAccountEntity
 import com.example.firebase.HunterBadgeProfile
 import com.example.ui.PortalText
+import com.example.ui.localized
 import com.example.ui.components.AdPlacementBlock
 import com.example.ui.components.DealFeedCard
 import com.example.ui.components.DeviceFormFactor
@@ -565,7 +566,7 @@ fun PortalHomeScreen(
                     en = "🆘 3 days to payday",
                     he = "🆘 3 ימים למשכורת",
                     fr = "🆘 J-3 avant paie",
-                    ru = "🆘 До зарплати 3 дні"
+                    ru = "🆘 До зарплаты 3 дня"
                 )
                 val allIdx = effectiveButtons.indexOfFirst { it.categoryKey == DealCategory.ALL.name }
                 val panicInsertIndex = if (allIdx >= 0) allIdx + 1 else 0
@@ -1071,7 +1072,7 @@ fun PortalHomeScreen(
                                 en = "🆘 3 days to payday — $0 only",
                                 he = "🆘 3 ימים למשכורת — רק 0 ₪",
                                 fr = "🆘 J-3 avant paie — 0 € uniquement",
-                                ru = "🆘 До зарплати 3 дні — только 0 грн"
+                                ru = "🆘 До зарплаты 3 дня — только 0 грн"
                             )
                         } else if (selectedCategoryKey == DealCategory.ALL.name &&
                             categoryButtons.firstOrNull { it.categoryKey == DealCategory.ALL.name }?.customLabel.isNullOrBlank()
@@ -1224,12 +1225,13 @@ fun PortalHomeScreen(
                                         )
                                     },
                                     onShareClick = {
+                                        val loc = deal.localized(language)
                                         shareToSocialTarget(
                                             context = context,
                                             clipboard = clipboard,
                                             target = SocialShareTarget.SYSTEM_CHOOSER,
-                                            title = deal.title,
-                                            summary = deal.summary,
+                                            title = loc.title,
+                                            summary = loc.summary,
                                             url = if (deal.isLinkApproved) deal.targetUrl else "",
                                             promoCode = deal.promoCode,
                                             language = language,

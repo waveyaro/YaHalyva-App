@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
+import com.example.ui.localized
 import com.example.ui.components.DealFeedCard
 import com.example.ui.components.SocialShareTarget
 import com.example.ui.components.YaHalyavaLogo
@@ -166,12 +167,13 @@ fun SavedDealsScreen(
                                         )
                                     },
                                     onShareClick = {
+                                        val loc = deal.localized(language)
                                         shareToSocialTarget(
                                             context = context,
                                             clipboard = clipboard,
                                             target = SocialShareTarget.SYSTEM_CHOOSER,
-                                            title = deal.title,
-                                            summary = deal.summary,
+                                            title = loc.title,
+                                            summary = loc.summary,
                                             url = if (deal.isLinkApproved) deal.targetUrl else "",
                                             promoCode = deal.promoCode,
                                             language = language,

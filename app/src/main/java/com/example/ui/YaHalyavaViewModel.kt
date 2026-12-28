@@ -488,7 +488,7 @@ class YaHalyavaViewModel(
     fun setLanguage(lang: PortalLanguage) {
         viewModelScope.launch {
             adminPrefs.setLanguage(lang)
-            repository.syncFromYarPrintSite(lang)
+            runCatching { repository.syncFromYarPrintSite(lang) }
         }
     }
 

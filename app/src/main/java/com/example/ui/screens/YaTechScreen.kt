@@ -91,6 +91,7 @@ import com.example.data.model.YaTechCondition
 import com.example.data.model.YaTechProduct
 import com.example.data.model.YaTechSettings
 import com.example.data.model.matchesCategory
+import com.example.ui.PortalText
 import com.example.ui.components.YaHalyavaLogoWatermarkStamp
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
@@ -308,7 +309,7 @@ fun YaTechScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Назад"
+                        contentDescription = PortalText.tr(language, "Назад", "Zurück", "Back", "חזרה", "Retour", "Назад")
                     )
                 }
             },
@@ -324,7 +325,10 @@ fun YaTechScreen(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Оновити каталог")
+                        Icon(
+                            Icons.Rounded.Refresh,
+                            contentDescription = PortalText.tr(language, "Оновити каталог", "Katalog aktualisieren", "Refresh catalog", "רענן קטלוג", "Actualiser le catalogue", "Обновить каталог")
+                        )
                     }
                 }
                 if (isAdminAuthenticated) {
@@ -334,7 +338,7 @@ fun YaTechScreen(
                     ) {
                         Icon(
                             Icons.Rounded.AdminPanelSettings,
-                            contentDescription = "Керувати YaTech",
+                            contentDescription = PortalText.tr(language, "Керувати YaTech", "YaTech verwalten", "Manage YaTech", "ניהול YaTech", "Gérer YaTech", "Управлять YaTech"),
                             tint = CoralPrimary
                         )
                     }
@@ -376,14 +380,22 @@ fun YaTechScreen(
                                     color = CoralPrimary
                                 ) {
                                     Text(
-                                        text = "⚡ ВІТРИНА ТЕХНІКИ",
+                                        text = PortalText.tr(language, "⚡ ВІТРИНА ТЕХНІКИ", "⚡ TECHNIK-SHOP", "⚡ TECH STORE", "⚡ חנות טכנולוגיה", "⚡ BOUTIQUE TECH", "⚡ ВИТРИНА ТЕХНИКИ"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
                                 Text(
-                                    text = "${publicProducts.size} товарів • ${visibleBrands.size} брендів",
+                                    text = PortalText.tr(
+                                        language,
+                                        uk = "${publicProducts.size} товарів • ${visibleBrands.size} брендів",
+                                        de = "${publicProducts.size} Produkte • ${visibleBrands.size} Marken",
+                                        en = "${publicProducts.size} items • ${visibleBrands.size} brands",
+                                        he = "${publicProducts.size} מוצרים • ${visibleBrands.size} מותגים",
+                                        fr = "${publicProducts.size} produits • ${visibleBrands.size} marques",
+                                        ru = "${publicProducts.size} товаров • ${visibleBrands.size} брендов"
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -401,14 +413,15 @@ fun YaTechScreen(
                                     modifier = Modifier.size(76.dp)
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
+                                    val jokes = YaTechBrandGuard.techJokes(language)
                                     Text(
-                                        text = "YaTech — каталог і бренди",
+                                        text = PortalText.tr(language, "YaTech — каталог і бренди", "YaTech — Katalog & Marken", "YaTech — catalog & brands", "YaTech — קטלוג ומותגים", "YaTech — catalogue & marques", "YaTech — каталог и бренды"),
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = YaTechBrandGuard.techJokesUk[jokeIdx % YaTechBrandGuard.techJokesUk.size],
+                                        text = jokes[jokeIdx % jokes.size],
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -416,18 +429,25 @@ fun YaTechScreen(
                             }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val jokesCount = YaTechBrandGuard.techJokes(language).size
                                 OutlinedButton(
-                                    onClick = { jokeIdx = (jokeIdx + 1) % YaTechBrandGuard.techJokesUk.size },
+                                    onClick = { jokeIdx = (jokeIdx + 1) % jokesCount },
                                     modifier = Modifier.testTag("yatech_next_joke_button")
                                 ) {
-                                    Text("😄 Ще жарт")
+                                    Text(PortalText.tr(language, "😄 Ще жарт", "😄 Noch ein Witz", "😄 Next joke", "😄 עוד בדיחה", "😄 Autre blague", "😄 Ещё шутка"))
                                 }
                                 OutlinedButton(
                                     onClick = onSyncNow,
                                     enabled = !isSyncing,
                                     modifier = Modifier.testTag("yatech_hero_sync_button")
                                 ) {
-                                    Text(if (isSyncing) "Оновлення..." else "🔄 Оновити")
+                                    Text(
+                                        if (isSyncing) {
+                                            PortalText.tr(language, "Оновлення...", "Aktualisiere...", "Updating...", "מעדכן...", "Mise à jour...", "Обновление...")
+                                        } else {
+                                            PortalText.tr(language, "🔄 Оновити", "🔄 Aktualisieren", "🔄 Refresh", "🔄 רענן", "🔄 Actualiser", "🔄 Обновить")
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -441,12 +461,27 @@ fun YaTechScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("yatech_search_input"),
-                        placeholder = { Text("Пошук техніки, моделі, SKU або бренду...") },
+                        placeholder = {
+                            Text(
+                                PortalText.tr(
+                                    language,
+                                    uk = "Пошук техніки, моделі, SKU або бренду...",
+                                    de = "Suche nach Gerät, Modell, SKU oder Marke...",
+                                    en = "Search device, model, SKU or brand...",
+                                    he = "חיפוש מוצר, דגם, SKU או מותג...",
+                                    fr = "Rechercher appareil, modèle, SKU ou marque...",
+                                    ru = "Поиск техники, модели, SKU или бренда..."
+                                )
+                            )
+                        },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Очистити")
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = PortalText.tr(language, "Очистити", "Löschen", "Clear", "נקה", "Effacer", "Очистить")
+                                    )
                                 }
                             }
                         },
@@ -471,7 +506,7 @@ fun YaTechScreen(
                                 selectedBrandId = null
                                 selectedCondition = null
                             },
-                            label = { Text("Усі (${publicProducts.size})") },
+                            label = { Text(PortalText.tr(language, "Усі (${publicProducts.size})", "Alle (${publicProducts.size})", "All (${publicProducts.size})", "הכל (${publicProducts.size})", "Tous (${publicProducts.size})", "Все (${publicProducts.size})")) },
                             modifier = Modifier.testTag("yatech_chip_all")
                         )
                         FilterChip(
@@ -487,7 +522,7 @@ fun YaTechScreen(
                                 }
                                 viewMode = YaTechViewMode.ALL
                             },
-                            label = { Text("🎁 Спецпропозиції ($specialPublicCount)") },
+                            label = { Text(PortalText.tr(language, "🎁 Спецпропозиції ($specialPublicCount)", "🎁 Sonderangebote ($specialPublicCount)", "🎁 Specials ($specialPublicCount)", "🎁 מבצעים ($specialPublicCount)", "🎁 Promos ($specialPublicCount)", "🎁 Спецпредложения ($specialPublicCount)")) },
                             modifier = Modifier.testTag("yatech_chip_special")
                         )
                         FilterChip(
@@ -498,7 +533,7 @@ fun YaTechScreen(
                                 selectedSubCategory = null
                                 selectedBrandId = null
                             },
-                            label = { Text("Категорії (${visibleCategories.size})") },
+                            label = { Text(PortalText.tr(language, "Категорії (${visibleCategories.size})", "Kategorien (${visibleCategories.size})", "Categories (${visibleCategories.size})", "קטגוריות (${visibleCategories.size})", "Catégories (${visibleCategories.size})", "Категории (${visibleCategories.size})")) },
                             modifier = Modifier.testTag("yatech_chip_categories")
                         )
                         FilterChip(
@@ -509,13 +544,13 @@ fun YaTechScreen(
                                 selectedCategoryId = null
                                 selectedSubCategory = null
                             },
-                            label = { Text("Бренди (${visibleBrands.size})") },
+                            label = { Text(PortalText.tr(language, "Бренди (${visibleBrands.size})", "Marken (${visibleBrands.size})", "Brands (${visibleBrands.size})", "מותגים (${visibleBrands.size})", "Marques (${visibleBrands.size})", "Бренды (${visibleBrands.size})")) },
                             modifier = Modifier.testTag("yatech_chip_brands")
                         )
                         FilterChip(
                             selected = viewMode == YaTechViewMode.IN_STOCK,
                             onClick = { viewMode = YaTechViewMode.IN_STOCK },
-                            label = { Text("В наявності") },
+                            label = { Text(PortalText.tr(language, "В наявності", "Auf Lager", "In stock", "במלאי", "En stock", "В наличии")) },
                             modifier = Modifier.testTag("yatech_chip_instock")
                         )
                         FilterChip(
@@ -524,7 +559,7 @@ fun YaTechScreen(
                                 selectedCondition = if (selectedCondition == YaTechCondition.NEW) null else YaTechCondition.NEW
                                 viewMode = YaTechViewMode.ALL
                             },
-                            label = { Text("Нові ($newPublicCount)") },
+                            label = { Text(PortalText.tr(language, "Нові ($newPublicCount)", "Neu ($newPublicCount)", "New ($newPublicCount)", "חדש ($newPublicCount)", "Neuf ($newPublicCount)", "Новые ($newPublicCount)")) },
                             modifier = Modifier.testTag("yatech_chip_new")
                         )
                         if (usedPublicCount > 0) {
@@ -534,7 +569,7 @@ fun YaTechScreen(
                                     selectedCondition = if (selectedCondition == YaTechCondition.USED) null else YaTechCondition.USED
                                     viewMode = YaTechViewMode.ALL
                                 },
-                                label = { Text("Б/У ($usedPublicCount)") },
+                                label = { Text(PortalText.tr(language, "Б/У ($usedPublicCount)", "Gebraucht ($usedPublicCount)", "Used ($usedPublicCount)", "יד שנייה ($usedPublicCount)", "Occasion ($usedPublicCount)", "Б/У ($usedPublicCount)")) },
                                 modifier = Modifier.testTag("yatech_chip_used")
                             )
                         }
@@ -544,7 +579,7 @@ fun YaTechScreen(
                                 selectedCondition = if (selectedCondition == YaTechCondition.DISCOUNTED) null else YaTechCondition.DISCOUNTED
                                 viewMode = YaTechViewMode.ALL
                             },
-                            label = { Text("Уцінка ($discountedPublicCount)") },
+                            label = { Text(PortalText.tr(language, "Уцінка ($discountedPublicCount)", "Reduziert ($discountedPublicCount)", "Discounted ($discountedPublicCount)", "מוזל ($discountedPublicCount)", "Déstockage ($discountedPublicCount)", "Уценка ($discountedPublicCount)")) },
                             modifier = Modifier.testTag("yatech_chip_discounted")
                         )
                     }
@@ -561,7 +596,7 @@ fun YaTechScreen(
                             FilterChip(
                                 selected = selectedSubCategory == null,
                                 onClick = { selectedSubCategory = null },
-                                label = { Text("Усі підрозділи") }
+                                label = { Text(PortalText.tr(language, "Усі підрозділи", "Alle Untergruppen", "All subcategories", "כל תתי-הקטגוריות", "Toutes sous-catégories", "Все подразделы")) }
                             )
                             subCategoriesForSelected.forEach { sc ->
                                 FilterChip(
@@ -642,7 +677,7 @@ fun YaTechScreen(
                                     selectedCondition = null
                                 }
                             ) {
-                                Text("× Скинути")
+                                Text(PortalText.tr(language, "× Скинути", "× Zurücksetzen", "× Reset", "× איפוס", "× Réinitialiser", "× Сбросить"))
                             }
                         }
                     }
@@ -671,6 +706,7 @@ fun YaTechScreen(
                             val count = publicProducts.count { it.brandId == br.id }
                             YaTechBrandCard(
                                 brand = br,
+                                language = language,
                                 count = count,
                                 onClick = {
                                     selectedBrandId = br.id
@@ -697,13 +733,21 @@ fun YaTechScreen(
                                     Text("🦝", style = MaterialTheme.typography.displaySmall)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
-                                        text = "Нічого не знайдено",
+                                        text = PortalText.tr(language, "Нічого не знайдено", "Nichts gefunden", "Nothing found", "לא נמצא דבר", "Aucun résultat", "Ничего не найдено"),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = "Єнот усе перерив, але за таким фільтром порожньо. Спробуйте скинути фільтри.",
+                                        text = PortalText.tr(
+                                            language,
+                                            uk = "Єнот усе перерив, але за таким фільтром порожньо. Спробуйте скинути фільтри.",
+                                            de = "Nichts passendes gefunden. Bitte Filter zurücksetzen.",
+                                            en = "No products match your filter. Try resetting filters.",
+                                            he = "לא נמצאו מוצרים לפי המסנן. נסו לאפס מסננים.",
+                                            fr = "Aucun produit ne correspond au filtre. Essayez de réinitialiser.",
+                                            ru = "Енот всё перерыл, но по этому фильтру пусто. Попробуйте сбросить фильтры."
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
@@ -717,7 +761,7 @@ fun YaTechScreen(
                                         selectedCondition = null
                                         viewMode = YaTechViewMode.ALL
                                     }) {
-                                        Text("Показати весь каталог")
+                                        Text(PortalText.tr(language, "Показати весь каталог", "Gesamten Katalog zeigen", "Show full catalog", "הצג קטלוג מלא", "Voir tout le catalogue", "Показать весь каталог"))
                                     }
                                 }
                             }
@@ -744,7 +788,15 @@ fun YaTechScreen(
                                         .padding(top = 4.dp, bottom = 8.dp)
                                         .testTag("yatech_load_more_button")
                                 ) {
-                                    Text("Показати ще (${filteredProducts.size - visibleLimit})")
+                                    Text(PortalText.tr(
+                                        language,
+                                        uk = "Показати ще (${filteredProducts.size - visibleLimit})",
+                                        de = "Mehr anzeigen (${filteredProducts.size - visibleLimit})",
+                                        en = "Show more (${filteredProducts.size - visibleLimit})",
+                                        he = "הצג עוד (${filteredProducts.size - visibleLimit})",
+                                        fr = "Voir plus (${filteredProducts.size - visibleLimit})",
+                                        ru = "Показать ещё (${filteredProducts.size - visibleLimit})"
+                                    ))
                                 }
                             }
                         }
@@ -837,6 +889,7 @@ private fun YaTechCategoryCard(
 @Composable
 private fun YaTechBrandCard(
     brand: YaTechBrand,
+    language: PortalLanguage,
     count: Int,
     onClick: () -> Unit
 ) {
@@ -875,7 +928,7 @@ private fun YaTechBrandCard(
                 color = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Text(
-                    text = "$count поз.",
+                    text = PortalText.tr(language, "$count поз.", "$count Art.", "$count items", "$count פריטים", "$count réf.", "$count поз."),
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                 )
@@ -967,7 +1020,7 @@ private fun YaTechProductCard(
                                 color = Color(0xFF1FB3CD)
                             ) {
                                 Text(
-                                    text = "Спецціна",
+                                    text = PortalText.tr(language, "Спецціна", "Sonderpreis", "Special", "מבצע", "Promo", "Спеццена"),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
@@ -981,7 +1034,7 @@ private fun YaTechProductCard(
                                 color = AmberGold
                             ) {
                                 Text(
-                                    text = "ТОП",
+                                    text = PortalText.tr(language, "ТОП", "TOP", "TOP", "מומלץ", "TOP", "ТОП"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFF1F1600),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -1009,7 +1062,7 @@ private fun YaTechProductCard(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "Відео",
+                                text = PortalText.tr(language, "Відео", "Video", "Video", "וידאו", "Vidéo", "Видео"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White
                             )
@@ -1071,7 +1124,19 @@ private fun YaTechProductCard(
                         color = CoralPrimary
                     )
                     Text(
-                        text = if (product.specs.isNotEmpty()) "Хар-ки (${product.specs.size}) →" else "Детальніше →",
+                        text = if (product.specs.isNotEmpty()) {
+                            PortalText.tr(
+                                language,
+                                uk = "Хар-ки (${product.specs.size}) →",
+                                de = "Daten (${product.specs.size}) →",
+                                en = "Specs (${product.specs.size}) →",
+                                he = "מפרט (${product.specs.size}) ←",
+                                fr = "Fiche (${product.specs.size}) →",
+                                ru = "Хар-ки (${product.specs.size}) →"
+                            )
+                        } else {
+                            PortalText.tr(language, "Детальніше →", "Details →", "Details →", "פרטים ←", "Détails →", "Подробнее →")
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         color = EmeraldSecondary
                     )
@@ -1128,7 +1193,7 @@ internal fun YaTechProductDetailDialog(
                                             start()
                                         }
                                         setOnErrorListener { _, _, _ ->
-                                            onShowMessage("Не вдалося відтворити відео")
+                                            onShowMessage(PortalText.tr(language, "Не вдалося відтворити відео", "Video konnte nicht abgespielt werden", "Could not play video", "לא ניתן להפעיל וידאו", "Impossible de lire la vidéo", "Не удалось воспроизвести видео"))
                                             true
                                         }
                                     }
@@ -1170,7 +1235,11 @@ internal fun YaTechProductDetailDialog(
                                     ) {
                                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White)
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Дивитися відео", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            PortalText.tr(language, "Дивитися відео", "Video ansehen", "Watch video", "צפה בוידאו", "Voir la vidéo", "Смотреть видео"),
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                 }
                             }
@@ -1187,7 +1256,7 @@ internal fun YaTechProductDetailDialog(
                             ) {
                                 Icon(
                                     Icons.Rounded.Close,
-                                    contentDescription = "Закрити",
+                                    contentDescription = PortalText.tr(language, "Закрити", "Schließen", "Close", "סגור", "Fermer", "Закрыть"),
                                     tint = Color.White,
                                     modifier = Modifier.padding(6.dp)
                                 )
@@ -1215,7 +1284,7 @@ internal fun YaTechProductDetailDialog(
                                     color = Color(0x2664748B)
                                 ) {
                                     Text(
-                                        text = "Приховано",
+                                        text = PortalText.tr(language, "Приховано", "Ausgeblendet", "Hidden", "מוסתר", "Masqué", "Скрыто"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color(0xFF475569),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1228,7 +1297,7 @@ internal fun YaTechProductDetailDialog(
                                     color = Color(0xFF1FB3CD)
                                 ) {
                                     Text(
-                                        text = "Спецціна",
+                                        text = PortalText.tr(language, "Спецціна", "Sonderpreis", "Special", "מבצע", "Promo", "Спеццена"),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color.White,
@@ -1276,7 +1345,7 @@ internal fun YaTechProductDetailDialog(
                         color = CoralPrimary
                     )
                     Text(
-                        text = product.availability.funUk,
+                        text = product.availability.funText(language),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1300,7 +1369,7 @@ internal fun YaTechProductDetailDialog(
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
-                                    text = "Характеристики",
+                                    text = PortalText.tr(language, "Характеристики", "Technische Daten", "Specifications", "מפרט טכני", "Caractéristiques", "Характеристики"),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -1345,12 +1414,20 @@ internal fun YaTechProductDetailDialog(
                         onClick = {
                             val tg = settings.orderTelegram.trim().trimStart('@').ifBlank { "yahalyavaua" }
                             val skuPart = if (product.sku.isNotBlank()) " (SKU: ${product.sku})" else ""
-                            val msg = "Вітаю! Цікавить товар у вітрині YaTech:\n${product.title}$skuPart\nБренд: ${product.brandName}\nЦіна: $priceText"
+                            val msg = PortalText.tr(
+                                language,
+                                uk = "Вітаю! Цікавить товар у вітрині YaTech:\n${product.title}$skuPart\nБренд: ${product.brandName}\nЦіна: $priceText",
+                                de = "Hallo! Ich interessiere mich für einen YaTech-Artikel:\n${product.title}$skuPart\nMarke: ${product.brandName}\nPreis: $priceText",
+                                en = "Hello! I'm interested in a YaTech item:\n${product.title}$skuPart\nBrand: ${product.brandName}\nPrice: $priceText",
+                                he = "שלום! אני מתעניין במוצר ב-YaTech:\n${product.title}$skuPart\nמותג: ${product.brandName}\nמחיר: $priceText",
+                                fr = "Bonjour ! Je suis intéressé par un article YaTech :\n${product.title}$skuPart\nMarque : ${product.brandName}\nPrix : $priceText",
+                                ru = "Здравствуйте! Интересует товар в витрине YaTech:\n${product.title}$skuPart\nБренд: ${product.brandName}\nЦена: $priceText"
+                            )
                             val url = "https://t.me/${Uri.encode(tg)}?text=${Uri.encode(msg)}"
                             runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             }.onFailure {
-                                onShowMessage("Не вдалося відкрити Telegram")
+                                onShowMessage(PortalText.tr(language, "Не вдалося відкрити Telegram", "Telegram konnte nicht geöffnet werden", "Could not open Telegram", "לא ניתן לפתוח טלגרם", "Impossible d'ouvrir Telegram", "Не удалось открыть Telegram"))
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = CoralPrimary),
@@ -1360,7 +1437,7 @@ internal fun YaTechProductDetailDialog(
                     ) {
                         Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Замовити / Запитати в Telegram")
+                        Text(PortalText.tr(language, "Замовити / Запитати в Telegram", "In Telegram anfragen / bestellen", "Order / Ask on Telegram", "הזמן / שאל בטלגרם", "Commander / Demander sur Telegram", "Заказать / Спросить в Telegram"))
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(
@@ -1371,7 +1448,7 @@ internal fun YaTechProductDetailDialog(
                             OutlinedButton(
                                 onClick = {
                                     clipboard.setText(AnnotatedString(product.sku))
-                                    onShowMessage("Артикул скопійовано: ${product.sku}")
+                                    onShowMessage(PortalText.tr(language, "Артикул скопійовано: ${product.sku}", "Artikelnummer kopiert: ${product.sku}", "SKU copied: ${product.sku}", "מק\"ט הועתק: ${product.sku}", "Référence copiée : ${product.sku}", "Артикул скопирован: ${product.sku}"))
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -1393,14 +1470,14 @@ internal fun YaTechProductDetailDialog(
                             ) {
                                 Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Дзвінок")
+                                Text(PortalText.tr(language, "Дзвінок", "Anrufen", "Call", "חיוג", "Appeler", "Звонок"))
                             }
                         }
                         if (isAdmin) {
                             OutlinedButton(onClick = onOpenAdmin) {
                                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Адмін")
+                                Text(PortalText.tr(language, "Адмін", "Admin", "Admin", "מנהל", "Admin", "Админ"))
                             }
                         }
                     }
@@ -1415,7 +1492,15 @@ internal fun YaTechProductDetailDialog(
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "Зовнішнє посилання заблоковано до перевірки адміном.",
+                                text = PortalText.tr(
+                                    language,
+                                    uk = "Зовнішнє посилання заблоковано до перевірки адміном.",
+                                    de = "Externer Link bis zur Prüfung durch den Admin gesperrt.",
+                                    en = "External link is locked until admin review.",
+                                    he = "קישור חיצוני חסום עד אישור המנהל.",
+                                    fr = "Lien externe bloqué jusqu'à validation par l'administrateur.",
+                                    ru = "Внешняя ссылка заблокирована до проверки админом."
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

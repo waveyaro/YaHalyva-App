@@ -18,6 +18,7 @@
       nav_home: "Шара",
       nav_saved: "Скарбничка",
       nav_aid: "Допомога",
+      nav_yagame: "YaGame",
       nav_menu: "Меню",
       nav_admin: "Адмінка",
       patriotic_line1: "Немає війни • Слава Україні!",
@@ -29,6 +30,7 @@
       tool_ai: "ІІ-Чат",
       tool_aid: "Гуманітарна допомога • новини",
       tool_yatech: "YaTech • каталог техніки та бренди",
+      tool_yagame: "YaGame — Передохни! • безкоштовна гра",
       tv_hint_title: "Режим Smart TV активовано:",
       tv_hint_body: "керуйте стрілками пульта ◀ ▲ ▼ ▶ та кнопкою OK / Enter",
       humor_badge: "Халявний Гумор",
@@ -100,6 +102,7 @@
       nav_home: "Deals",
       nav_saved: "Gemerkte",
       nav_aid: "Hilfe",
+      nav_yagame: "YaGame",
       nav_menu: "Menü",
       nav_admin: "Admin",
       patriotic_line1: "Kein Krieg • Ruhm der Ukraine!",
@@ -111,6 +114,7 @@
       tool_ai: "KI-Chat",
       tool_aid: "Humanitäre Hilfe • News",
       tool_yatech: "YaTech • Technik-Katalog & Marken",
+      tool_yagame: "YaGame — Kurz abschalten! • Gratis-Spiel",
       tv_hint_title: "Smart-TV-Modus aktiv:",
       tv_hint_body: "Navigation mit Fernbedienung ◀ ▲ ▼ ▶ & OK / Enter",
       humor_badge: "Deal-Humor",
@@ -182,6 +186,7 @@
       nav_home: "Deals",
       nav_saved: "Saved",
       nav_aid: "Aid",
+      nav_yagame: "YaGame",
       nav_menu: "Menu",
       nav_admin: "Admin",
       patriotic_line1: "No War • Glory to Ukraine!",
@@ -193,6 +198,7 @@
       tool_ai: "AI Chat",
       tool_aid: "Humanitarian Aid • news",
       tool_yatech: "YaTech • tech catalog & brands",
+      tool_yagame: "YaGame — Take Five! • free game",
       tv_hint_title: "Smart TV Mode Active:",
       tv_hint_body: "Use remote arrows ◀ ▲ ▼ ▶ and OK / Enter",
       humor_badge: "Freebie Humor",
@@ -264,6 +270,7 @@
       nav_home: "Акции",
       nav_saved: "Избранное",
       nav_aid: "Помощь",
+      nav_yagame: "YaGame",
       nav_menu: "Меню",
       nav_admin: "Админка",
       patriotic_line1: "Нет войне • Слава Украине!",
@@ -275,6 +282,7 @@
       tool_ai: "ИИ-Чат",
       tool_aid: "Гуманитарная помощь • новости",
       tool_yatech: "YaTech • каталог техники и бренды",
+      tool_yagame: "YaGame — Передохни! • бесплатная игра",
       tv_hint_title: "Режим Smart TV активен:",
       tv_hint_body: "управляйте стрелками пульта ◀ ▲ ▼ ▶ и кнопкой OK / Enter",
       humor_badge: "Халявный Юмор",
@@ -3012,6 +3020,26 @@
         });
       }
     }
+    const viewYaGameEl = document.getElementById("viewYaGame");
+    if (viewYaGameEl) viewYaGameEl.hidden = state.nav !== "yagame";
+    if (state.nav !== "yagame" && window.YaGamePortal && typeof window.YaGamePortal.leaveView === "function") {
+      window.YaGamePortal.leaveView();
+    }
+    if (state.nav === "yagame" && window.YaGamePortal && typeof window.YaGamePortal.render === "function") {
+      const ygBox = document.getElementById("yagameContainer");
+      if (ygBox) {
+        window.YaGamePortal.render(ygBox, {
+          state,
+          showToast,
+          goHome: () => {
+            state.nav = "home";
+            render();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          },
+          rerender: () => render()
+        });
+      }
+    }
     document.getElementById("viewMenu").hidden = state.nav !== "menu";
     document.getElementById("viewUser").hidden = state.nav !== "user";
     document.getElementById("viewAdmin").hidden = state.nav !== "admin";
@@ -3596,6 +3624,11 @@
   });
   document.getElementById("openYaTechHomeBtn")?.addEventListener("click", () => {
     state.nav = "yatech";
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  document.getElementById("openYaGameHomeBtn")?.addEventListener("click", () => {
+    state.nav = "yagame";
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });

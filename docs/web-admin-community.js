@@ -800,6 +800,7 @@
     const hasToken = Boolean(ui.getGitHubToken());
     const pubStatus = ui.getPublishStatus();
     const adCfg = st.getAdConfig ? st.getAdConfig() : { googleAdsEnabled: true, feedInterval: 3, mixMode: "ALTERNATE", maxGoogleInFeed: 4, webInFeedSlotId: "", webDetailSlotId: "", androidNativeUnitId: "" };
+    const ygCfg = st.getYaGameConfig ? st.getYaGameConfig() : { gamezopEnabled: false, gamezopUrl: "", gamezopTitle: "" };
     const hiddenCount = (ctx.state.hiddenDealKeys || []).length + (st.local.hiddenAds || []).length + (st.local.hiddenMenu || []).length + (st.local.hiddenGiveaways || []).length;
 
     panel.innerHTML = `
@@ -921,6 +922,28 @@
         <small style="color:var(--text-muted);">Поки ручні Slot ID порожні, сайт не малює порожні рамки (працює Auto Ads), а Android використовує ваш поточний банерний ID AdMob.</small>
         <div>
           <button class="primary-btn" id="gaSaveBtn" type="button">Зберегти налаштування реклами</button>
+        </div>
+      </div>
+
+      <div class="device-guide-box stack-sm" id="adminYaGameSection">
+        <h3 style="margin:0;">🎮 YaGame / Gamezop (прихований партнерський слот)</h3>
+        <p style="margin:0;color:var(--text-muted);font-size:0.86em;">
+          Поки заявка на <strong>Gamezop Business</strong> на перевірці, тримайте перемикач вимкненим — користувачі бачитимуть лише вашу гру «Пригоди на дорогах Києва». Після схвалення вставте партнерське HTTPS-посилання та увімкніть блок.
+        </p>
+        <label class="admin-check-line"><input type="checkbox" id="ygEnabledChk" ${ygCfg.gamezopEnabled ? "checked" : ""} /> Показати каталог Gamezop користувачам у розділі YaGame</label>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="ygUrlInput">Партнерське посилання Gamezop (HTTPS)</label>
+            <input id="ygUrlInput" type="url" value="${st.escapeHtml(ygCfg.gamezopUrl || "")}" placeholder="https://xxxx.play.gamezop.com/" />
+          </div>
+          <div class="form-field">
+            <label for="ygTitleInput">Назва картки (необов'язково)</label>
+            <input id="ygTitleInput" type="text" maxlength="80" value="${st.escapeHtml(ygCfg.gamezopTitle || "")}" placeholder="Ще 250+ безкоштовних ігор (Gamezop)" />
+          </div>
+        </div>
+        <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+          <button class="primary-btn" id="ygSaveBtn" type="button">Зберегти YaGame / Gamezop</button>
+          <button class="secondary-btn" id="ygPreviewBtn" type="button">↗ Перевірити посилання</button>
         </div>
       </div>
 
@@ -1291,6 +1314,40 @@
         ctx.render({ refreshUser: false, refreshAdmin: false });
         ui.scheduleAutoPublish();
         ctx.showToast("Налаштування реклами Google збережено!");
+      };
+    }
+
+    const ygSaveBtn = panel.querySelector("#ygSaveBtn");
+    if (ygSaveBtn && st.saveYaGameConfig) {
+      ygSaveBtn.onclick = () => {
+        const rawUrl = (panel.querySelector("#ygUrlInput").value || "").trim();
+        if (rawUrl && !/^https:\/\//i.test(rawUrl)) {
+          ctx.showToast("Посилання Gamezop має починатися з https://");
+          return;
+        }
+        const saved = st.saveYaGameConfig({
+          gamezopEnabled: panel.querySelector("#ygEnabledChk").checked,
+          gamezopUrl: rawUrl,
+          gamezopTitle: panel.querySelector("#ygTitleInput").value
+        });
+        panel.querySelector("#ygUrlInput").value = saved.gamezopUrl || "";
+        ctx.render({ refreshUser: false, refreshAdmin: false });
+        ui.scheduleAutoPublish();
+        ctx.showToast(saved.gamezopEnabled && saved.gamezopUrl
+          ? "Каталог Gamezop увімкнено у YaGame!"
+          : "Налаштування YaGame збережено (Gamezop приховано).");
+      };
+    }
+
+    const ygPreviewBtn = panel.querySelector("#ygPreviewBtn");
+    if (ygPreviewBtn) {
+      ygPreviewBtn.onclick = () => {
+        const rawUrl = (panel.querySelector("#ygUrlInput").value || "").trim();
+        if (!/^https:\/\//i.test(rawUrl)) {
+          ctx.showToast("Спочатку вставте валідне HTTPS-посилання Gamezop");
+          return;
+        }
+        window.open(rawUrl, "_blank", "noopener,noreferrer");
       };
     }
 

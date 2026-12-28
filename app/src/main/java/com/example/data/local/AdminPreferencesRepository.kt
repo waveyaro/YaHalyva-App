@@ -18,6 +18,7 @@ import com.example.data.model.AdMixMode
 import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.PortalLanguage
 import com.example.data.model.ThemeMode
+import com.example.data.model.YaGameConfig
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -77,6 +78,9 @@ class AdminPreferencesRepository(private val context: Context) {
         val AD_WEB_IN_FEED_SLOT_ID = stringPreferencesKey("ad_web_in_feed_slot_id")
         val AD_WEB_DETAIL_SLOT_ID = stringPreferencesKey("ad_web_detail_slot_id")
         val AD_ANDROID_NATIVE_UNIT_ID = stringPreferencesKey("ad_android_native_unit_id")
+        val GAMEZOP_ENABLED = booleanPreferencesKey("yagame_gamezop_enabled")
+        val GAMEZOP_URL = stringPreferencesKey("yagame_gamezop_url")
+        val GAMEZOP_TITLE = stringPreferencesKey("yagame_gamezop_title")
     }
 
     companion object {
@@ -218,6 +222,23 @@ class AdminPreferencesRepository(private val context: Context) {
             prefs[Keys.AD_WEB_IN_FEED_SLOT_ID] = clean.webInFeedSlotId
             prefs[Keys.AD_WEB_DETAIL_SLOT_ID] = clean.webDetailSlotId
             prefs[Keys.AD_ANDROID_NATIVE_UNIT_ID] = clean.androidNativeUnitId
+        }
+    }
+
+    val yaGameConfig: Flow<YaGameConfig> = context.adminDataStore.data.map { prefs ->
+        YaGameConfig(
+            gamezopEnabled = prefs[Keys.GAMEZOP_ENABLED] ?: false,
+            gamezopUrl = prefs[Keys.GAMEZOP_URL].orEmpty(),
+            gamezopTitle = prefs[Keys.GAMEZOP_TITLE].orEmpty()
+        ).normalized()
+    }
+
+    suspend fun saveYaGameConfig(config: YaGameConfig) {
+        val clean = config.normalized()
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.GAMEZOP_ENABLED] = clean.gamezopEnabled
+            prefs[Keys.GAMEZOP_URL] = clean.gamezopUrl
+            prefs[Keys.GAMEZOP_TITLE] = clean.gamezopTitle
         }
     }
 

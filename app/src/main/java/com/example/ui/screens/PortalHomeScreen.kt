@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -165,6 +166,7 @@ fun PortalHomeScreen(
     onOpenHumanitarianAid: () -> Unit = {},
     showYaTechButton: Boolean = true,
     onOpenYaTech: () -> Unit = {},
+    onOpenYaGame: () -> Unit = {},
     isAutoUpdateEnabled: Boolean = true,
     onToggleAutoUpdate: (Boolean) -> Unit = {},
     adFeedConfig: AdFeedConfig = AdFeedConfig(),
@@ -541,6 +543,40 @@ fun PortalHomeScreen(
                                 maxLines = 1
                             )
                         }
+                    }
+                }
+            }
+
+            item(key = "yagame_home_button") {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF7C3AED).copy(alpha = 0.13f),
+                    border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = hPad)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenYaGame)
+                        .testTag("open_yagame_home_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SportsEsports,
+                            contentDescription = null,
+                            tint = Color(0xFF7C3AED)
+                        )
+                        Text(
+                            text = com.example.ui.YaGameLocalizedText.homeButtonLabel(language),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
                     }
                 }
             }

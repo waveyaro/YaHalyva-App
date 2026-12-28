@@ -129,6 +129,8 @@ import com.example.ui.components.AdminFeedbackReviewTab
 import com.example.ui.components.CustomIconOrEmoji
 import com.example.ui.components.AdminQuickToolsCard
 import com.example.ui.components.AdminRssToolsCard
+import com.example.data.model.YaGameConfig
+import com.example.ui.components.AdminGamezopCard
 import com.example.ui.components.GoogleAdSettingsCard
 import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
@@ -247,6 +249,8 @@ fun AdminDashboardScreen(
     onResetAdminAiDraft: () -> Unit = {},
     adFeedConfig: AdFeedConfig = AdFeedConfig(),
     onSaveAdFeedConfig: (AdFeedConfig) -> Unit = {},
+    yaGameConfig: YaGameConfig = YaGameConfig(),
+    onSaveYaGameConfig: (YaGameConfig) -> Unit = {},
     yaTechCatalog: YaTechCatalogSnapshot = YaTechCatalogSnapshot(),
     yaTechSettings: YaTechSettings = YaTechSettings(),
     isYaTechSyncing: Boolean = false,
@@ -1223,6 +1227,15 @@ fun AdminDashboardScreen(
                                 config = adFeedConfig,
                                 language = language,
                                 onSaveConfig = onSaveAdFeedConfig
+                            )
+                        }
+
+                        item(key = "admin_gamezop_card") {
+                            AdminGamezopCard(
+                                config = yaGameConfig,
+                                language = language,
+                                onSaveConfig = onSaveYaGameConfig,
+                                onShowMessage = onShowMessage
                             )
                         }
 

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -103,6 +104,7 @@ fun PortalMenuSheet(
     onOpenFeedback: () -> Unit = {},
     equippedHunterBadge: HunterBadgeProfile? = null,
     onOpenHunterQuiz: () -> Unit = {},
+    onOpenYaGame: () -> Unit = {},
     onOpenAiAssistant: () -> Unit = {},
     isAutoUpdateEnabled: Boolean = true,
     onToggleAutoUpdate: (Boolean) -> Unit = {},
@@ -725,6 +727,52 @@ fun PortalMenuSheet(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = CoralPrimary
+                            )
+                        }
+                    }
+                }
+
+                item(key = "menu_yagame_cta") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF7C3AED).copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.42f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                onDismiss()
+                                onOpenYaGame()
+                            }
+                            .testTag("menu_sheet_yagame")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SportsEsports,
+                                contentDescription = com.example.ui.YaGameLocalizedText.title(language),
+                                tint = Color(0xFF7C3AED)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = com.example.ui.YaGameLocalizedText.title(language),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF7C3AED)
+                                )
+                                Text(
+                                    text = com.example.ui.YaGameLocalizedText.menuSubtitle(language),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Color(0xFF7C3AED)
                             )
                         }
                     }

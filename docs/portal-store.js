@@ -20,7 +20,8 @@
     hiddenAds: "yahalyava_web_hidden_ads",
     hiddenMenu: "yahalyava_web_hidden_menu",
     hiddenGiveaways: "yahalyava_web_hidden_giveaways",
-    adConfig: "yahalyava_web_ad_config"
+    adConfig: "yahalyava_web_ad_config",
+    yaGameConfig: "yahalyava_web_yagame_config"
   };
 
   const DEFAULT_AD_CONFIG = {
@@ -31,6 +32,12 @@
     webInFeedSlotId: "",
     webDetailSlotId: "",
     androidNativeUnitId: ""
+  };
+
+  const DEFAULT_YAGAME_CONFIG = {
+    gamezopEnabled: false,
+    gamezopUrl: "",
+    gamezopTitle: ""
   };
 
   const IMAGE_PRESETS = [
@@ -455,7 +462,8 @@
     categoryButtons: [],
     pricingPlans: [],
     holidays: [],
-    adConfig: null
+    adConfig: null,
+    yaGameConfig: null
   };
 
   const local = {
@@ -618,6 +626,43 @@
     return clean;
   }
 
+  function normalizeYaGameConfig(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    let cleanUrl = String(src.gamezopUrl || "").trim().slice(0, 300);
+    if (cleanUrl) {
+      try {
+        const parsed = new URL(cleanUrl);
+        if (parsed.protocol !== "https:") cleanUrl = "";
+        else cleanUrl = parsed.toString();
+      } catch (_) {
+        cleanUrl = "";
+      }
+    }
+    return {
+      gamezopEnabled: Boolean(src.gamezopEnabled),
+      gamezopUrl: cleanUrl,
+      gamezopTitle: String(src.gamezopTitle || "").trim().slice(0, 80)
+    };
+  }
+
+  function getYaGameConfig() {
+    const hasLocal = localStorage.getItem(STORAGE_KEYS.yaGameConfig) !== null;
+    if (hasLocal) {
+      return normalizeYaGameConfig(readStorage(STORAGE_KEYS.yaGameConfig, DEFAULT_YAGAME_CONFIG));
+    }
+    if (remote.yaGameConfig) {
+      return normalizeYaGameConfig(remote.yaGameConfig);
+    }
+    return normalizeYaGameConfig(DEFAULT_YAGAME_CONFIG);
+  }
+
+  function saveYaGameConfig(cfg) {
+    const clean = normalizeYaGameConfig(cfg);
+    writeStorage(STORAGE_KEYS.yaGameConfig, clean);
+    remote.yaGameConfig = clean;
+    return clean;
+  }
+
   function computeFeedAdSlot(breakIndex, ownAdsCount, rawCfg) {
     if (breakIndex < 0) return null;
     const cfg = normalizeAdConfig(rawCfg || getAdConfig());
@@ -652,6 +697,9 @@
     if (Array.isArray(data.holidays)) remote.holidays = data.holidays;
     if (data.adConfig && typeof data.adConfig === "object") {
       remote.adConfig = normalizeAdConfig(data.adConfig);
+    }
+    if (data.yaGameConfig && typeof data.yaGameConfig === "object") {
+      remote.yaGameConfig = normalizeYaGameConfig(data.yaGameConfig);
     }
   }
 
@@ -772,7 +820,8 @@
       categoryButtons: getCategoryButtons().map(stripInternal),
       pricingPlans: getPricingPlans().map(stripInternal),
       holidays: getCustomHolidays().map(stripInternal),
-      adConfig: getAdConfig()
+      adConfig: getAdConfig(),
+      yaGameConfig: getYaGameConfig()
     };
   }
 
@@ -820,6 +869,9 @@
     }
     if (parsed.adConfig && typeof parsed.adConfig === "object") {
       saveAdConfig(parsed.adConfig);
+    }
+    if (parsed.yaGameConfig && typeof parsed.yaGameConfig === "object") {
+      saveYaGameConfig(parsed.yaGameConfig);
     }
   }
 
@@ -978,6 +1030,9 @@
     getAdConfig,
     saveAdConfig,
     normalizeAdConfig,
+    getYaGameConfig,
+    saveYaGameConfig,
+    normalizeYaGameConfig,
     computeFeedAdSlot,
     ensureLocalSeeded,
     upsertInLocal,

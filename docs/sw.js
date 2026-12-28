@@ -1,5 +1,5 @@
 /* YaHalyava Service Worker — lightweight offline shell & network-first data (Chrome 109 / Win7 safe) */
-var CACHE_VERSION = "yahalyava-static-v1";
+var CACHE_VERSION = "yahalyava-static-v2-yagame1";
 var OFFLINE_URL = "./offline.html";
 var PRECACHE_URLS = [
   "./",
@@ -62,8 +62,29 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;
 
   var path = url.pathname || "";
+  var isGameAsset = path.indexOf("/games/") !== -1;
   var isNavigation = req.mode === "navigate" || (req.headers.get("accept") || "").indexOf("text/html") !== -1;
   var isData = /\.(json|xml|txt)$/i.test(path);
+
+  if (isGameAsset) {
+    event.respondWith(
+      caches.match(req, { ignoreSearch: true }).then(function (cached) {
+        var netFetch = fetch(req).then(function (res) {
+          if (res && res.ok) {
+            var copy = res.clone();
+            caches.open(CACHE_VERSION).then(function (cache) {
+              cache.put(req, copy).catch(function () {});
+            });
+          }
+          return res;
+        }).catch(function () {
+          return cached;
+        });
+        return cached || netFetch;
+      })
+    );
+    return;
+  }
 
   if (isNavigation || isData) {
     // Network-first so fresh deals, prices, and guides always win when online

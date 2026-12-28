@@ -23,6 +23,7 @@ import com.example.data.model.AccountModerationHelper
 import com.example.data.model.ActiveHolidayState
 import com.example.data.model.AdCurrency
 import com.example.data.model.AdFeedConfig
+import com.example.data.model.YaGameConfig
 import com.example.data.model.AdOrderEntity
 import com.example.data.model.AdOrderStatus
 import com.example.data.model.AdPlacementEntity
@@ -201,6 +202,9 @@ class YaHalyavaViewModel(
 
     val adFeedConfig: StateFlow<AdFeedConfig> = adminPrefs.adFeedConfig
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdFeedConfig())
+
+    val yaGameConfig: StateFlow<YaGameConfig> = adminPrefs.yaGameConfig
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YaGameConfig())
 
     private val _isPromoterSyncing = MutableStateFlow(false)
     val isPromoterSyncing: StateFlow<Boolean> = _isPromoterSyncing.asStateFlow()
@@ -1153,6 +1157,12 @@ class YaHalyavaViewModel(
                     ru = "Настройки рекламы Google сохранены!"
                 )
             )
+        }
+    }
+
+    fun saveYaGameConfig(config: YaGameConfig) {
+        viewModelScope.launch {
+            adminPrefs.saveYaGameConfig(config.normalized())
         }
     }
 

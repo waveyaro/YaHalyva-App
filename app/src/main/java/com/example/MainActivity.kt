@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -132,6 +133,7 @@ import com.example.ui.screens.LegalInfoScreen
 import com.example.ui.screens.LocalOpenLegalDoc
 import com.example.ui.screens.SavedDealsScreen
 import com.example.ui.screens.UserCabinetScreen
+import com.example.ui.screens.YaGameScreen
 import com.example.ui.screens.YaTechScreen
 import com.example.ui.theme.YaHalyavaTheme
 import com.google.firebase.auth.FirebaseUser
@@ -150,6 +152,7 @@ object Routes {
     const val SAVED = "saved_deals"
     const val HUMANITARIAN_AID = "humanitarian_aid"
     const val YATECH = "yatech_catalog"
+    const val YAGAME = "yagame_hub"
     const val DETAIL = "deal_detail/{dealId}"
     const val MENU_DETAIL = "menu_detail/{menuId}"
     const val ADMIN = "admin_panel"
@@ -359,6 +362,8 @@ fun YaHalyavaApp(
     val bookmarkedDeals by viewModel.bookmarkedDeals.collectAsStateWithLifecycle()
     val activeAds by viewModel.activeAds.collectAsStateWithLifecycle()
     val adFeedConfig by viewModel.adFeedConfig.collectAsStateWithLifecycle()
+    val yaGameConfig by viewModel.yaGameConfig.collectAsStateWithLifecycle()
+    var isPlayingFullScreenGame by rememberSaveable { mutableStateOf(false) }
     val activePricingPlans by viewModel.activePricingPlans.collectAsStateWithLifecycle()
     val currentAdvertiser by viewModel.currentAdvertiser.collectAsStateWithLifecycle()
     val advertiserOrders by viewModel.advertiserOrders.collectAsStateWithLifecycle()
@@ -645,7 +650,7 @@ fun YaHalyavaApp(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val showTopLevelNav = currentRoute in listOf(Routes.HOME, Routes.SAVED, Routes.YATECH, Routes.ADMIN)
+    val showTopLevelNav = !isPlayingFullScreenGame && currentRoute in listOf(Routes.HOME, Routes.SAVED, Routes.YATECH, Routes.YAGAME, Routes.ADMIN)
 
     val navHomeLabel = PortalText.tr(language, "Шара", "Deals", "Deals", "מבצעים", "Offres", "Акции")
     val navSavedLabel = PortalText.tr(language, "Скарбничка", "Gemerkte", "Saved", "שמורים", "Favoris", "Избранное")
@@ -730,6 +735,24 @@ fun YaHalyavaApp(
                                 modifier = Modifier.testTag("nav_yatech")
                             )
                         }
+                        NavigationBarItem(
+                            selected = !showMenuSheet && currentRoute == Routes.YAGAME,
+                            onClick = {
+                                showMenuSheet = false
+                                navController.navigate(Routes.YAGAME) {
+                                    popUpTo(Routes.HOME) { inclusive = false }
+                                    launchSingleTop = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.SportsEsports,
+                                    contentDescription = "YaGame"
+                                )
+                            },
+                            label = { Text("YaGame", maxLines = 1) },
+                            modifier = Modifier.testTag("nav_yagame")
+                        )
                         NavigationBarItem(
                             selected = showMenuSheet,
                             onClick = { showMenuSheet = true },
@@ -820,6 +843,23 @@ fun YaHalyavaApp(
                                 label = { Text("YaTech") }
                             )
                         }
+                        NavigationRailItem(
+                            selected = !showMenuSheet && currentRoute == Routes.YAGAME,
+                            onClick = {
+                                showMenuSheet = false
+                                navController.navigate(Routes.YAGAME) {
+                                    popUpTo(Routes.HOME) { inclusive = false }
+                                    launchSingleTop = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.SportsEsports,
+                                    contentDescription = "YaGame"
+                                )
+                            },
+                            label = { Text("YaGame") }
+                        )
                         NavigationRailItem(
                             selected = showMenuSheet,
                             onClick = { showMenuSheet = true },
@@ -958,6 +998,11 @@ fun YaHalyavaApp(
                                     launchSingleTop = true
                                 }
                             },
+                            onOpenYaGame = {
+                                navController.navigate(Routes.YAGAME) {
+                                    launchSingleTop = true
+                                }
+                            },
                             isAutoUpdateEnabled = autoUpdateAppMode,
                             onToggleAutoUpdate = viewModel::setAutoUpdateAppMode,
                             adFeedConfig = adFeedConfig
@@ -1001,6 +1046,16 @@ fun YaHalyavaApp(
                                 }
                             },
                             onShowMessage = viewModel::postStatusMessage
+                        )
+                    }
+
+                    composable(Routes.YAGAME) {
+                        YaGameScreen(
+                            language = language,
+                            config = yaGameConfig,
+                            onBack = { navController.popBackStack() },
+                            onShowMessage = viewModel::postStatusMessage,
+                            onActiveGameModeChanged = { active -> isPlayingFullScreenGame = active }
                         )
                     }
 
@@ -1579,6 +1634,8 @@ fun YaHalyavaApp(
                                 onPublishGitHubNow = { viewModel.publishPortalFeedToGitHubNow(manual = true) },
                                 adFeedConfig = adFeedConfig,
                                 onSaveAdFeedConfig = viewModel::saveAdFeedConfig,
+                                yaGameConfig = yaGameConfig,
+                                onSaveYaGameConfig = viewModel::saveYaGameConfig,
                                 yaTechCatalog = yaTechCatalog,
                                 yaTechSettings = yaTechSettings,
                                 isYaTechSyncing = isYaTechSyncing,
@@ -1724,6 +1781,11 @@ fun YaHalyavaApp(
                 equippedHunterBadge = equippedHunterBadge,
                 onOpenHunterQuiz = {
                     navController.navigate(Routes.HUNTER_QUIZ) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenYaGame = {
+                    navController.navigate(Routes.YAGAME) {
                         launchSingleTop = true
                     }
                 },

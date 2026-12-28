@@ -79,6 +79,12 @@
           </span>
           <span class="nav-lbl" data-i18n="nav_aid">Допомога</span>
         </button>
+        <button class="rail-btn focusable" data-nav="yagame" id="railYaGameBtn">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+          </span>
+          <span class="nav-lbl" data-i18n="nav_yagame">YaGame</span>
+        </button>
         <button class="rail-btn focusable" data-nav="menu" id="railMenuBtn">
           <span class="nav-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
@@ -212,6 +218,10 @@
             <img class="section-btn-logo" src="assets/yatech-logo.png?v=sharp1" alt="" aria-hidden="true" />
             <span data-i18n="tool_yatech">YaTech • каталог техніки та бренди</span>
           </button>
+          <button class="smart-tool-pill yagame-home-btn focusable" id="openYaGameHomeBtn" type="button">
+            <span aria-hidden="true" style="font-size:1.15em;">🎮</span>
+            <span data-i18n="tool_yagame">YaGame — Передохни! • безкоштовна гра</span>
+          </button>
 
           <!-- 6. Category Chips -->
           <div class="category-chips" id="categoryChips" role="tablist"></div>
@@ -340,6 +350,11 @@
           <div id="yatechContainer"></div>
         </section>
 
+        <!-- VIEW 2D: YAGAME HUB & ISOLATED PLAYER -->
+        <section id="viewYaGame" class="view-section" hidden>
+          <div id="yagameContainer"></div>
+        </section>
+
         <!-- VIEW 3: MENU (МЕНЮ — APK, Екран, Партнери, Кабінет користувача, Квіз) -->
         <section id="viewMenu" class="view-section" hidden>
           <div id="webMenuContainer"></div>
@@ -396,6 +411,12 @@
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
         </span>
         <small>YaTech</small>
+      </button>
+      <button class="bottom-btn focusable" data-nav="yagame" id="bottomYaGameBtn">
+        <span class="bottom-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+        </span>
+        <small data-i18n="nav_yagame">YaGame</small>
       </button>
       <button class="bottom-btn focusable" data-nav="menu">
         <span class="bottom-ico" aria-hidden="true">
@@ -464,15 +485,16 @@
 
   <div class="toast" id="toastBanner" role="status" aria-live="polite" hidden></div>
 
-  <script src="portal-store.js?v=i18n2"></script>
+  <script src="portal-store.js?v=yagame1"></script>
   <script src="cloud-users.js?v=users3"></script>
-  <script src="web-menu.js?v=i18n2"></script>
-  <script src="web-admin-community.js?v=tools1"></script>
+  <script src="web-menu.js?v=yagame1"></script>
+  <script src="web-admin-community.js?v=yagame1"></script>
   <script src="web-admin.js"></script>
   <script src="yatech.js?v=i18n2"></script>
+  <script src="yagame.js?v=yagame1"></script>
   <script src="content-guard.js?v=wm4"></script>
   <script src="site-tools.js?v=i18n1"></script>
-  <script src="app.js?v=i18n2"></script>
+  <script src="app.js?v=yagame1"></script>
   <script>
     (function () {
       function initTgMiniApp() {

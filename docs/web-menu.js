@@ -1462,6 +1462,14 @@
               </span>
             </button>
 
+            <button class="menu-action-tile tile-yagame focusable" id="wmYaGameBtn" type="button">
+              <span class="tile-ico">🎮</span>
+              <span>
+                <strong>${st.tr(lang, "YaGame — Передохни!", "YaGame — Kurz abschalten!", "YaGame — Take Five!", "YaGame — Передохни!")}</strong>
+                <small>${st.tr(lang, "Безкоштовна гра офлайн — Київські пригоди", "Gratis Offline-Spiel — Kiew-Abenteuer", "Free offline game — Kyiv Adventures", "Бесплатная игра офлайн — приключения в Киеве")}</small>
+              </span>
+            </button>
+
             <button class="menu-action-tile focusable" id="wmAdOrderBtn" type="button">
               <span class="tile-ico">📣</span>
               <span>
@@ -1520,6 +1528,8 @@
     container.querySelector("#wmAiBtn").onclick = () => ctx.openAdvisor();
     container.querySelector("#wmQuizBtn").onclick = () => openHunterQuizModal(ctx);
     container.querySelector("#wmFeedbackBtn").onclick = () => openFeedbackModal(ctx);
+    const wmYaGameBtn = container.querySelector("#wmYaGameBtn");
+    if (wmYaGameBtn) wmYaGameBtn.onclick = () => { ctx.state.nav = "yagame"; ctx.render(); window.scrollTo({ top: 0, behavior: "smooth" }); };
     container.querySelector("#wmAdOrderBtn").onclick = () => openAdPricingModal(ctx);
     container.querySelector("#wmSyncBtn").onclick = () => ctx.syncNow();
     container.querySelector("#wmCopyBtn").onclick = () => ctx.copySiteLink();

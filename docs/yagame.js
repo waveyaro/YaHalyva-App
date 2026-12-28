@@ -6,7 +6,7 @@
   const COPY = {
     uk: {
       badge: "ІГРОВА ПАУЗА",
-      title: "YaGame — Передохни!",
+      title: "YaGame — Перепочинь!",
       subtitle: "Знижки нікуди не втечуть. Зроби ковток кави та переключись на пару хвилин!",
       backHome: "← На головну",
       backHub: "← До ігор",
@@ -183,10 +183,13 @@
     container.innerHTML =
       '<div class="yagame-hub">' +
         '<div class="yagame-hero">' +
-          '<div class="yagame-hero-text">' +
-            '<span class="yagame-badge">' + esc(t.badge) + '</span>' +
-            '<h2 class="yagame-title">' + esc(t.title) + '</h2>' +
-            '<p class="yagame-subtitle">' + esc(t.subtitle) + '</p>' +
+          '<div class="yagame-hero-brand">' +
+            '<img class="yagame-hero-logo" src="assets/yagame-logo.png?v=1" alt="YaGame" />' +
+            '<div class="yagame-hero-text">' +
+              '<span class="yagame-badge">' + esc(t.badge) + '</span>' +
+              '<h2 class="yagame-title">' + esc(t.title) + '</h2>' +
+              '<p class="yagame-subtitle">' + esc(t.subtitle) + '</p>' +
+            '</div>' +
           '</div>' +
           '<button class="secondary-btn focusable" id="ygBackHomeBtn" type="button">' + esc(t.backHome) + '</button>' +
         '</div>' +

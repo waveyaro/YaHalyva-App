@@ -12,6 +12,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,8 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +67,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.R
 import com.example.data.model.PortalLanguage
 import com.example.data.model.YaGameConfig
 import com.example.ui.YaGameLocalizedText
@@ -141,8 +146,8 @@ fun YaGameScreen(
             item(key = "yagame_hero") {
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, Color(0xFFEA580C).copy(alpha = 0.36f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -150,18 +155,18 @@ fun YaGameScreen(
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
-                                        Color(0xFF7C3AED).copy(alpha = 0.16f),
-                                        Color(0xFFEC4899).copy(alpha = 0.10f),
-                                        Color(0xFFF59E0B).copy(alpha = 0.08f)
+                                        Color(0xFFF97316).copy(alpha = 0.16f),
+                                        Color(0xFFF59E0B).copy(alpha = 0.12f),
+                                        Color(0xFFEF4444).copy(alpha = 0.08f)
                                     )
                                 )
                             )
                             .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             IconButton(
                                 onClick = onBack,
@@ -172,26 +177,37 @@ fun YaGameScreen(
                                     contentDescription = YaGameLocalizedText.backToHub(language)
                                 )
                             }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFF7C3AED)
+                            Image(
+                                painter = painterResource(id = R.drawable.yagame_logo),
+                                contentDescription = "YaGame",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(72.dp)
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color(0xFFEA580C)
+                                ) {
+                                    Text(
+                                        text = YaGameLocalizedText.badge(language),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
                                 Text(
-                                    text = YaGameLocalizedText.badge(language),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = YaGameLocalizedText.title(language),
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
 
-                        Text(
-                            text = YaGameLocalizedText.title(language),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
                         Text(
                             text = YaGameLocalizedText.subtitle(language),
                             style = MaterialTheme.typography.bodyMedium,

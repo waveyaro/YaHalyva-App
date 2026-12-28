@@ -30,7 +30,7 @@
       tool_ai: "ІІ-Чат",
       tool_aid: "Гуманітарна допомога • новини",
       tool_yatech: "YaTech • каталог техніки та бренди",
-      tool_yagame: "YaGame — Передохни! • безкоштовна гра",
+      tool_yagame: "YaGame — Перепочинь! • безкоштовна гра",
       tv_hint_title: "Режим Smart TV активовано:",
       tv_hint_body: "керуйте стрілками пульта ◀ ▲ ▼ ▶ та кнопкою OK / Enter",
       humor_badge: "Халявний Гумор",

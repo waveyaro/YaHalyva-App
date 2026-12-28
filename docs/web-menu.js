@@ -1463,9 +1463,9 @@
             </button>
 
             <button class="menu-action-tile tile-yagame focusable" id="wmYaGameBtn" type="button">
-              <span class="tile-ico">🎮</span>
+              <img class="yagame-tile-logo" src="assets/yagame-logo.png?v=1" alt="" aria-hidden="true" />
               <span>
-                <strong>${st.tr(lang, "YaGame — Передохни!", "YaGame — Kurz abschalten!", "YaGame — Take Five!", "YaGame — Передохни!")}</strong>
+                <strong>${st.tr(lang, "YaGame — Перепочинь!", "YaGame — Kurz abschalten!", "YaGame — Take Five!", "YaGame — Передохни!")}</strong>
                 <small>${st.tr(lang, "Безкоштовна гра офлайн — Київські пригоди", "Gratis Offline-Spiel — Kiew-Abenteuer", "Free offline game — Kyiv Adventures", "Бесплатная игра офлайн — приключения в Киеве")}</small>
               </span>
             </button>

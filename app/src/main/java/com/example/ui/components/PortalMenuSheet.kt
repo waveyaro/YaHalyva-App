@@ -735,8 +735,8 @@ fun PortalMenuSheet(
                 item(key = "menu_yagame_cta") {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF7C3AED).copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.42f)),
+                        color = Color(0xFFF97316).copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, Color(0xFFEA580C).copy(alpha = 0.42f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
@@ -747,21 +747,22 @@ fun PortalMenuSheet(
                             .testTag("menu_sheet_yagame")
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SportsEsports,
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(id = R.drawable.yagame_logo),
                                 contentDescription = com.example.ui.YaGameLocalizedText.title(language),
-                                tint = Color(0xFF7C3AED)
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(40.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = com.example.ui.YaGameLocalizedText.title(language),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF7C3AED)
+                                    color = Color(0xFFEA580C)
                                 )
                                 Text(
                                     text = com.example.ui.YaGameLocalizedText.menuSubtitle(language),
@@ -772,7 +773,7 @@ fun PortalMenuSheet(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = Color(0xFF7C3AED)
+                                tint = Color(0xFFEA580C)
                             )
                         }
                     }

@@ -3311,12 +3311,27 @@ html[data-theme="dark"] .adv-mini-pill.is-active {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
   padding: 18px 20px;
   border-radius: 20px;
-  border: 1.5px solid rgba(124, 58, 237, 0.32);
-  background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(236, 72, 153, 0.10), rgba(245, 158, 11, 0.10));
+  border: 1.5px solid rgba(234, 88, 12, 0.36);
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.16), rgba(245, 158, 11, 0.12), rgba(239, 68, 68, 0.08));
+}
+
+.yagame-hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 260px;
+}
+
+.yagame-hero-logo {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px rgba(234, 88, 12, 0.28));
 }
 
 .yagame-hero-text {
@@ -3330,7 +3345,7 @@ html[data-theme="dark"] .adv-mini-pill.is-active {
   letter-spacing: 0.06em;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #7C3AED;
+  background: #EA580C;
   color: #FFFFFF;
   margin-bottom: 8px;
 }
@@ -3513,18 +3528,25 @@ html[data-theme="dark"] .adv-mini-pill.is-active {
 }
 
 .menu-action-tile.tile-yagame {
-  border-color: rgba(124, 58, 237, 0.42);
-  background: rgba(124, 58, 237, 0.10);
+  border-color: rgba(234, 88, 12, 0.42);
+  background: rgba(249, 115, 22, 0.10);
+}
+
+.yagame-tile-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .yagame-home-btn {
   width: 100%;
   margin-top: 8px;
-  padding: 8px 14px;
+  padding: 6px 14px;
   justify-content: center;
   gap: 10px;
-  border-color: rgba(124, 58, 237, 0.45);
-  background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(236, 72, 153, 0.10));
+  border-color: rgba(234, 88, 12, 0.45);
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.14), rgba(245, 158, 11, 0.11));
   color: inherit;
 }
 

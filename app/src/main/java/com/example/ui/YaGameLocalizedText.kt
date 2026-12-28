@@ -17,7 +17,7 @@ object YaGameLocalizedText {
 
     fun title(lang: PortalLanguage): String = PortalText.tr(
         lang,
-        uk = "YaGame — Передохни!",
+        uk = "YaGame — Перепочинь!",
         de = "YaGame — Kurz abschalten!",
         en = "YaGame — Take Five!",
         he = "YaGame — הפסקה קצרה!",
@@ -27,7 +27,7 @@ object YaGameLocalizedText {
 
     fun homeButtonLabel(lang: PortalLanguage): String = PortalText.tr(
         lang,
-        uk = "YaGame — Передохни! • безкоштовна гра",
+        uk = "YaGame — Перепочинь! • безкоштовна гра",
         de = "YaGame — Kurz abschalten! • Gratis-Spiel",
         en = "YaGame — Take Five! • free game",
         he = "YaGame — הפסקה קצרה! • משחק חינם",

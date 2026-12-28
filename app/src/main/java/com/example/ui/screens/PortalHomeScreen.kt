@@ -550,8 +550,8 @@ fun PortalHomeScreen(
             item(key = "yagame_home_button") {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF7C3AED).copy(alpha = 0.13f),
-                    border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.45f)),
+                    color = Color(0xFFF97316).copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Color(0xFFEA580C).copy(alpha = 0.45f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = hPad)
@@ -561,14 +561,15 @@ fun PortalHomeScreen(
                         .testTag("open_yagame_home_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SportsEsports,
+                        Image(
+                            painter = painterResource(id = R.drawable.yagame_logo),
                             contentDescription = null,
-                            tint = Color(0xFF7C3AED)
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(38.dp)
                         )
                         Text(
                             text = com.example.ui.YaGameLocalizedText.homeButtonLabel(language),

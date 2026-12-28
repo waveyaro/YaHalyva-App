@@ -1,0 +1,106 @@
+/* YaHalyava Service Worker — lightweight offline shell & network-first data (Chrome 109 / Win7 safe) */
+var CACHE_VERSION = "yahalyava-static-v1";
+var OFFLINE_URL = "./offline.html";
+var PRECACHE_URLS = [
+  "./",
+  "./index.html",
+  "./offline.html",
+  "./icon.svg",
+  "./manifest.webmanifest",
+  "./legal.css",
+  "./content-guard.css",
+  "./content-guard.js",
+  "./guides/index.html",
+  "./guides/faq.html"
+];
+
+self.addEventListener("install", function (event) {
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then(function (cache) {
+      var tasks = PRECACHE_URLS.map(function (url) {
+        return fetch(url, { cache: "no-cache" }).then(function (res) {
+          if (res && res.ok) {
+            return cache.put(url, res.clone());
+          }
+        }).catch(function () {});
+      });
+      return Promise.all(tasks);
+    }).then(function () {
+      return self.skipWaiting();
+    })
+  );
+});
+
+self.addEventListener("activate", function (event) {
+  event.waitUntil(
+    caches.keys().then(function (names) {
+      return Promise.all(
+        names.map(function (name) {
+          if (name !== CACHE_VERSION) {
+            return caches.delete(name);
+          }
+        })
+      );
+    }).then(function () {
+      return self.clients.claim();
+    })
+  );
+});
+
+self.addEventListener("fetch", function (event) {
+  var req = event.request;
+  if (!req || req.method !== "GET") return;
+
+  var url;
+  try {
+    url = new URL(req.url);
+  } catch (e) {
+    return;
+  }
+
+  // Never intercept third-party requests (AdSense, Clarity, Cloudflare, Firebase, GitHub raw, etc.)
+  if (url.origin !== self.location.origin) return;
+
+  var path = url.pathname || "";
+  var isNavigation = req.mode === "navigate" || (req.headers.get("accept") || "").indexOf("text/html") !== -1;
+  var isData = /\.(json|xml|txt)$/i.test(path);
+
+  if (isNavigation || isData) {
+    // Network-first so fresh deals, prices, and guides always win when online
+    event.respondWith(
+      fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE_VERSION).then(function (cache) {
+            cache.put(req, copy).catch(function () {});
+          });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(req).then(function (cached) {
+          if (cached) return cached;
+          if (isNavigation) return caches.match(OFFLINE_URL);
+        });
+      })
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for local CSS, JS, and images
+  event.respondWith(
+    caches.match(req).then(function (cached) {
+      var networkFetch = fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE_VERSION).then(function (cache) {
+            cache.put(req, copy).catch(function () {});
+          });
+        }
+        return res;
+      }).catch(function () {
+        return cached;
+      });
+      return cached || networkFetch;
+    })
+  );
+});

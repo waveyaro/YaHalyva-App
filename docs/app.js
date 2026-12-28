@@ -692,6 +692,16 @@
       if (lockedBtn) lockedBtn.hidden = true;
       if (reviewNote) reviewNote.hidden = true;
     }
+    const shareBtn = document.getElementById("modalShareBtn");
+    if (shareBtn) {
+      shareBtn.onclick = () => {
+        const shareTitle = cleanDisplayText(deal.title || "YaHalyava");
+        const shareText = `${shareTitle}${deal.promoCode ? ` • Промокод: ${deal.promoCode}` : ""}`;
+        if (window.YaHalyavaTools && typeof window.YaHalyavaTools.shareItem === "function") {
+          window.YaHalyavaTools.shareItem({ title: shareTitle, text: shareText, url: "https://yahalyva.pp.ua/" });
+        }
+      };
+    }
     renderAdSlot("modalAdSlot", "DETAIL_BOTTOM");
     modal.hidden = false;
     document.getElementById("modalCloseBtn").focus();
@@ -2247,11 +2257,35 @@
           <a class="primary-btn" href="https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">Скачати APK</a>
         </div>
       </div>
+      <div class="tool-result-item">
+        <strong>Повернення та нагадування (без реєстрацій)</strong>
+        <span style="font-size:0.86em;color:var(--text-muted);">Отримуйте нагадування браузера, читайте RSS або додайте сайт на екран телефону.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="secondary-btn" id="modalNotifPermBtn" type="button">⚡ Сповіщення браузера</button>
+          <a class="secondary-btn" style="text-decoration:none;" href="rss.xml" target="_blank" rel="noopener noreferrer">RSS-стрічка</a>
+          ${window.YaHalyavaPWA && window.YaHalyavaPWA.canInstall() ? `<button class="primary-btn" id="modalPwaInstallBtn" type="button">📲 На екран</button>` : ""}
+        </div>
+      </div>
     `;
     body.querySelector("#modalSyncRefreshBtn").onclick = async () => {
       await syncDealsFromAllSources(true);
       modal.hidden = true;
     };
+    const notifBtn = body.querySelector("#modalNotifPermBtn");
+    if (notifBtn) {
+      notifBtn.onclick = () => {
+        if (window.YaHalyavaTools && typeof window.YaHalyavaTools.requestReminderPermission === "function") {
+          window.YaHalyavaTools.requestReminderPermission();
+        }
+      };
+    }
+    const pwaBtn = body.querySelector("#modalPwaInstallBtn");
+    if (pwaBtn) {
+      pwaBtn.onclick = () => {
+        modal.hidden = true;
+        if (window.YaHalyavaPWA) window.YaHalyavaPWA.promptInstall();
+      };
+    }
     document.getElementById("alertsBadge").hidden = true;
     modal.hidden = false;
   }

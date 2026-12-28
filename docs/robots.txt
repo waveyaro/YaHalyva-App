@@ -1,3 +1,5 @@
 User-agent: *
 Allow: /
+Allow: /guides/
+Host: https://yahalyva.pp.ua
 Sitemap: https://yahalyva.pp.ua/sitemap.xml

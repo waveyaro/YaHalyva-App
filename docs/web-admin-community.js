@@ -1000,7 +1000,80 @@
           </div>
         </div>
       </div>
+
+      <div class="device-guide-box stack-sm" id="adminDiagSection">
+        <h3 style="margin:0;">⚡ Діагностика сайту, помилки та IndexNow</h3>
+        <p style="margin:0;font-size:0.84em;color:var(--text-muted);">
+          Працює без нових акаунтів: локальний журнал помилок браузера (до 30 записів) + події у ваш Microsoft Clarity + готовий ключ IndexNow для швидкої індексації гайдів.
+        </p>
+        <div class="admin-toolbar" style="flex-wrap:wrap;gap:8px;">
+          <button class="secondary-btn" id="stHealthCheckBtn" type="button">✓ Перевірити health.json</button>
+          <button class="secondary-btn" id="stClearErrsBtn" type="button">Очистити журнал помилок</button>
+          <button class="primary-btn" id="stIndexNowBtn" type="button">↗ Відправити в IndexNow</button>
+          <button class="secondary-btn" id="stIndexNowCopyBtn" type="button">Копіювати JSON IndexNow</button>
+        </div>
+        <div id="stDiagStatus" style="font-size:0.84em;color:var(--emerald);"></div>
+        <div id="stErrList" class="stack-sm"></div>
+      </div>
     `;
+
+    const diagStatus = panel.querySelector("#stDiagStatus");
+    const errListEl = panel.querySelector("#stErrList");
+    function drawErrs() {
+      const errs = (window.YaHalyavaMonitor && typeof window.YaHalyavaMonitor.getErrors === "function")
+        ? window.YaHalyavaMonitor.getErrors()
+        : [];
+      if (!errListEl) return;
+      if (!errs.length) {
+        errListEl.innerHTML = `<div class="admin-diag-row">✓ Помилок у цьому браузері немає.</div>`;
+        return;
+      }
+      errListEl.innerHTML = errs.map((e) => {
+        const dt = e.t ? new Date(e.t).toLocaleString() : "";
+        return `<div class="admin-diag-row"><strong>${st.escapeHtml(e.k || "err")}</strong> • ${st.escapeHtml(dt)}<br>${st.escapeHtml(e.m || "")}${e.s ? `<br><span style="color:var(--text-muted);">${st.escapeHtml(e.s)}</span>` : ""}</div>`;
+      }).join("");
+    }
+    drawErrs();
+
+    const hcBtn = panel.querySelector("#stHealthCheckBtn");
+    if (hcBtn) {
+      hcBtn.onclick = async () => {
+        diagStatus.textContent = "Перевірка health.json...";
+        try {
+          const r = await fetch("./health.json", { cache: "no-store" });
+          const j = await r.json();
+          diagStatus.textContent = r.ok ? `✓ Статус: ${j.status || "ok"} (${j.service || "YaHalyava"})` : `⚠ HTTP ${r.status}`;
+        } catch (_) {
+          diagStatus.textContent = "⚠ Не вдалося зчитати health.json";
+        }
+      };
+    }
+    const clrBtn = panel.querySelector("#stClearErrsBtn");
+    if (clrBtn) {
+      clrBtn.onclick = () => {
+        if (window.YaHalyavaMonitor) window.YaHalyavaMonitor.clearErrors();
+        drawErrs();
+        ctx.showToast("Журнал помилок очищено");
+      };
+    }
+    const inBtn = panel.querySelector("#stIndexNowBtn");
+    if (inBtn) {
+      inBtn.onclick = async () => {
+        if (!window.YaHalyavaTools || typeof window.YaHalyavaTools.submitIndexNow !== "function") return;
+        diagStatus.textContent = "Надсилання 13 URL у IndexNow...";
+        const res = await window.YaHalyavaTools.submitIndexNow();
+        diagStatus.textContent = res.ok
+          ? `✓ IndexNow прийняв список (HTTP ${res.status}).`
+          : `⚠ Пряме надсилання заблоковане браузером/CORS (HTTP ${res.status}). Натисніть «Копіювати JSON IndexNow».`;
+      };
+    }
+    const inCopyBtn = panel.querySelector("#stIndexNowCopyBtn");
+    if (inCopyBtn) {
+      inCopyBtn.onclick = () => {
+        if (!window.YaHalyavaTools || typeof window.YaHalyavaTools.buildIndexNowPayload !== "function") return;
+        ui.copyText(JSON.stringify(window.YaHalyavaTools.buildIndexNowPayload(), null, 2), "IndexNow JSON скопійовано");
+      };
+    }
 
     const tokInput = panel.querySelector("#ghTokenInput");
     tokInput.value = ui.getGitHubToken() || "";

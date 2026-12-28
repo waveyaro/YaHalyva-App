@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Немає з'єднання — YaHalyava</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="legal.css" />
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #FAF9F6;
+      color: #1A1C1E;
+    }
+    html[data-theme="dark"] body {
+      background: #121316;
+      color: #F4F4F5;
+    }
+    .offline-card {
+      text-align: center;
+      padding: 36px 22px;
+      background: var(--surface, #ffffff);
+      border: 1px solid var(--outline, #E6DFD3);
+      border-radius: 22px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.06);
+      margin-top: 28px;
+    }
+    .offline-ico {
+      font-size: 3rem;
+      margin-bottom: 10px;
+    }
+    .offline-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("yahalyava_theme");
+        if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <main class="legal-shell">
+    <div class="offline-card">
+      <div class="offline-ico">⚡</div>
+      <h1 style="margin:0 0 8px;">Інтернет пішов на перерву</h1>
+      <p style="margin:0 auto;max-width:460px;line-height:1.55;opacity:0.85;">
+        Схоже, зараз немає підключення до мережі. Щойно зв'язок повернеться, YaHalyava одразу покаже свіжі акції та каталог YaTech.
+      </p>
+      <div class="offline-actions">
+        <button type="button" class="legal-btn" onclick="location.reload()">↻ Спробувати ще раз</button>
+        <a class="legal-back" href="./guides/index.html">📚 Збережені гайди</a>
+        <a class="legal-back" href="./index.html">🏠 На головну</a>
+      </div>
+    </div>
+    <footer class="legal-foot">
+      YaHalyava Portal • yahalyva.pp.ua
+    </footer>
+  </main>
+</body>
+</html>

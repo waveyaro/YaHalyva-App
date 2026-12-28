@@ -951,10 +951,11 @@
                     ${Number(g.minPointsRequired) > 0 ? ` • від ${Number(g.minPointsRequired)} балів` : ""}
                   </span>
                   ${g.winnerName ? `<div class="reply-box">🏆 ${st.tr(lang, "Переможець", "Gewinner", "Winner", "Победитель")}: <strong>${st.escapeHtml(g.winnerName)}</strong></div>` : ""}
-                  <div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                     <button class="${joined ? "secondary-btn" : "primary-btn"}" data-join-gw="${st.escapeHtml(key)}" type="button" ${joined ? "disabled" : ""}>
                       ${joined ? "✓ Ви вже берете участь" : st.tr(lang, "Взяти участь", "Teilnehmen", "Enter Giveaway", "Участвовать")}
                     </button>
+                    <button class="secondary-btn" data-ics-gw="${st.escapeHtml(key)}" type="button">📅 ${st.tr(lang, "У календар (.ics)", "Kalender (.ics)", "Calendar (.ics)", "В календарь (.ics)")}</button>
                   </div>
                 </div>
               `;
@@ -992,6 +993,15 @@
             });
             ctx.showToast(st.tr(lang, "Заявку на участь прийнято!", "Teilnahme bestätigt!", "You're entered!", "Вы участвуете в розыгрыше!"));
             draw();
+          };
+        });
+        body.querySelectorAll("[data-ics-gw]").forEach((b) => {
+          b.onclick = () => {
+            const gKey = b.dataset.icsGw;
+            const gw = list.find((x) => (x.syncKey || x.id) === gKey);
+            if (gw && window.YaHalyavaTools && typeof window.YaHalyavaTools.downloadGiveawayIcs === "function") {
+              window.YaHalyavaTools.downloadGiveawayIcs(gw);
+            }
           };
         });
       }

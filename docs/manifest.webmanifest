@@ -1,18 +1,42 @@
 {
-  "name": "YaHalyava — Халява, Скидки и Промокоды",
+  "id": "./",
+  "name": "YaHalyava — Халява, Знижки і Промокоди",
   "short_name": "YaHalyava",
-  "description": "Портал халявы, пробников, розыгрышей, промокодов и локальных партнёрских предложений UA / DE для мобильных, ПК и Smart TV.",
+  "lang": "uk",
+  "description": "Портал халявы, пробников, розыгрышей, промокодов, YaTech и практических гайдов UA / DE для мобильных, ПК и Smart TV.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#FAF9F6",
   "theme_color": "#FF5722",
   "orientation": "any",
+  "categories": ["shopping", "lifestyle", "utilities"],
   "icons": [
     {
       "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Свіжа шара",
+      "short_name": "Шара",
+      "url": "./index.html",
+      "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Гайди YaHalyava",
+      "short_name": "Гайди",
+      "url": "./guides/index.html",
+      "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Часті запитання",
+      "short_name": "FAQ",
+      "url": "./guides/faq.html",
+      "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     }
   ]
 }

@@ -639,6 +639,7 @@
     if (state.lang !== "uk" && exp) {
       if (exp === "Поки не розгребли") exp = trLocal(exp, "Solange der Vorrat reicht", "While supplies last", "Пока не разобрали");
       else if (exp === "Постійна пропозиція") exp = trLocal(exp, "Dauerangebot", "Ongoing offer", "Постоянное предложение");
+      else if (exp === "На перевірці") exp = trLocal(exp, "In Prüfung", "Under review", "На проверке");
       else if (/^Діє до /i.test(exp)) exp = exp.replace(/^Діє до /i, trLocal("Діє до ", "Gültig bis ", "Valid until ", "Действует до "));
       else if (/^Набір до /i.test(exp)) exp = exp.replace(/^Набір до /i, trLocal("Набір до ", "Anmeldung bis ", "Open until ", "Набор до "));
       else if (/^До /i.test(exp)) exp = exp.replace(/^До /i, trLocal("До ", "Bis ", "Until ", "До "));
@@ -3041,7 +3042,9 @@
           title: scrubAid(d.title) || d.title,
           summary: scrubAid(d.summary) || d.summary,
           description: scrubAid(d.description) || d.description,
-          brandName: /to4ka/i.test(String(d.brandName || "")) || !d.brandName ? "YaHalyava • Допомога" : d.brandName
+          brandName: /to4ka/i.test(String(d.brandName || "")) || !d.brandName
+            ? trLocal("YaHalyava • Допомога", "YaHalyava • Hilfe", "YaHalyava • Aid", "YaHalyava • Помощь")
+            : d.brandName
         }));
         if (aidCountPill) aidCountPill.textContent = String(aidItems.length);
         aidGrid.innerHTML = "";
@@ -3391,11 +3394,11 @@
         return {
           syncKey: "aid_news_" + String(item.id || idx),
           title,
-          summary: summary || description.slice(0, 180) || "Новина про гуманітарну допомогу — очікує перевірки адміном.",
+          summary: summary || description.slice(0, 180) || trLocal("Новина про гуманітарну допомогу — очікує перевірки адміном.", "Hilfe-Nachricht — wartet auf Prüfung.", "Humanitarian aid news — awaiting admin review.", "Новость о гуманитарной помощи — ожидает проверки."),
           description: description || summary || title,
           category: "HUMANITARIAN",
           badge: idx < 2 ? "NEU" : "TOP",
-          brandName: "YaHalyava • Допомога",
+          brandName: trLocal("YaHalyava • Допомога", "YaHalyava • Hilfe", "YaHalyava • Aid", "YaHalyava • Помощь"),
           promoCode: "",
           targetUrl: /^https?:\/\//i.test(link) ? link : "",
           previousTargetUrl: "",
@@ -3414,11 +3417,11 @@
         const keptLive = (state.liveDeals || []).filter((d) => d && !existingKeys.has(d.syncKey) && d.category !== "HUMANITARIAN" && String(d.syncKey || "").indexOf("aid_news_") !== 0);
         state.liveDeals = keptLive.concat(mapped);
         recomputeDeals();
-        if (force) showToast(`Оновлено ${mapped.length} новин гуманітарної допомоги!`);
+        if (force) showToast(trLocal(`Оновлено ${mapped.length} новин гуманітарної допомоги!`, `${mapped.length} Hilfe-News aktualisiert!`, `Updated ${mapped.length} humanitarian aid items!`, `Обновлено ${mapped.length} новостей гуманитарной помощи!`));
         render({ refreshUser: false, refreshAdmin: false });
       }
     } catch (_) {
-      if (force) showToast("Не вдалося оновити новини допомоги");
+      if (force) showToast(trLocal("Не вдалося оновити новини допомоги", "Hilfe-News konnten nicht aktualisiert werden", "Could not refresh aid news", "Не удалось обновить новости помощи"));
     } finally {
       aidLiveLoading = false;
     }

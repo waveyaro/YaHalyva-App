@@ -69,6 +69,7 @@ import com.example.data.model.AdPricingPlanEntity
 import com.example.data.model.AdvertiserEntity
 import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
+import com.example.ui.localized
 import com.example.ui.components.DealMediaImage
 import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
@@ -280,6 +281,7 @@ fun AdPricingAndOrderScreen(
                 }
 
                 items(plans, key = { "plan_${it.id}" }) { plan ->
+                    val locPlan = plan.localized(language)
                     val isSelected = selectedPlan?.id == plan.id
                     val durationUnit = AdDurationUnit.fromName(plan.durationUnit)
                     val slot = AdPlacementSlot.fromName(plan.slot)
@@ -324,7 +326,7 @@ fun AdPricingAndOrderScreen(
                                         )
                                     }
                                     Text(
-                                        text = plan.title,
+                                        text = locPlan.title,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -344,9 +346,9 @@ fun AdPricingAndOrderScreen(
                                 }
                             }
 
-                            if (plan.description.isNotBlank()) {
+                            if (locPlan.description.isNotBlank()) {
                                 Text(
-                                    text = plan.description,
+                                    text = locPlan.description,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -392,15 +394,16 @@ fun AdPricingAndOrderScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(Icons.Rounded.Campaign, contentDescription = null, tint = CoralPrimary)
+                                    val selLocPlan = selectedPlan.localized(language)
                                     Text(
                                         text = PortalText.tr(
                                             language,
-                                            uk = "Оформити замовлення: ${selectedPlan.title}",
-                                            de = "Werbung bestellen: ${selectedPlan.title}",
-                                            en = "Order Ad: ${selectedPlan.title}",
-                                            he = "הזמנת פרסום: ${selectedPlan.title}",
-                                            fr = "Commander : ${selectedPlan.title}",
-                                            ru = "Оформить рекламу: ${selectedPlan.title}"
+                                            uk = "Оформити замовлення: ${selLocPlan.title}",
+                                            de = "Werbung bestellen: ${selLocPlan.title}",
+                                            en = "Order Ad: ${selLocPlan.title}",
+                                            he = "הזמנת פרסום: ${selLocPlan.title}",
+                                            fr = "Commander : ${selLocPlan.title}",
+                                            ru = "Оформить рекламу: ${selLocPlan.title}"
                                         ),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold

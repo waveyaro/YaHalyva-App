@@ -86,6 +86,173 @@
     DISCOUNTED: { label: "Уцінка", color: "#B45309", bg: "#F59E0B2E", solid: "#F59E0B", i18n: { de: "Reduziert", en: "Discounted", ru: "Уценка" } }
   };
 
+  const CAT_NAME_DE_I18N = {
+    video: "Videoüberwachung",
+    energy: "Energie & Notstrom",
+    alarm: "Alarmsysteme",
+    access: "Türsprechanlagen & Zutritt",
+    network: "Netzwerktechnik",
+    fire: "Brandschutz"
+  };
+
+  const CAT_TAGLINE_I18N = {
+    video: {
+      de: "Damit selbst Nachbars Katze nicht unbemerkt vorbeischleicht",
+      en: "So not even the neighbor's cat sneaks past unnoticed",
+      ru: "Чтобы даже соседский кот не проскользнул незамеченным"
+    },
+    energy: {
+      de: "Wechselrichter, Akkus & Solar — Stromausfälle haben Pause",
+      en: "Inverters, batteries & solar — blackouts can take a break",
+      ru: "Инверторы, аккумуляторы и солнце — блэкауты отдыхают"
+    },
+    alarm: {
+      de: "Smarter Schutz, der wachsamer schläft als ein Wachhund",
+      en: "Smart protection that sleeps lighter than a watchdog",
+      ru: "Умная защита, которая спит чутче сторожа"
+    },
+    access: {
+      de: "Wissen, wer klingelt, schon bevor du an der Tür bist",
+      en: "Know who is ringing before you even reach the door",
+      ru: "Знайте, кто звонит, ещё до того как подойдёте к двери"
+    },
+    network: {
+      de: "WLAN & PoE, das selbst dicken Beton mühelos durchdringt",
+      en: "Wi-Fi & PoE strong enough to cut right through thick concrete",
+      ru: "Wi-Fi и PoE, пробивающие даже бетонные стены"
+    },
+    fire: {
+      de: "Empfindlicher als der Küchentoaster am Montagmorgen",
+      en: "More attentive than a kitchen toaster on Monday morning",
+      ru: "Чувствительнее кухонного тостера в понедельник утром"
+    }
+  };
+
+  const BRAND_NOTE_I18N = {
+    hikvision: { de: "Weltmarktführer für IP-Kameras & Rekorder", en: "Global leader in IP cameras & recorders", ru: "Мировой лидер IP-камер и регистраторов" },
+    dahua: { de: "Kameras, NVR & Türsprechanlagen mit KI-Analyse", en: "Cameras, NVRs & intercoms with smart analytics", ru: "Камеры, NVR и домофония с умной аналитикой" },
+    ajax: { de: "Ukrainische Legende smarter Sicherheitstechnik", en: "Ukrainian icon of smart security systems", ru: "Украинская легенда умной охраны" },
+    "u-prox": { de: "Drahtlose Alarmsysteme & Zutrittskontrolle aus der Ukraine", en: "Ukrainian wireless alarm & access systems", ru: "Украинские беспроводные системы охраны и СКУД" },
+    ezviz: { de: "Stylische Kameras für Haus, Wohnung & Hof", en: "Stylish cameras for home, apartment & yard", ru: "Стильные камеры для дома, квартиры и двора" },
+    imou: { de: "Heimüberwachung ganz ohne komplizierte Einrichtung", en: "Simple home video monitoring without hassle", ru: "Домашнее видеонаблюдение без сложностей" },
+    "bas-ip": { de: "Premium-IP-Türsprechanlagen & Klingelpaneele", en: "Premium IP intercoms & outdoor call panels", ru: "Премиум IP-домофоны и вызывные панели" },
+    arny: { de: "Preiswerte Video-Türsprechanlagen & E-Schlösser", en: "Affordable video intercoms & electric locks", ru: "Доступные видеодомофоны и электрозамки" },
+    atis: { de: "Praktische Türsprechanlagen & Zutrittszubehör", en: "Practical intercoms & access control accessories", ru: "Практичная домофония и аксессуары СКУД" },
+    commax: { de: "Bewährter Klassiker unter den Türsprechanlagen", en: "Time-tested classic intercom systems", ru: "Классика проверенной временем домофонии" },
+    tiso: { de: "Drehkreuze & Lösungen für Zutrittskontrolle", en: "Turnstiles & access control solutions", ru: "Турникеты и решения контроля доступа" },
+    "seven-systems": { de: "Netzteile, Controller & Schlösser", en: "Power supplies, controllers & locks", ru: "Блоки питания, контроллеры и замки" },
+    dsc: { de: "Zuverlässige drahtgebundene & hybride Alarmsysteme", en: "Reliable wired & hybrid alarm systems", ru: "Надёжная проводная и гибридная сигнализация" },
+    jablotron: { de: "Europäische Sicherheitstechnik für Haus & Büro", en: "European security systems for home & office", ru: "Европейская система безопасности для дома и офиса" },
+    deye: { de: "Hybrid-Wechselrichter für Notstromversorgung", en: "Hybrid inverters for backup power", ru: "Гибридные инверторы для резервного питания" },
+    dyness: { de: "LiFePO4-Akkus für Zuhause & Gewerbe", en: "LiFePO4 batteries for home & business", ru: "LiFePO4 аккумуляторы для дома и бизнеса" },
+    ecoflow: { de: "Tragbare Powerstations & Solar-Sets", en: "Portable power stations & solar kits", ru: "Портативные зарядные станции и солнечные комплекты" },
+    victron: { de: "Profi-Energietechnik für autarke Objekte", en: "Professional energy gear for off-grid setups", ru: "Профессиональная энергетика для автономных объектов" },
+    pylontech: { de: "Referenz-Lithiummodule zur Energiespeicherung", en: "Benchmark lithium energy storage modules", ru: "Эталонные литиевые модули накопления энергии" },
+    "aiko-solar": { de: "Hocheffiziente Solarmodule der neuen Generation", en: "Next-gen high-efficiency solar panels", ru: "Высокоэффективные солнечные панели нового поколения" },
+    "jinko-solar": { de: "Bewährte PV-Module für private & gewerbliche Anlagen", en: "Proven PV modules for home & commercial solar", ru: "Проверенные PV-модули для частных и коммерческих СЭС" },
+    risen: { de: "Solarmodule mit starker Winterleistung", en: "Solar panels with strong winter output", ru: "Солнечные панели с отличной генерацией зимой" },
+    logicpower: { de: "USV, Spannungsregler & Akkus für jeden Tag", en: "UPS, stabilizers & everyday batteries", ru: "ИБП, стабилизаторы и батареи на каждый день" },
+    altek: { de: "Solarsysteme & Wechselrichter-Komplettsets", en: "Solar systems & inverter kits", ru: "Солнечные системы и инверторные комплекты" },
+    mikrotik: { de: "Router & WLAN für alle, die volle Kontrolle lieben", en: "Routers & Wi-Fi for those who love full control", ru: "Маршрутизаторы и Wi-Fi для тех, кто любит контроль" },
+    ruijie: { de: "Business-Switches & Cloud-Access-Points", en: "Enterprise switches & cloud access points", ru: "Корпоративные коммутаторы и облачные точки доступа" },
+    reyee: { de: "Schnelles Mesh-WLAN & PoE-Switches mit App", en: "Fast Mesh Wi-Fi & PoE switches with app control", ru: "Быстрые Mesh Wi-Fi и PoE-свичи с приложением" },
+    utepo: { de: "Spezialisierte PoE-Switches für Kamerasysteme", en: "Dedicated PoE switches for camera systems", ru: "Специализированные PoE-коммутаторы для камер" },
+    "tp-link": { de: "Zuverlässige Router, Adapter & Switches fürs Zuhause", en: "Reliable routers, adapters & switches for home", ru: "Надёжные роутеры, адаптеры и свичи для дома" }
+  };
+
+  const PRODUCT_I18N = {
+    yt_ajax_hub2: {
+      de: { title: "Ajax Hub 2 Plus Alarmzentrale", summary: "Steuert deine Sicherheit per Ethernet, WLAN und Dual-SIM LTE.", description: "Das Flaggschiff-Gehirn von Ajax: unterstützt bis zu 200 Geräte, Fotoverifizierung in 9 Sekunden und bis zu 15 Stunden Akkubetrieb ohne Strom." },
+      en: { title: "Ajax Hub 2 Plus Security Control Panel", summary: "Controls security via Ethernet, Wi-Fi, and dual LTE SIM cards.", description: "The flagship brain of Ajax: supports up to 200 devices, 9-second photo alarm verification, and up to 15 hours of backup power." },
+      ru: { title: "Централь охраны Ajax Hub 2 Plus", summary: "Управляет безопасностью через Ethernet, Wi-Fi и две SIM-карты LTE.", description: "Флагманский мозг системы Ajax: поддерживает до 200 устройств, фотоподтверждение тревог за 9 секунд и работает без света до 15 часов." }
+    },
+    yt_ajax_motioncam: {
+      de: { title: "Ajax MotionCam Outdoor Bewegungsmelder", summary: "Macht Alarmfotos und ignoriert Nachbars Katze.", description: "Doppeloptik, smarter LISA-Filter und Fotoverifizierung bei Tag und Nacht — erkennt zuverlässig Menschen statt Haustiere." },
+      en: { title: "Ajax MotionCam Outdoor Motion Sensor", summary: "Snaps alarm photos while ignoring the neighbor's cat.", description: "Dual optics, smart LISA filtering, and day/night photo verification so you know whether it's an intruder or just a raccoon." },
+      ru: { title: "Уличный датчик движения Ajax MotionCam Outdoor", summary: "Делает фото тревоги и не реагирует на соседского кота.", description: "Двойная оптика, интеллектуальный фильтр LISA и фотоверификация днём и ночью. Датчик честно скажет: это вор или просто енот." }
+    },
+    yt_hik_ip4mp: {
+      de: { title: "Hikvision 4 MP AcuSense IP-Kamera (PoE)", summary: "Erkennt Personen & Fahrzeuge, Nachtsicht bis 40 m.", description: "Wetterfeste IP67-Bullet-Kamera mit Mikrofon und AcuSense-Erkennung. Schluss mit Fehlalarmen durch Regen, Schatten oder Äste." },
+      en: { title: "Hikvision 4 MP AcuSense IP Camera (PoE)", summary: "Detects people & vehicles, 40 m night vision.", description: "Weatherproof IP67 bullet camera with built-in mic and smart AcuSense detection. Say goodbye to false alerts from rain and shadows." },
+      ru: { title: "IP-камера Hikvision 4 МП AcuSense (PoE)", summary: "Распознаёт людей и авто, ночная подсветка до 40 м.", description: "Всепогодная цилиндрическая камера IP67 с микрофоном и умным детектором AcuSense. Никаких лишних тревог из-за дождя и теней." }
+    },
+    yt_dahua_nvr8: {
+      de: { title: "Dahua 8-Kanal Netzwerk-Videorekorder (NVR)", summary: "Unterstützt Kameras bis 8 MP, Smart H.265+, HDMI/VGA.", description: "Leiser, ausdauernder Rekorder für Haus, Shop oder Büro. Speichert zuverlässig das Videoarchiv rund um die Uhr." },
+      en: { title: "Dahua 8-Channel Network Video Recorder (NVR)", summary: "Supports cameras up to 8 MP, Smart H.265+, HDMI/VGA.", description: "Quiet and durable recorder for home, shop, or office. Keeps your archive organized while you enjoy your coffee." },
+      ru: { title: "Сетевой видеорегистратор Dahua 8-канальный", summary: "Поддержка камер до 8 МП, Smart H.265+, HDMI/VGA.", description: "Тихий и выносливый регистратор для дома, магазина или офиса. Внимательно пишет архив и ничего не путает." }
+    },
+    yt_ezviz_h8c: {
+      de: { title: "Ezviz H8c Schwenkbare WLAN-Kamera (2K)", summary: "360°-Rundumsicht, Auto-Tracking & Farb-Nachtsicht.", description: "Beobachtet den Hof gestochen scharf in 2K und sendet Alarme direkt aufs Smartphone. Einrichtung in 5 Minuten." },
+      en: { title: "Ezviz H8c Pan/Tilt Wi-Fi Camera (2K)", summary: "360° coverage, auto-tracking & color night vision.", description: "Covers your yard in crisp 2K and sends instant alerts straight to your phone. Ready in 5 minutes." },
+      ru: { title: "Поворотная Wi-Fi камера Ezviz H8c (2K)", summary: "Обзор 360°, автослежение и цветное ночное видение.", description: "Показывает двор в 2K и сама присылает уведомления прямо в смартфон. Простое подключение за 5 минут." }
+    },
+    yt_imou_ranger2: {
+      de: { title: "IMOU Ranger 2 Indoor-WLAN-Kamera (4 MP)", summary: "Zwei-Wege-Audio, Privatsphäre-Modus & Sirene.", description: "Ideal für Wohnung, Kinderzimmer oder Haustier-Check. Sprich sogar von unterwegs mit deinem Hund!" },
+      en: { title: "IMOU Ranger 2 Indoor Wi-Fi Camera (4 MP)", summary: "Two-way audio, privacy mode & built-in siren.", description: "Ideal for apartments, nurseries, or checking on pets. Tell your dog to leave the slippers alone from across town!" },
+      ru: { title: "Комнатная Wi-Fi камера IMOU Ranger 2 (4 МП)", summary: "Двусторонний звук, режим приватности, сирена.", description: "Идеальна для квартиры, детской или присмотра за питомцем. Можно сказать собаке «Фу!» даже из другого конца города." }
+    },
+    yt_deye_6kw: {
+      de: { title: "Deye 6 kW Hybrid-Wechselrichter (48V)", summary: "2 MPPT-Tracker, LiFePO4-Support & WLAN-Monitoring.", description: "Versorgt Heizung, Kühlschrank, Licht & Kaffeemaschine. Umschaltung auf Notstrom in Millisekunden — nicht einmal der Router blinkt." },
+      en: { title: "Deye 6 kW Hybrid Inverter (48V)", summary: "2 MPPT trackers, LiFePO4 ready & Wi-Fi monitoring.", description: "Powers your boiler, fridge, lights, and coffee machine. Switches to backup in milliseconds so your router won't even blink." },
+      ru: { title: "Гибридный инвертор Deye 6 кВт (48V)", summary: "2 MPPT-трекера, работа с LiFePO4, Wi-Fi мониторинг.", description: "Тянет котёл, холодильник, свет и кофемашину. Переключение на резерв за миллисекунды — даже роутер не моргнёт." }
+    },
+    yt_dyness_b4850: {
+      de: { title: "Dyness 2,4 kWh LiFePO4-Akku (48V)", summary: "Über 6.000 Zyklen, integriertes BMS & modular erweiterbar.", description: "Langlebiger Lithium-Speicher mit intelligentem Schutz und einfacher Rack-Erweiterung für ruhigen Schlaf bei jedem Stromplan." },
+      en: { title: "Dyness 2.4 kWh LiFePO4 Battery (48V)", summary: "Over 6,000 cycles, built-in BMS & modular scaling.", description: "Long-life lithium storage with smart protection and easy rack expansion for peace of mind during outages." },
+      ru: { title: "Аккумулятор LiFePO4 Dyness 2.4 кВт·ч (48V)", summary: "Более 6000 циклов, встроенная BMS, модульность.", description: "Долговечная литиевая батарея с умной защитой и возможностью наращивать ёмкость в стойку." }
+    },
+    yt_ecoflow_d2: {
+      de: { title: "EcoFlow DELTA 2 Powerstation (1024 Wh)", summary: "1800 W, LiFePO4, 0–80 % Ladung in 50 Minuten.", description: "Blitzschnelle Aufladung an der Steckdose, Solar-Eingang und App-Steuerung — wenn es rundherum dunkel ist, läuft bei dir der Wasserkocher." },
+      en: { title: "EcoFlow DELTA 2 Power Station (1024 Wh)", summary: "1800 W output, LiFePO4, 0–80% charge in 50 minutes.", description: "Rapid wall charging, solar support, and app control. Keeps your kettle and Wi-Fi alive when the block goes dark." },
+      ru: { title: "Зарядная станция EcoFlow DELTA 2 (1024 Вт·ч)", summary: "1800 Вт, LiFePO4, зарядка 0–80% за 50 минут.", description: "Быстрая зарядка от розетки, поддержка солнечных панелей и управление из приложения. Когда у соседей темно — у вас чайник и свет." }
+    },
+    yt_victron_mppt: {
+      de: { title: "Victron SmartSolar 100/30 Laderegler", summary: "Hochpräzises MPPT, Bluetooth & EU-Qualität.", description: "Holt auch bei bewölktem Himmel das Maximum aus deinen Solarmodulen. Niederländische Ingenieurskunst für viele Jahre." },
+      en: { title: "Victron SmartSolar 100/30 Charge Controller", summary: "Ultra-fast MPPT, Bluetooth & European build quality.", description: "Squeezes maximum solar power even on cloudy days. Dutch engineering built to last for years." },
+      ru: { title: "Контроллер заряда Victron SmartSolar 100/30", summary: "Сверхточный MPPT, Bluetooth, европейское качество.", description: "Выжимает максимум солнца даже в пасмурный день. Нидерландская инженерия, служащая годами." }
+    },
+    yt_aiko_455: {
+      de: { title: "Aiko Solar 455 W Solarmodul (N-Type)", summary: "Über 22 % Wirkungsgrad, ABC-Technologie & hohe Zuverlässigkeit.", description: "Elegantes schwarzes Modul für mehr Kilowatt pro Quadratmeter Dachfläche — die Sonne arbeitet gratis für dich." },
+      en: { title: "Aiko Solar 455 W Solar Panel (N-Type)", summary: "Over 22% efficiency, ABC cell tech & high reliability.", description: "Sleek all-black panel producing more kilowatts per square meter of roof — free energy straight from the sun." },
+      ru: { title: "Солнечная панель Aiko Solar 455 Вт (N-Type)", summary: "КПД выше 22%, технология ABC, высокая надёжность.", description: "Элегантная чёрная панель, дающая больше киловатт с каждого метра крыши." }
+    },
+    yt_basip_at07: {
+      de: { title: "BAS-IP AT-07L IP-Video-Türsprechanlage (7\")", summary: "IPS-Display, Android-Menü & Rufweiterleitung aufs Handy.", description: "Stylisches Terminal für den Flur: öffnet die Tür, zeigt Hofkameras und lässt dich dem Kurier auch von unterwegs antworten." },
+      en: { title: "BAS-IP AT-07L IP Video Intercom (7\")", summary: "IPS display, Android UI & call forwarding to smartphone.", description: "Sleek indoor monitor: unlocks doors, shows yard cameras, and lets you answer couriers even when away." },
+      ru: { title: "IP-видеодомофон BAS-IP AT-07L (7\")", summary: "IPS-дисплей, Android-меню, переадресация на смартфон.", description: "Стильный экран в прихожую: открывает дверь, показывает камеры двора и позволяет ответить курьеру, даже если вы в пути." }
+    },
+    yt_arny_kit: {
+      de: { title: "ARNY AVD-740 Türsprechanlagen-Set + Außenstation", summary: "7-Zoll-Display, Foto/Video-Aufnahme & Metallpanel.", description: "Komplettset zum Auspacken und Loslegen. Hält Regen und ungebetenen Gästen zuverlässig stand." },
+      en: { title: "ARNY AVD-740 Intercom Kit + Outdoor Panel", summary: "7-inch screen, photo/video capture & metal call panel.", description: "Ready-to-install kit straight out of the box. Built to handle rain and uninvited guests." },
+      ru: { title: "Комплект домофона ARNY AVD-740 + панель", summary: "7-дюймовый экран, запись фото/видео, металлическая панель.", description: "Готовое решение «достал из коробки — поставил — спокойно живёшь». Не боится дождя и незваных гостей." }
+    },
+    yt_mikrotik_hapax2: {
+      de: { title: "MikroTik hAP ax² Router (Wi-Fi 6)", summary: "Wi-Fi 6, 5× Gigabit LAN, PoE In/Out, RouterOS v7.", description: "Kompaktes Kraftpaket für VPN, getrennte Netze und Gigabit-Speed ohne Überhitzung oder ständige Neustarts." },
+      en: { title: "MikroTik hAP ax² Router (Wi-Fi 6)", summary: "Wi-Fi 6, 5× Gigabit LAN, PoE In/Out, RouterOS v7.", description: "Compact powerhouse built for VPNs, VLANs, and rock-solid gigabit speeds without random reboots." },
+      ru: { title: "Роутер MikroTik hAP ax² (Wi-Fi 6)", summary: "Wi-Fi 6, 5×Gigabit LAN, PoE In/Out, RouterOS v7.", description: "Маленький зверь с серьёзным характером: тянет VPN, раздельные сети и гигабит без перегрева и перезагрузок." }
+    },
+    yt_reyee_poe8: {
+      de: { title: "Ruijie Reyee 8-Port PoE-Switch + Uplink", summary: "120 W PoE-Budget, Cloud-Verwaltung & Kamera-Auto-Reboot.", description: "Versorgt Kameras über ein einziges Kabel mit Strom und Daten — hängt eine Kamera fest, startet der Switch sie automatisch neu." },
+      en: { title: "Ruijie Reyee 8-Port PoE Switch + Uplink", summary: "120 W PoE budget, cloud management & auto camera reboot.", description: "Delivers power and data to cameras over a single cable, and automatically restarts any unresponsive camera." },
+      ru: { title: "PoE-коммутатор Ruijie Reyee 8 портов + Uplink", summary: "Бюджет PoE 120 Вт, облачное управление, автоперезапуск камер.", description: "Даёт камерам и питание, и интернет по одному кабелю. Если камера зависнет — сам её аккуратно перезагрузит." }
+    },
+    yt_tplink_ax53: {
+      de: { title: "TP-Link Archer AX53 Dual-Band Wi-Fi 6 Router", summary: "AX3000, Gigabit-Ports, OneMesh & HomeShield-Schutz.", description: "Stabiles Signal für 4K-Streaming, Gaming und Video-Calls, selbst wenn alle gleichzeitig online sind." },
+      en: { title: "TP-Link Archer AX53 Dual-Band Wi-Fi 6 Router", summary: "AX3000, Gigabit ports, OneMesh & HomeShield security.", description: "Stable signal for 4K movies, gaming, and video calls even when everyone at home is online at once." },
+      ru: { title: "Двухдиапазонный Wi-Fi 6 роутер TP-Link Archer AX53", summary: "AX3000, гигабитные порты, OneMesh, защита HomeShield.", description: "Стабильный сигнал для фильмов в 4K, игр и Zoom-звонков, когда все дома одновременно онлайн." }
+    },
+    yt_ajax_fireprotect: {
+      de: { title: "Ajax FireProtect 2 RB Rauch- & Hitzemelder", summary: "Geschützte Rauchkammer, 85-dB-Sirene & bis zu 7 Jahre Batterie.", description: "Erkennt echten Rauch und schnelle Temperaturanstiege — ohne bei Kochdampf sofort Alarm zu schlagen." },
+      en: { title: "Ajax FireProtect 2 RB Smoke & Heat Detector", summary: "Sealed smoke chamber, 85 dB siren & up to 7-year battery.", description: "Detects real smoke and rapid temperature spikes without triggering false alarms from kitchen steam." },
+      ru: { title: "Датчик дыма и тепла Ajax FireProtect 2 RB", summary: "Защищённая камера дыма, сирена 85 дБ, батарея до 7 лет.", description: "Ловит реальный дым и резкий скачок температуры, не реагируя на пар от борща. Быстрое крепление за пару минут." }
+    },
+    yt_uprox_mp: {
+      de: { title: "U-Prox MP Wi-Fi Alarmzentrale", summary: "Ukrainische Entwicklung, WLAN + GSM & App-Steuerung.", description: "Zuverlässige Zentrale für Haus, Wochenendhaus oder kleinen Shop mit flexiblen Szenarien und schneller Einrichtung." },
+      en: { title: "U-Prox MP Wi-Fi Security Hub", summary: "Ukrainian-engineered Wi-Fi + GSM hub with app control.", description: "Reliable security hub for homes, cabins, or small shops with flexible scenarios and quick setup." },
+      ru: { title: "Охранный центр U-Prox MP Wi-Fi", summary: "Украинская разработка, Wi-Fi + GSM, управление в приложении.", description: "Удобный и надёжный центр охраны для дома, дачи или небольшого магазина." }
+    }
+  };
+
   function getAvailLabel(av, lang) {
     if (lang !== "uk" && av && av.i18n && av.i18n[lang]) return av.i18n[lang][0];
     return av ? av.label : "";
@@ -100,9 +267,51 @@
   }
   function getCatDisplayName(cat, lang) {
     if (!cat) return "YaTech";
+    if (lang === "de" && CAT_NAME_DE_I18N[cat.id]) return CAT_NAME_DE_I18N[cat.id];
     if (lang === "ru" && cat.nameRu) return cat.nameRu;
     if ((lang === "en" || lang === "de") && cat.nameEn) return cat.nameEn;
     return cat.nameUk || cat.id;
+  }
+  function getCatTagline(cat, lang) {
+    if (!cat) return "";
+    if (lang !== "uk" && CAT_TAGLINE_I18N[cat.id] && CAT_TAGLINE_I18N[cat.id][lang]) {
+      return CAT_TAGLINE_I18N[cat.id][lang];
+    }
+    return cat.taglineUk || "";
+  }
+  function getBrandNote(brand, lang) {
+    if (!brand) return "";
+    if (lang !== "uk" && BRAND_NOTE_I18N[brand.id] && BRAND_NOTE_I18N[brand.id][lang]) {
+      return BRAND_NOTE_I18N[brand.id][lang];
+    }
+    return brand.noteUk || tr(lang, "Партнерський бренд YaTech", "YaTech-Partnermarke", "YaTech partner brand", "Партнёрский бренд YaTech");
+  }
+  function getProductLocalized(product, lang) {
+    if (!product) return { title: "", summary: "", description: "" };
+    const pack = lang !== "uk" && PRODUCT_I18N[product.id] && PRODUCT_I18N[product.id][lang];
+    if (pack) {
+      return {
+        title: pack.title || product.title,
+        summary: pack.summary || product.summary,
+        description: pack.description || product.description
+      };
+    }
+    return {
+      title: product.title || "",
+      summary: product.summary || "",
+      description: product.description || ""
+    };
+  }
+  function getOrderNoteLocalized(rawNote, lang) {
+    const clean = String(rawNote || "").trim();
+    const isDefault = !clean || clean.includes("Офіційний партнерський підбір YaTech");
+    if (!isDefault) return clean;
+    return tr(lang,
+      "Офіційний партнерський підбір YaTech • гарантія та консультація",
+      "Offizielle YaTech-Partnerauswahl • Garantie & Beratung",
+      "Official YaTech partner selection • warranty & consultation",
+      "Официальный партнёрский подбор YaTech • гарантия и консультация"
+    );
   }
 
   function normalizeCondition(raw) {
@@ -615,10 +824,11 @@
     return { added, updated };
   }
 
-  async function syncCatalog(manual, onDone) {
+  async function syncCatalog(manual, onDone, langRaw) {
     if (syncInFlight) return;
+    const lang = getLang(langRaw ? { state: { lang: langRaw } } : null);
     syncInFlight = true;
-    if (manual) lastSyncNote = "Оновлюємо каталог YaTech...";
+    if (manual) lastSyncNote = tr(lang, "Оновлюємо каталог YaTech...", "Aktualisiere YaTech-Katalog...", "Refreshing YaTech catalog...", "Обновляем каталог YaTech...");
     try {
       const res = await fetch(`${FEED_URL}?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -627,24 +837,41 @@
       const added = diff && typeof diff === "object" ? diff.added : Number(diff || 0);
       const updated = diff && typeof diff === "object" ? diff.updated : 0;
       lastSyncNote = (added > 0 || updated > 0)
-        ? `Оновлено: +${added} нових, ${updated} актуалізовано (всього ${catalog.products.length})`
-        : `Каталог актуальний (${catalog.products.length} товарів, ${catalog.brands.length} брендів)`;
+        ? tr(lang,
+            `Оновлено: +${added} нових, ${updated} актуалізовано (всього ${catalog.products.length})`,
+            `Aktualisiert: +${added} neu, ${updated} aktualisiert (${catalog.products.length} gesamt)`,
+            `Updated: +${added} new, ${updated} refreshed (${catalog.products.length} total)`,
+            `Обновлено: +${added} новых, ${updated} актуализировано (всего ${catalog.products.length})`
+          )
+        : tr(lang,
+            `Каталог актуальний (${catalog.products.length} товарів, ${catalog.brands.length} брендів)`,
+            `Katalog aktuell (${catalog.products.length} Artikel, ${catalog.brands.length} Marken)`,
+            `Catalog is up to date (${catalog.products.length} items, ${catalog.brands.length} brands)`,
+            `Каталог актуален (${catalog.products.length} товаров, ${catalog.brands.length} брендов)`
+          );
       if (typeof onDone === "function") onDone(true, lastSyncNote);
     } catch (_) {
       lastSyncNote = catalog.products.length > 0
-        ? "Мережа недоступна — показано збережений каталог."
-        : "Не вдалося завантажити каталог. Спробуйте пізніше.";
+        ? tr(lang, "Мережа недоступна — показано збережений каталог.", "Offline — gespeicherter Katalog wird angezeigt.", "Offline — showing cached catalog.", "Сеть недоступна — показан сохранённый каталог.")
+        : tr(lang, "Не вдалося завантажити каталог. Спробуйте пізніше.", "Katalog konnte nicht geladen werden.", "Could not load catalog. Try again later.", "Не удалось загрузить каталог. Попробуйте позже.");
       if (typeof onDone === "function") onDone(false, lastSyncNote);
     } finally {
       syncInFlight = false;
     }
   }
 
-  function buildOrderUrl(product) {
+  function buildOrderUrl(product, lang) {
+    const loc = lang || "uk";
+    const locProd = getProductLocalized(product, loc);
     const tg = String(settings.orderTelegram || "yahalyavaua").replace(/^@+/, "").trim() || "yahalyavaua";
-    const priceText = formatPrice(product.priceUah);
+    const priceText = formatPrice(product.priceUah, loc);
     const skuText = product.sku ? ` (SKU: ${product.sku})` : "";
-    const msg = `Вітаю! Цікавить товар у вітрині YaTech:\n${product.title}${skuText}\nБренд: ${product.brandName}\nЦіна: ${priceText}`;
+    const msg = tr(loc,
+      `Вітаю! Цікавить товар у вітрині YaTech:\n${locProd.title}${skuText}\nБренд: ${product.brandName}\nЦіна: ${priceText}`,
+      `Hallo! Ich interessiere mich für einen YaTech-Artikel:\n${locProd.title}${skuText}\nMarke: ${product.brandName}\nPreis: ${priceText}`,
+      `Hello! I'm interested in a YaTech item:\n${locProd.title}${skuText}\nBrand: ${product.brandName}\nPrice: ${priceText}`,
+      `Здравствуйте! Интересует товар в витрине YaTech:\n${locProd.title}${skuText}\nБренд: ${product.brandName}\nЦена: ${priceText}`
+    );
     return `https://t.me/${encodeURIComponent(tg)}?text=${encodeURIComponent(msg)}`;
   }
 
@@ -679,6 +906,7 @@
 
   function openProductModal(product, ctx) {
     const lang = getLang(ctx);
+    const locProd = getProductLocalized(product, lang);
     const cat = getCategory(product.categoryId);
     const av = AVAIL_META[product.availability] || AVAIL_META.ASK;
     const imgUrl = resolveProductImage(product);
@@ -687,13 +915,13 @@
     const specsList = sanitizeSpecs(product.specs);
     const mediaHtml = `
       <div id="ytDetailMediaBox" style="position:relative;width:100%;border-radius:14px;overflow:hidden;background:${studioFit ? "#FFFFFF" : "#111827"};border:${studioFit ? "1px solid rgba(15,23,42,0.08)" : "none"};">
-        <img id="ytDetailPoster" src="${esc(imgUrl)}" alt="${esc(product.title)}" style="width:100%;height:240px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "10px" : "0"};box-sizing:border-box;display:block;background:${studioFit ? "#FFFFFF" : "#f3f4f6"};" onerror="this.onerror=null;this.style.objectFit='cover';this.style.padding='0';this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
+        <img id="ytDetailPoster" src="${esc(imgUrl)}" alt="${esc(locProd.title)}" style="width:100%;height:240px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "10px" : "0"};box-sizing:border-box;display:block;background:${studioFit ? "#FFFFFF" : "#f3f4f6"};" onerror="this.onerror=null;this.style.objectFit='cover';this.style.padding='0';this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
         <img class="yh-logo-wm-stamp" src="assets/yatech-logo.png?v=sharp1" alt="" aria-hidden="true" style="position:absolute;left:10px;bottom:10px;width:68px;height:68px;object-fit:contain;opacity:0.97;pointer-events:none;image-rendering:-webkit-optimize-contrast;filter:drop-shadow(0 2px 6px rgba(15,23,42,0.45));" />
         ${hasVideo ? `<div id="ytVideoHolder" style="display:none;background:#000;"><video id="ytDetailVideo" controls playsinline preload="metadata" style="width:100%;max-height:300px;display:block;"></video></div>` : ""}
       </div>
     `;
     const priceLabel = formatPrice(product.priceUah, lang);
-    const orderUrl = buildOrderUrl(product);
+    const orderUrl = buildOrderUrl(product, lang);
     const phoneHtml = settings.orderPhone
       ? `<a class="secondary-btn focusable" href="tel:${esc(settings.orderPhone.replace(/[^\d+]/g, ""))}" style="text-decoration:none;">${tr(lang, "Дзвінок", "Anruf", "Call", "Звонок")}: ${esc(settings.orderPhone)}</a>`
       : "";
@@ -741,14 +969,14 @@
           <span style="font-size:0.8em;font-weight:700;padding:4px 10px;border-radius:99px;background:${av.color}1F;color:${av.color};">${esc(getAvailLabel(av, lang))}</span>
         </div>
       </div>
-      <h2 style="margin:8px 0 6px;font-size:1.25em;">${esc(product.title)}</h2>
+      <h2 style="margin:8px 0 6px;font-size:1.25em;">${esc(locProd.title)}</h2>
       <div style="font-size:1.35em;font-weight:800;margin-bottom:4px;">${esc(priceLabel)}</div>
       <div style="font-size:0.84em;color:var(--text-muted);margin-bottom:10px;">${esc(getAvailFun(av, lang))}</div>
-      ${product.summary ? `<p style="margin:0 0 8px;font-weight:600;white-space:pre-line;">${esc(product.summary)}</p>` : ""}
-      ${product.description ? `<p style="margin:0 0 10px;color:var(--text-muted);line-height:1.45;white-space:pre-line;">${esc(product.description)}</p>` : ""}
+      ${locProd.summary ? `<p style="margin:0 0 8px;font-weight:600;white-space:pre-line;">${esc(locProd.summary)}</p>` : ""}
+      ${locProd.description ? `<p style="margin:0 0 10px;color:var(--text-muted);line-height:1.45;white-space:pre-line;">${esc(locProd.description)}</p>` : ""}
       ${specsHtml}
       <div style="font-size:0.82em;padding:8px 10px;border-radius:10px;background:rgba(0,137,123,0.09);margin-bottom:12px;">
-        ${esc(settings.orderNote || tr(lang, "Офіційний партнерський підбір YaTech", "Offizielle YaTech-Partnerauswahl", "Official YaTech partner selection", "Официальный партнёрский подбор YaTech"))}
+        ${esc(getOrderNoteLocalized(settings.orderNote, lang))}
       </div>
       <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
         <a class="primary-btn focusable" href="${esc(orderUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">${tr(lang, "Замовити / Запитати в Telegram ↗", "In Telegram anfragen ↗", "Order / Ask on Telegram ↗", "Заказать / Спросить в Telegram ↗")}</a>
@@ -782,7 +1010,7 @@
 
     document.getElementById("ytCopySkuBtn")?.addEventListener("click", () => {
       try { navigator.clipboard.writeText(product.sku); } catch (_) {}
-      if (ctx && ctx.showToast) ctx.showToast("Артикул скопійовано: " + product.sku);
+      if (ctx && ctx.showToast) ctx.showToast(tr(lang, `Артикул скопійовано: ${product.sku}`, `Artikelnummer kopiert: ${product.sku}`, `SKU copied: ${product.sku}`, `Артикул скопирован: ${product.sku}`));
     });
     document.getElementById("ytModalAdminEditBtn")?.addEventListener("click", () => {
       closeModal();
@@ -794,6 +1022,7 @@
 
   function createProductCard(product, ctx) {
     const lang = getLang(ctx);
+    const locProd = getProductLocalized(product, lang);
     const cat = getCategory(product.categoryId);
     const av = AVAIL_META[product.availability] || AVAIL_META.ASK;
     const grad = CAT_GRADIENTS[product.categoryId] || CAT_GRADIENTS.video;
@@ -820,7 +1049,7 @@
       : "";
     card.innerHTML = `
       <div class="deal-visual" style="background:${studioFit ? "#FFFFFF" : grad};position:relative;height:164px;overflow:hidden;border-bottom:1px solid rgba(15,23,42,0.06);">
-        <img src="${esc(imgUrl)}" alt="${esc(product.title)}" loading="lazy" style="width:100%;height:164px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "8px" : "0"};box-sizing:border-box;display:block;background:${studioFit ? "#FFFFFF" : "#f3f4f6"};" onerror="this.onerror=null;this.style.objectFit='cover';this.style.padding='0';this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
+        <img src="${esc(imgUrl)}" alt="${esc(locProd.title)}" loading="lazy" style="width:100%;height:164px;object-fit:${studioFit ? "contain" : "cover"};padding:${studioFit ? "8px" : "0"};box-sizing:border-box;display:block;background:${studioFit ? "#FFFFFF" : "#f3f4f6"};" onerror="this.onerror=null;this.style.objectFit='cover';this.style.padding='0';this.src='${esc(resolveCategoryImage(product.categoryId))}';" />
         <img class="yh-logo-wm-stamp" src="assets/yatech-logo.png?v=sharp1" alt="" aria-hidden="true" style="position:absolute;left:7px;bottom:7px;width:48px;height:48px;object-fit:contain;opacity:0.96;pointer-events:none;image-rendering:-webkit-optimize-contrast;filter:drop-shadow(0 2px 5px rgba(15,23,42,0.42));" />
         ${topLeftBadges}
         ${hasVideo ? `<span style="position:absolute;bottom:8px;right:8px;background:rgba(15,23,42,0.82);color:#fff;font-size:0.7em;font-weight:700;padding:3px 8px;border-radius:99px;">▶ ${tr(lang, "Відео", "Video", "Video", "Видео")}</span>` : ""}
@@ -831,8 +1060,8 @@
           <span><strong>${esc(product.brandName)}</strong> • ${esc(product.subCategory || getCatDisplayName(cat, lang))}</span>
           ${product.sku ? `<span style="opacity:0.75;">${esc(product.sku)}</span>` : ""}
         </div>
-        <h3 class="deal-title" style="margin:6px 0 4px;">${esc(product.title)}</h3>
-        <p class="deal-summary" style="margin:0 0 8px;">${esc(product.summary || getAvailFun(av, lang))}</p>
+        <h3 class="deal-title" style="margin:6px 0 4px;">${esc(locProd.title)}</h3>
+        <p class="deal-summary" style="margin:0 0 8px;">${esc(locProd.summary || getAvailFun(av, lang))}</p>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;">
           <strong style="font-size:1.06em;color:var(--primary,#FF5722);">${esc(formatPrice(product.priceUah, lang))}</strong>
           <span style="font-size:0.8em;font-weight:700;color:#00897B;">${specsCount > 0 ? tr(lang, `Хар-ки (${specsCount}) →`, `Specs (${specsCount}) →`, `Specs (${specsCount}) →`, `Хар-ки (${specsCount}) →`) : tr(lang, "Детальніше →", "Details →", "Details →", "Подробнее →")}</span>
@@ -877,7 +1106,9 @@
       if (selectedSubCat && p.subCategory !== selectedSubCat) return false;
       if (selectedBrandId && p.brandId !== selectedBrandId) return false;
       if (!q) return true;
-      const hay = `${p.title} ${p.sku} ${p.brandName} ${p.subCategory || ""} ${p.summary} ${p.description} ${(getCategory(p.categoryId)?.nameUk || "")}`.toLowerCase();
+      const catObj = getCategory(p.categoryId);
+      const lp = getProductLocalized(p, getLang(ctx));
+      const hay = `${p.title} ${lp.title} ${p.sku} ${p.brandName} ${p.subCategory || ""} ${p.summary} ${lp.summary} ${p.description} ${lp.description} ${catObj?.nameUk || ""} ${catObj?.nameRu || ""} ${catObj?.nameEn || ""} ${getCatDisplayName(catObj, getLang(ctx))}`.toLowerCase();
       return hay.includes(q);
     });
 
@@ -961,12 +1192,12 @@
         btn.style.cssText = "text-align:left;cursor:pointer;padding:0;overflow:hidden;border:1px solid var(--outline,rgba(0,0,0,0.1));";
         btn.innerHTML = `
           <div style="position:relative;height:120px;overflow:hidden;background:#111827;">
-            <img src="${esc(imgUrl)}" alt="${esc(c.nameUk)}" loading="lazy" style="width:100%;height:120px;object-fit:cover;display:block;" />
-            <span style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.68);color:#fff;padding:3px 9px;border-radius:99px;font-size:0.78em;font-weight:700;">${count} поз.</span>
+            <img src="${esc(imgUrl)}" alt="${esc(getCatDisplayName(c, lang))}" loading="lazy" style="width:100%;height:120px;object-fit:cover;display:block;" />
+            <span style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.68);color:#fff;padding:3px 9px;border-radius:99px;font-size:0.78em;font-weight:700;">${count} ${tr(lang, "поз.", "Art.", "items", "поз.")}</span>
           </div>
           <div style="padding:12px 14px;">
-            <strong style="display:block;font-size:1.03em;margin-bottom:4px;">${esc(c.nameUk)}</strong>
-            <span style="font-size:0.86em;color:var(--text-muted);">${esc(c.taglineUk || "")}</span>
+            <strong style="display:block;font-size:1.03em;margin-bottom:4px;">${esc(getCatDisplayName(c, lang))}</strong>
+            <span style="font-size:0.86em;color:var(--text-muted);">${esc(getCatTagline(c, lang))}</span>
           </div>
         `;
         btn.addEventListener("click", () => {
@@ -994,7 +1225,7 @@
             <strong style="font-size:1.02em;">${esc(b.name)}</strong>
             <span class="deal-count-pill" style="font-size:0.74em;">${count}</span>
           </div>
-          <div style="font-size:0.83em;color:var(--text-muted);">${esc(b.noteUk || "Партнерський бренд YaTech")}</div>
+          <div style="font-size:0.83em;color:var(--text-muted);">${esc(getBrandNote(b, lang))}</div>
         `;
         btn.addEventListener("click", () => {
           selectedBrandId = b.id;
@@ -1045,14 +1276,14 @@
     }
 
     container.querySelector("#ytNextJokeBtn")?.addEventListener("click", () => {
-      jokeIdx = (jokeIdx + 1) % TECH_JOKES.length;
+      jokeIdx = (jokeIdx + 1) % jokes.length;
       renderStorefront(container, ctx);
     });
     container.querySelector("#ytSyncBtn")?.addEventListener("click", () => {
       syncCatalog(true, (_, msg) => {
         if (ctx && ctx.showToast) ctx.showToast(msg);
         renderStorefront(container, ctx);
-      });
+      }, lang);
     });
     container.querySelector("#ytOpenAdminBtn")?.addEventListener("click", () => {
       if (window.YaHalyavaAdmin && typeof window.YaHalyavaAdmin.openTab === "function") {
@@ -1154,7 +1385,7 @@
     let previewObjectUrl = "";
 
     const catOpts = (catalog.categories || []).map((c) =>
-      `<option value="${esc(c.id)}" ${p.categoryId === c.id ? "selected" : ""}>${esc(c.nameUk)}</option>`
+      `<option value="${esc(c.id)}" ${p.categoryId === c.id ? "selected" : ""}>${esc(getCatDisplayName(c, getLang(ctx)))}</option>`
     ).join("");
     const brandOpts = (catalog.brands || []).map((b) =>
       `<option value="${esc(b.id)}" ${p.brandId === b.id ? "selected" : ""}>${esc(b.name)}</option>`

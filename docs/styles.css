@@ -3075,6 +3075,131 @@ html[data-theme="dark"] .adv-order-badge.is-rejected {
   color: #FCA5A5;
 }
 
+.adv-hero-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, rgba(255, 87, 34, 0.14) 0%, rgba(255, 193, 7, 0.14) 100%);
+  border: 1px solid rgba(255, 87, 34, 0.38);
+}
+
+html[data-theme="dark"] .adv-hero-card {
+  background: linear-gradient(135deg, rgba(255, 87, 34, 0.24) 0%, rgba(255, 193, 7, 0.12) 100%);
+  border-color: rgba(255, 138, 101, 0.45);
+}
+
+.adv-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--outline, rgba(15, 23, 42, 0.14));
+  color: var(--text, #1F2937);
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+.adv-plan-card:hover {
+  border-color: rgba(0, 137, 123, 0.6);
+}
+
+.adv-plan-card.is-selected {
+  border-color: #00897B;
+  border-width: 2px;
+  background: rgba(0, 137, 123, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 137, 123, 0.14);
+}
+
+html[data-theme="dark"] .adv-plan-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .adv-plan-card.is-selected {
+  background: rgba(0, 137, 123, 0.2);
+  border-color: #26A69A;
+}
+
+.adv-plan-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.adv-plan-main-price {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #FF5722;
+  color: #FFFFFF;
+  font-size: 0.9em;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.adv-plan-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.adv-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76em;
+  font-weight: 600;
+  background: rgba(15, 23, 42, 0.07);
+  color: var(--text-muted, #475569);
+}
+
+.adv-mini-pill.is-active {
+  background: rgba(0, 137, 123, 0.18);
+  color: #00695C;
+  border: 1px solid #00897B;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .adv-mini-pill {
+  background: rgba(255, 255, 255, 0.1);
+  color: #CBD5E1;
+}
+
+html[data-theme="dark"] .adv-mini-pill.is-active {
+  background: rgba(38, 166, 154, 0.28);
+  color: #80CBC4;
+  border-color: #26A69A;
+}
+
+.adv-signin-banner {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 193, 7, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 0.88em;
+}
+
+.adv-banner-preview {
+  width: 100%;
+  max-height: 150px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--outline, rgba(15, 23, 42, 0.12));
+  margin-top: 6px;
+}
+
 /* Zero-account PWA Install Bar & Support FAB */
 .yh-pwa-bar {
   position: fixed;

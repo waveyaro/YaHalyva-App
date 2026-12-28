@@ -63,6 +63,8 @@ import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 import com.example.ui.PortalText
 import com.example.ui.components.DealFeedCard
+import com.example.ui.localizeAidBrandName
+import com.example.ui.localized
 import com.example.ui.components.SocialShareTarget
 import com.example.ui.components.YarovoyStudioFooter
 import com.example.ui.components.rememberAdaptiveDeviceMetrics
@@ -103,15 +105,18 @@ fun HumanitarianAidScreen(
     var deletingDeal by remember { mutableStateOf<DealEntity?>(null) }
 
     // Scrub any legacy source names in display copy
-    val sanitizedAllAidDeals = remember(allDeals) {
+    val sanitizedAllAidDeals = remember(allDeals, language) {
         allDeals
             .filter { isHumanitarianAidDeal(it) }
             .map { deal ->
                 val cleanTitle = HumanitarianAidSync.scrubSourceBrand(deal.title).ifBlank { deal.title }
                 val cleanSummary = HumanitarianAidSync.scrubSourceBrand(deal.summary).ifBlank { deal.summary }
                 val cleanDesc = HumanitarianAidSync.scrubSourceBrand(deal.description).ifBlank { deal.description }
-                val cleanBrand = if (deal.brandName.contains("to4ka", ignoreCase = true) || deal.brandName.isBlank()) {
-                    "YaHalyava • Допомога"
+                val cleanBrand = if (deal.brandName.contains("to4ka", ignoreCase = true) ||
+                    deal.brandName.contains("YaHalyava • Допомога", ignoreCase = true) ||
+                    deal.brandName.isBlank()
+                ) {
+                    localizeAidBrandName(language)
                 } else {
                     deal.brandName
                 }
@@ -273,11 +278,16 @@ fun HumanitarianAidScreen(
                                     selected = !showApprovedOnly,
                                     onClick = { showApprovedOnly = false },
                                     label = {
+                                        val allCount = sanitizedAllAidDeals.count { isAdminAuthenticated || it.isPublished }
                                         Text(
                                             PortalText.tr(
                                                 language,
-                                                "Усі (${sanitizedAllAidDeals.count { isAdminAuthenticated || it.isPublished }})",
-                                                "Alle", "All", "הכל", "Tout", "Все"
+                                                "Усі ($allCount)",
+                                                "Alle ($allCount)",
+                                                "All ($allCount)",
+                                                "הכל ($allCount)",
+                                                "Tout ($allCount)",
+                                                "Все ($allCount)"
                                             )
                                         )
                                     },
@@ -459,12 +469,13 @@ fun HumanitarianAidScreen(
                                             )
                                         },
                                         onShareClick = {
+                                            val locDeal = deal.localized(language)
                                             shareToSocialTarget(
                                                 context = context,
                                                 clipboard = clipboard,
                                                 target = SocialShareTarget.SYSTEM_CHOOSER,
-                                                title = deal.title,
-                                                summary = deal.summary,
+                                                title = locDeal.title,
+                                                summary = locDeal.summary,
                                                 url = if (deal.isLinkApproved) deal.targetUrl else "",
                                                 promoCode = deal.promoCode,
                                                 language = language,

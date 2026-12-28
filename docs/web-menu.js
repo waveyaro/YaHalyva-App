@@ -516,19 +516,42 @@
     return "fnv_" + (h >>> 0).toString(16);
   }
 
-  function buildAdOrderMailto(order) {
+  function buildAdOrderSummaryText(order, lang) {
     const st = S();
-    const subject = `YaHalyava — Заявка на рекламу: ${order.companyName || ""}`;
+    const loc = lang || "uk";
+    const priceStr = st.formatCurrencyAmount(order.currency, order.quotedPrice);
     const lines = [
-      "Заявка на розміщення реклами на YaHalyava (yahalyva.pp.ua)",
-      `Компанія: ${order.companyName || "—"}`,
-      `Контакт: ${order.advertiserEmail || "—"}`,
-      `Тариф: ${order.planTitle || "—"} (${st.formatCurrencyAmount(order.currency, order.quotedPrice)})`,
-      `Заголовок: ${order.adTextHeadline || order.adTitle || "—"}`,
-      `Текст: ${order.adTextBody || "—"}`,
-      `Посилання: ${order.targetUrl || "—"}`
+      st.tr(loc,
+        "Заявка на розміщення реклами на YaHalyava (yahalyva.pp.ua)",
+        "Werbeanfrage für YaHalyava (yahalyva.pp.ua)",
+        "Advertising order for YaHalyava (yahalyva.pp.ua)",
+        "Заявка на размещение рекламы на YaHalyava (yahalyva.pp.ua)"
+      ),
+      `${st.tr(loc, "Компанія", "Firma", "Company", "Компания")}: ${order.companyName || "—"}`,
+      `${st.tr(loc, "Контакт", "Kontakt", "Contact", "Контакт")}: ${order.advertiserEmail || "—"}`,
+      `${st.tr(loc, "Тариф", "Tarif", "Plan", "Тариф")}: ${order.planTitle || "—"} (${priceStr})`,
+      `${st.tr(loc, "Назва кампанії", "Kampagne", "Campaign", "Кампания")}: ${order.adTitle || "—"}`,
+      `${st.tr(loc, "Заголовок", "Überschrift", "Headline", "Заголовок")}: ${order.adTextHeadline || order.adTitle || "—"}`,
+      `${st.tr(loc, "Текст", "Text", "Text", "Текст")}: ${order.adTextBody || "—"}`,
+      `${st.tr(loc, "Посилання", "Link", "URL", "Ссылка")}: ${order.targetUrl || "—"}`
     ];
-    return `mailto:${ADVERTISER_CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
+    return lines.join("\n");
+  }
+
+  function buildAdOrderMailto(order, lang) {
+    const st = S();
+    const loc = lang || "uk";
+    const subject = st.tr(loc,
+      `YaHalyava — Заявка на рекламу: ${order.companyName || ""}`,
+      `YaHalyava — Werbeanfrage: ${order.companyName || ""}`,
+      `YaHalyava — Ad Order: ${order.companyName || ""}`,
+      `YaHalyava — Заявка на рекламу: ${order.companyName || ""}`
+    );
+    return `mailto:${ADVERTISER_CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildAdOrderSummaryText(order, loc))}`;
+  }
+
+  function buildAdOrderTelegramUrl(order, lang) {
+    return `https://t.me/yahalyavaua?text=${encodeURIComponent(buildAdOrderSummaryText(order, lang))}`;
   }
 
   function openAdvertiserCabinetModal(ctx, initialTab) {
@@ -573,7 +596,7 @@
                     <span style="font-size:0.83em;color:var(--text-muted);">${st.escapeHtml(o.planTitle || "")} • <strong>${st.escapeHtml(st.formatCurrencyAmount(o.currency, o.quotedPrice))}</strong>${dateStr ? " • " + st.escapeHtml(dateStr) : ""}</span>
                     ${o.targetUrl ? `<span style="font-size:0.79em;color:var(--emerald);word-break:break-all;">${st.escapeHtml(o.targetUrl)}</span>` : ""}
                     <div>
-                      <a class="secondary-btn" style="display:inline-flex;font-size:0.8em;padding:5px 10px;text-decoration:none;" href="${st.escapeHtml(buildAdOrderMailto(o))}">✉️ ${st.tr(lang, "Надіслати копію на Email", "Per E-Mail senden", "Send copy via Email", "Отправить копию на Email")}</a>
+                      <a class="secondary-btn" style="display:inline-flex;font-size:0.8em;padding:5px 10px;text-decoration:none;" href="${st.escapeHtml(buildAdOrderMailto(o, lang))}">✉️ ${st.tr(lang, "Надіслати копію на Email", "Per E-Mail senden", "Send copy via Email", "Отправить копию на Email")}</a>
                     </div>
                   </div>
                 `;
@@ -774,12 +797,51 @@
     const st = S();
     const lang = ctx.lang;
     let selectedCurrency = "UAH";
+    let selectedPlanId = "";
     let submittedOrder = null;
-    openModal(st.tr(lang, "Замовити рекламу на YaHalyava", "Werbung buchen", "Order Advertising", "Заказать рекламу на YaHalyava"), (body, close) => {
+    let draftBannerDataUrl = "";
+    const draft = {
+      company: "",
+      contact: "",
+      campaignTitle: "",
+      headline: "",
+      body: "",
+      url: ""
+    };
+
+    const getPlanPrice = (p, cur) => (
+      cur === "EUR" ? p.priceEur : (cur === "USD" ? p.priceUsd : (cur === "BTC" ? p.priceBtc : p.priceUah))
+    );
+    const locPlan = (p) => (
+      st.getLocalizedPlan ? st.getLocalizedPlan(p, lang) : { title: p.title || "", description: p.description || "" }
+    );
+
+    openModal(st.tr(lang, "Реклама та розцінки", "Werbung & Preise", "Ad Pricing & Order", "Расценки и заказ рекламы"), (body, close) => {
+      function syncDraftFromDom() {
+        const compEl = body.querySelector("#ordCompany");
+        const contEl = body.querySelector("#ordEmail");
+        const campEl = body.querySelector("#ordCampaign");
+        const headEl = body.querySelector("#ordTitle");
+        const bodyEl = body.querySelector("#ordBody");
+        const urlEl = body.querySelector("#ordUrl");
+        if (compEl) draft.company = compEl.value;
+        if (contEl) draft.contact = contEl.value;
+        if (campEl) draft.campaignTitle = campEl.value;
+        if (headEl) draft.headline = headEl.value;
+        if (bodyEl) draft.body = bodyEl.value;
+        if (urlEl) draft.url = urlEl.value;
+      }
+
       function draw() {
         const plans = st.getPricingPlans().filter((p) => p.isActive !== false);
         const adv = getCurrentAdvertiser();
         const u = ctx.state.currentUser;
+        if (!selectedPlanId && plans.length) {
+          selectedPlanId = plans[0].id;
+        }
+        const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0] || null;
+        if (selectedPlan) selectedPlanId = selectedPlan.id;
+
         if (submittedOrder) {
           body.innerHTML = `
             <div class="adv-cabinet-header">
@@ -790,14 +852,15 @@
             </div>
             <p style="margin:0 0 12px;font-size:0.9em;line-height:1.5;color:var(--text);">
               ${st.tr(lang,
-                "Заявка передана в чергу модерації у цьому браузері. Щоб власник сайту гарантовано отримав її на пошту та погодив запуск/оплату, натисніть кнопку нижче:",
-                "Um den Eigentümer direkt per E-Mail zu informieren, klicken Sie unten:",
-                "To notify the site owner directly and confirm launch/payment, click below:",
-                "Заявка добавлена в очередь модерации в этом браузере. Чтобы владелец сайта сразу получил её на почту и согласовал запуск, нажмите кнопку ниже:"
+                "Заявка передана в чергу модерації у цьому браузері. Щоб власник сайту миттєво отримав її та погодив запуск/оплату, надішліть підтвердження в Email або Telegram:",
+                "Die Anfrage wurde lokal gespeichert. Um den Eigentümer direkt zu benachrichtigen, senden Sie sie per E-Mail oder Telegram:",
+                "Your order is saved in the review queue. To notify the site owner immediately and confirm launch/payment, send it via Email or Telegram:",
+                "Заявка сохранена в очереди модерации. Чтобы владелец сайта сразу получил её и согласовал запуск/оплату, отправьте подтверждение на Email или в Telegram:"
               )}
             </p>
             <div class="modal-actions" style="flex-wrap:wrap;">
-              <a class="primary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="${st.escapeHtml(buildAdOrderMailto(submittedOrder))}">✉️ ${st.tr(lang, "Надіслати на Email", "Per E-Mail senden", "Send via Email", "Отправить на Email")}</a>
+              <a class="primary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="${st.escapeHtml(buildAdOrderMailto(submittedOrder, lang))}">✉️ ${st.tr(lang, "Надіслати на Email", "Per E-Mail senden", "Send via Email", "Отправить на Email")}</a>
+              <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="${st.escapeHtml(buildAdOrderTelegramUrl(submittedOrder, lang))}" target="_blank" rel="noopener noreferrer">✈️ ${st.tr(lang, "Надіслати в Telegram", "Per Telegram senden", "Send on Telegram", "Отправить в Telegram")}</a>
               <button class="secondary-btn" id="ordOpenAdvCabBtn" type="button">🏢 ${st.tr(lang, "Кабінет рекламодавця", "Werbekonto", "Advertiser Cabinet", "Кабинет рекламодателя")}</button>
               <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
             </div>
@@ -806,104 +869,226 @@
           body.querySelector("[data-close-m]").onclick = close;
           return;
         }
-        const preCompany = adv ? adv.companyName : (u ? (u.fullName || "") : "");
-        const preContact = adv ? (adv.email || adv.phone || "") : (u ? (u.email || u.phone || "") : "");
+
+        const preCompany = draft.company || (adv ? adv.companyName : (u ? (u.fullName || "") : ""));
+        const preContact = draft.contact || (adv ? (adv.email || adv.phone || "") : (u ? (u.email || u.phone || "") : ""));
+        const selLoc = selectedPlan ? locPlan(selectedPlan) : { title: st.tr(lang, "Індивідуальний", "Individuell", "Custom", "Индивидуальный"), description: "" };
+        const selPrice = selectedPlan ? st.formatCurrencyAmount(selectedCurrency, getPlanPrice(selectedPlan, selectedCurrency)) : "—";
+
         body.innerHTML = `
-          <div class="adv-top-bar">
+          <div class="adv-hero-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="color:var(--coral,#e64a19);font-size:1.02em;">${st.tr(lang,
+                "😄 Конкуренти вже тут, а ви ще в роздумах?",
+                "😄 Ihre Konkurrenz wirbt schon — worauf warten?",
+                "😄 Competitors are already live — why wait?",
+                "😄 Конкуренты уже рекламируются — не тормози!"
+              )}</strong>
+              <button class="secondary-btn" id="ordCabBtn" type="button">🏢 ${adv ? st.escapeHtml(adv.companyName) : st.tr(lang, "Кабінет", "Konto", "Cabinet", "Кабинет")}</button>
+            </div>
+            <p style="margin:0;font-size:0.86em;color:var(--text-muted);line-height:1.45;">
+              ${st.tr(lang,
+                "Обирайте валюту (UAH ₴, EUR €, USD $, Bitcoin ₿), натискайте на потрібний тариф та запускайте рекламу на YaHalyava!",
+                "Währung wählen (UAH ₴, EUR €, USD $, Bitcoin ₿), Paket anklicken & Werbung auf YaHalyava buchen!",
+                "Pick your currency (UAH ₴, EUR €, USD $, Bitcoin ₿), tap a plan card, and launch your ad on YaHalyava!",
+                "Выбирайте валюту (UAH ₴, EUR €, USD $, Bitcoin ₿), нажимайте на нужный тариф и запускайте рекламу на YaHalyava!"
+              )}
+            </p>
+          </div>
+
+          <div style="margin:10px 0 6px;">
+            <div style="font-size:0.82em;font-weight:800;margin-bottom:6px;color:var(--text-muted);">${st.tr(lang, "Валюта розрахунку", "Währung wählen", "Select Currency", "Валюта оплаты")}</div>
             <div class="tool-chip-row" style="margin:0;">
               ${st.AD_CURRENCIES.map((c) => `
                 <button class="cat-chip ${selectedCurrency === c.code ? "is-active" : ""}" data-cur="${st.escapeHtml(c.code)}" type="button">${st.escapeHtml(c.label)}</button>
               `).join("")}
             </div>
-            <button class="secondary-btn" id="ordCabBtn" type="button">🏢 ${adv ? st.escapeHtml(adv.companyName) : st.tr(lang, "Вхід / Реєстрація", "Login / Registrieren", "Login / Register", "Вход / Регистрация")}</button>
           </div>
+
           <div class="stack-sm">
             ${plans.map((p) => {
-              const rawPrice = selectedCurrency === "EUR" ? p.priceEur : (selectedCurrency === "USD" ? p.priceUsd : (selectedCurrency === "BTC" ? p.priceBtc : p.priceUah));
+              const lp = locPlan(p);
+              const isSel = selectedPlan && selectedPlan.id === p.id;
+              const unitText = p.durationUnit === "UNLIMITED"
+                ? "∞"
+                : `${p.durationValue || ""} ${st.labelFromList(st.AD_DURATION_UNITS, p.durationUnit, lang)}`;
               return `
-                <div class="tool-result-item">
-                  <div class="tool-result-top">
-                    <strong>${st.escapeHtml(p.title)}</strong>
-                    <span class="price-tag">${st.escapeHtml(st.formatCurrencyAmount(selectedCurrency, rawPrice))}</span>
+                <div class="adv-plan-card ${isSel ? "is-selected" : ""}" data-plan-id="${st.escapeHtml(p.id)}" role="button" tabindex="0">
+                  <div class="adv-plan-top">
+                    <span class="adv-plan-title-wrap">
+                      ${isSel ? `<span class="adv-plan-check" aria-hidden="true">✓</span>` : ""}
+                      <strong>${st.escapeHtml(lp.title)}</strong>
+                    </span>
+                    <span class="adv-plan-main-price">${st.escapeHtml(st.formatCurrencyAmount(selectedCurrency, getPlanPrice(p, selectedCurrency)))}</span>
                   </div>
-                  <span style="font-size:0.84em;color:var(--text-muted);">${st.escapeHtml(p.description || "")}</span>
-                  <span style="font-size:0.78em;color:var(--emerald);font-weight:700;">${st.escapeHtml(st.labelFromList(st.AD_SLOTS, p.slot, lang))} • ${st.escapeHtml(String(p.durationValue || ""))} ${st.escapeHtml(st.labelFromList(st.AD_DURATION_UNITS, p.durationUnit, lang))}</span>
+                  ${lp.description ? `<p class="adv-plan-desc">${st.escapeHtml(lp.description)}</p>` : ""}
+                  <div class="adv-plan-pills">
+                    <span class="adv-mini-pill">${st.escapeHtml(st.labelFromList(st.AD_SLOTS, p.slot, lang))}</span>
+                    <span class="adv-mini-pill">${st.escapeHtml(unitText)}</span>
+                    ${st.AD_CURRENCIES.map((cur) => `
+                      <span class="adv-mini-pill ${cur.code === selectedCurrency ? "is-active" : ""}">${st.escapeHtml(st.formatCurrencyAmount(cur.code, getPlanPrice(p, cur.code)))}</span>
+                    `).join("")}
+                  </div>
                 </div>
               `;
             }).join("") || `<p style="color:var(--text-muted);">${st.tr(lang, "Тарифи ще не додані в Адмін-панелі.", "Noch keine Tarife.", "No pricing plans yet.", "Тарифы ещё не добавлены в Админ-панели.")}</p>`}
           </div>
+
           <div class="menu-sub-divider"></div>
-          <h4 style="margin:0;">${st.tr(lang, "Подати заявку на розміщення", "Anfrage senden", "Submit Ad Request", "Подать заявку на размещение")}</h4>
-          <div class="form-grid">
-            <div class="form-field">
-              <label for="ordPlan">${st.tr(lang, "Тариф", "Tarif", "Plan", "Тариф")}</label>
-              <select id="ordPlan">
-                ${plans.map((p) => `<option value="${st.escapeHtml(p.id)}">${st.escapeHtml(p.title)}</option>`).join("") || `<option value="custom">${st.tr(lang, "Індивідуальний", "Individuell", "Custom", "Индивидуальный")}</option>`}
-              </select>
+          <h4 style="margin:0 0 8px;">📣 ${st.tr(lang,
+            `Оформити замовлення: ${selLoc.title}`,
+            `Werbung bestellen: ${selLoc.title}`,
+            `Order Ad: ${selLoc.title}`,
+            `Оформить рекламу: ${selLoc.title}`
+          )}</h4>
+
+          ${!adv ? `
+            <div class="adv-signin-banner">
+              <div style="font-size:0.84em;line-height:1.4;">
+                ${st.tr(lang,
+                  "Для історії заявок у кабінеті увійдіть або зареєструйтесь як рекламодавець — або заповніть форму нижче напряму.",
+                  "Für die Bestellübersicht melden Sie sich im Werbekonto an — oder senden Sie das Formular direkt.",
+                  "Sign in to the Advertiser Cabinet to track your orders — or submit the form directly below.",
+                  "Для истории заявок войдите или зарегистрируйтесь в рекламном кабинете — либо заполните форму ниже напрямую."
+                )}
+              </div>
+              <button class="secondary-btn" id="ordSigninBannerBtn" type="button">${st.tr(lang, "Увійти / Реєстрація рекламодавця", "Anmelden / Registrieren", "Sign In / Register", "Вход / Регистрация рекламодателя")}</button>
             </div>
+          ` : `
+            <div style="font-size:0.85em;font-weight:700;color:var(--emerald);margin-bottom:8px;">
+              ${st.escapeHtml(adv.companyName)}${adv.email ? ` (${st.escapeHtml(adv.email)})` : ""} • ${st.escapeHtml(selPrice)}
+            </div>
+          `}
+
+          <div class="form-grid">
             <div class="form-field">
               <label for="ordCompany">${st.tr(lang, "Компанія / Ім'я *", "Firma / Name *", "Company / Name *", "Компания / Имя *")}</label>
               <input id="ordCompany" type="text" value="${st.escapeHtml(preCompany)}" />
             </div>
             <div class="form-field">
-              <label for="ordEmail">Email / Телефон / Telegram</label>
-              <input id="ordEmail" type="text" value="${st.escapeHtml(preContact)}" />
+              <label for="ordEmail">${st.tr(lang, "Email / Телефон / Telegram", "E-Mail / Telefon / Telegram", "Email / Phone / Telegram", "Email / Телефон / Telegram")}</label>
+              <input id="ordEmail" type="text" value="${st.escapeHtml(preContact)}" placeholder="@username / email" />
             </div>
             <div class="form-field">
-              <label for="ordTitle">${st.tr(lang, "Заголовок реклами *", "Anzeigentitel *", "Ad headline *", "Заголовок рекламы *")}</label>
-              <input id="ordTitle" type="text" />
+              <label for="ordCampaign">${st.tr(lang, "Назва кампанії *", "Kampagnenname *", "Campaign Name *", "Название кампании *")}</label>
+              <input id="ordCampaign" type="text" value="${st.escapeHtml(draft.campaignTitle)}" />
             </div>
             <div class="form-field">
-              <label for="ordUrl">${st.tr(lang, "Посилання (https://...)", "Link (https://...)", "Target URL", "Ссылка (https://...)")}</label>
-              <input id="ordUrl" type="url" placeholder="https://..." />
+              <label for="ordTitle">${st.tr(lang, "Заголовок реклами", "Anzeigen-Überschrift", "Ad Headline", "Заголовок рекламы")}</label>
+              <input id="ordTitle" type="text" value="${st.escapeHtml(draft.headline)}" />
+            </div>
+            <div class="form-field">
+              <label for="ordUrl">${st.tr(lang, "Посилання (https://...)", "URL (https://...)", "URL (https://...)", "Ссылка (https://...)")}</label>
+              <input id="ordUrl" type="url" placeholder="https://..." value="${st.escapeHtml(draft.url)}" />
             </div>
           </div>
           <div class="form-field">
-            <label for="ordBody">${st.tr(lang, "Текст оголошення", "Text", "Ad text", "Текст объявления")}</label>
-            <textarea id="ordBody" rows="2"></textarea>
+            <label for="ordBody">${st.tr(lang, "Опис пропозиції", "Anzeigentext", "Ad Description", "Текст предложения")}</label>
+            <textarea id="ordBody" rows="2">${st.escapeHtml(draft.body)}</textarea>
           </div>
+
+          <div style="margin:6px 0 8px;">
+            ${draftBannerDataUrl ? `<img class="adv-banner-preview" src="${draftBannerDataUrl}" alt="Banner preview" />` : ""}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label class="secondary-btn" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                🖼️ ${st.tr(lang, "Банер (опціонально)", "Banner wählen (optional)", "Pick Banner (optional)", "Баннер (опционально)")}
+                <input id="ordBannerFile" type="file" accept="image/*" hidden />
+              </label>
+              ${draftBannerDataUrl ? `<button class="secondary-btn" id="ordClearBannerBtn" type="button">✕ ${st.tr(lang, "Прибрати", "Entfernen", "Remove", "Убрать")}</button>` : ""}
+            </div>
+          </div>
+
           <div class="adv-note-box">
             ${st.tr(lang,
-              "Оплата узгоджується особисто після модерації банера (без прихованих списань). Прямий контакт: waveyaro@gmail.com.",
-              "Die Zahlung wird nach Prüfung direkt abgestimmt. Kontakt: waveyaro@gmail.com.",
-              "Payment is arranged directly after ad review. Contact: waveyaro@gmail.com.",
-              "Оплата согласовывается лично после модерации объявления (без скрытых списаний). Прямой контакт: waveyaro@gmail.com."
+              "Оплата узгоджується особисто після модерації банера (без прихованих списань). Прямий контакт: waveyaro@gmail.com • Telegram @yahalyavaua.",
+              "Die Zahlung wird nach Prüfung direkt abgestimmt (keine versteckten Abbuchungen). Kontakt: waveyaro@gmail.com • Telegram @yahalyavaua.",
+              "Payment is arranged directly after ad review (no hidden charges). Direct contact: waveyaro@gmail.com • Telegram @yahalyavaua.",
+              "Оплата согласовывается лично после модерации объявления (без скрытых списаний). Прямой контакт: waveyaro@gmail.com • Telegram @yahalyavaua."
             )}
           </div>
           <div class="modal-actions">
-            <button class="primary-btn" id="ordSubmitBtn" type="button">${st.tr(lang, "Відправити заявку", "Absenden", "Submit Order", "Отправить заявку")}</button>
+            <button class="primary-btn" id="ordSubmitBtn" type="button">${st.tr(lang,
+              `Замовити (${selPrice})`,
+              `Jetzt buchen (${selPrice})`,
+              `Submit Order (${selPrice})`,
+              `Заказать (${selPrice})`
+            )}</button>
             <button class="secondary-btn" type="button" data-close-m="1">${st.tr(lang, "Закрити", "Schließen", "Close", "Закрыть")}</button>
           </div>
         `;
+
         body.querySelectorAll("[data-cur]").forEach((b) => {
-          b.onclick = () => { selectedCurrency = b.dataset.cur; draw(); };
+          b.onclick = () => { syncDraftFromDom(); selectedCurrency = b.dataset.cur; draw(); };
+        });
+        body.querySelectorAll("[data-plan-id]").forEach((card) => {
+          const pick = () => {
+            syncDraftFromDom();
+            selectedPlanId = card.dataset.planId;
+            draw();
+          };
+          card.onclick = pick;
+          card.onkeydown = (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); }
+          };
         });
         body.querySelector("#ordCabBtn").onclick = () => {
           close();
           openAdvertiserCabinetModal(ctx, adv ? "cabinet" : "login");
         };
+        const bannerLoginBtn = body.querySelector("#ordSigninBannerBtn");
+        if (bannerLoginBtn) {
+          bannerLoginBtn.onclick = () => {
+            close();
+            openAdvertiserCabinetModal(ctx, "login");
+          };
+        }
+        const fileInp = body.querySelector("#ordBannerFile");
+        if (fileInp) {
+          fileInp.onchange = () => {
+            const f = fileInp.files && fileInp.files[0];
+            if (!f) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              syncDraftFromDom();
+              draftBannerDataUrl = typeof reader.result === "string" ? reader.result : "";
+              draw();
+            };
+            reader.readAsDataURL(f);
+          };
+        }
+        const clearBannerBtn = body.querySelector("#ordClearBannerBtn");
+        if (clearBannerBtn) {
+          clearBannerBtn.onclick = () => { syncDraftFromDom(); draftBannerDataUrl = ""; draw(); };
+        }
         body.querySelector("[data-close-m]").onclick = close;
         body.querySelector("#ordSubmitBtn").onclick = () => {
-          const company = body.querySelector("#ordCompany").value.trim();
-          const title = body.querySelector("#ordTitle").value.trim();
-          if (!company || !title) {
-            ctx.showToast(st.tr(lang, "Вкажіть компанію та заголовок", "Bitte Firma & Titel eingeben", "Enter company and headline", "Укажите компанию и заголовок"));
+          syncDraftFromDom();
+          const company = draft.company.trim();
+          const campaignTitle = draft.campaignTitle.trim() || draft.headline.trim();
+          const headline = draft.headline.trim() || campaignTitle;
+          if (!company || !campaignTitle) {
+            ctx.showToast(st.tr(lang, "Вкажіть компанію та назву кампанії", "Bitte Firma & Kampagne eingeben", "Enter company and campaign name", "Укажите компанию и название кампании"));
             return;
           }
-          const planId = body.querySelector("#ordPlan").value;
-          const plan = plans.find((p) => p.id === planId) || plans[0] || { title: "Custom", slot: "FEED_INLINE", durationValue: 24, durationUnit: "HOURS", priceUah: "0", priceEur: "0", priceUsd: "0", priceBtc: "0" };
-          const price = selectedCurrency === "EUR" ? plan.priceEur : (selectedCurrency === "USD" ? plan.priceUsd : (selectedCurrency === "BTC" ? plan.priceBtc : plan.priceUah));
+          const rawUrl = draft.url.trim();
+          if (rawUrl && rawUrl !== "https://" && !/^https?:\/\//i.test(rawUrl)) {
+            ctx.showToast(st.tr(lang, "Посилання має починатися з https:// або http://", "URL muss mit https:// oder http:// beginnen", "URL must start with https:// or http://", "Ссылка должна начинаться с https:// или http://"));
+            return;
+          }
+          const plan = selectedPlan || { title: selLoc.title, slot: "FEED_INLINE", durationValue: 24, durationUnit: "HOURS", priceUah: "0", priceEur: "0", priceUsd: "0", priceBtc: "0" };
+          const price = getPlanPrice(plan, selectedCurrency);
           const orderRecord = {
             id: st.makeId("ord"),
             advertiserId: adv ? adv.id : "",
             companyName: company,
-            advertiserEmail: body.querySelector("#ordEmail").value.trim(),
-            planTitle: plan.title,
+            advertiserEmail: draft.contact.trim(),
+            planTitle: selLoc.title || plan.title,
             slot: plan.slot || "FEED_INLINE",
-            adTitle: title,
-            adTextHeadline: title,
-            adTextBody: body.querySelector("#ordBody").value.trim(),
-            targetUrl: st.safeUrl(body.querySelector("#ordUrl").value),
+            adTitle: campaignTitle,
+            adTextHeadline: headline,
+            adTextBody: draft.body.trim(),
+            targetUrl: rawUrl === "https://" ? "" : st.safeUrl(rawUrl),
+            imageUri: draftBannerDataUrl || "",
             currency: selectedCurrency,
             quotedPrice: String(price || "0"),
             durationValue: Number(plan.durationValue) || 24,
@@ -948,12 +1133,12 @@
                   <p style="margin:0;font-size:0.86em;color:var(--text-muted);">${st.escapeHtml(g.prizeDescription || "")}</p>
                   <span style="font-size:0.78em;color:var(--emerald);font-weight:700;">
                     ${g.drawDateLabel ? st.escapeHtml(g.drawDateLabel) : st.tr(lang, "Актуально", "Aktiv", "Active", "Актуально")}
-                    ${Number(g.minPointsRequired) > 0 ? ` • від ${Number(g.minPointsRequired)} балів` : ""}
+                    ${Number(g.minPointsRequired) > 0 ? ` • ${st.tr(lang, `від ${Number(g.minPointsRequired)} балів`, `ab ${Number(g.minPointsRequired)} Pkt`, `from ${Number(g.minPointsRequired)} pts`, `от ${Number(g.minPointsRequired)} баллов`)}` : ""}
                   </span>
                   ${g.winnerName ? `<div class="reply-box">🏆 ${st.tr(lang, "Переможець", "Gewinner", "Winner", "Победитель")}: <strong>${st.escapeHtml(g.winnerName)}</strong></div>` : ""}
                   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                     <button class="${joined ? "secondary-btn" : "primary-btn"}" data-join-gw="${st.escapeHtml(key)}" type="button" ${joined ? "disabled" : ""}>
-                      ${joined ? "✓ Ви вже берете участь" : st.tr(lang, "Взяти участь", "Teilnehmen", "Enter Giveaway", "Участвовать")}
+                      ${joined ? st.tr(lang, "✓ Ви вже берете участь", "✓ Bereits angemeldet", "✓ Already entered", "✓ Вы уже участвуете") : st.tr(lang, "Взяти участь", "Teilnehmen", "Enter Giveaway", "Участвовать")}
                     </button>
                     <button class="secondary-btn" data-ics-gw="${st.escapeHtml(key)}" type="button">📅 ${st.tr(lang, "У календар (.ics)", "Kalender (.ics)", "Calendar (.ics)", "В календарь (.ics)")}</button>
                   </div>
@@ -979,7 +1164,12 @@
             const gw = list.find((x) => (x.syncKey || x.id) === gKey);
             const pts = Number(ctx.state.currentUser.bonusPoints) || 0;
             if (gw && Number(gw.minPointsRequired) > pts) {
-              ctx.showToast(`Потрібно мінімум ${gw.minPointsRequired} балів`);
+              ctx.showToast(st.tr(lang,
+                `Потрібно мінімум ${gw.minPointsRequired} балів`,
+                `Mindestens ${gw.minPointsRequired} Punkte nötig`,
+                `Minimum ${gw.minPointsRequired} points required`,
+                `Нужно минимум ${gw.minPointsRequired} баллов`
+              ));
               return;
             }
             st.upsertInLocal("giveawayEntries", "id", {
@@ -987,7 +1177,7 @@
               giveawayKey: gKey,
               userId: ctx.state.currentUser.id || "",
               userEmail: ctx.state.currentUser.email || "",
-              userName: ctx.state.currentUser.fullName || ctx.state.currentUser.phone || "Учасник",
+              userName: ctx.state.currentUser.fullName || ctx.state.currentUser.phone || st.tr(lang, "Учасник", "Teilnehmer", "Participant", "Участник"),
               contactInfo: ctx.state.currentUser.phone || ctx.state.currentUser.email || "",
               createdAt: Date.now()
             });
@@ -1012,17 +1202,63 @@
   function openHunterQuizModal(ctx) {
     const st = S();
     const lang = ctx.lang;
-    const questions = [
-      { q: "Що ти робиш, коли бачиш безкоштовний пробник кави?", a: ["Беру два — собі й другу", "Читаю склад і відгуки", "Одразу ділюся в чаті"] },
-      { q: "Твоя улюблена категорія на YaHalyava?", a: ["Промокоди та знижки", "Розіграші призів", "Тест-драйв новинок"] },
-      { q: "Як часто ти перевіряєш нові акції?", a: ["Щоранку з кавою", "Коли щось купую", "Завжди з увімкненими сповіщеннями"] }
-    ];
-    const titles = [
-      "Sparfuchs • Козацький Снайпер Промокодів",
-      "Gratis-Meister • Агент Безкоштовної Кави",
-      "Test-König • Король Тест-Драйвів DE/UA",
-      "Rabatt-Jäger • Магістр Розпродажів"
-    ];
+    const quizPack = {
+      uk: {
+        q: [
+          { q: "Що ти робиш, коли бачиш безкоштовний пробник кави?", a: ["Беру два — собі й другу", "Читаю склад і відгуки", "Одразу ділюся в чаті"] },
+          { q: "Твоя улюблена категорія на YaHalyava?", a: ["Промокоди та знижки", "Розіграші призів", "Тест-драйв новинок"] },
+          { q: "Як часто ти перевіряєш нові акції?", a: ["Щоранку з кавою", "Коли щось купую", "Завжди з увімкненими сповіщеннями"] }
+        ],
+        titles: [
+          "Sparfuchs • Козацький Снайпер Промокодів",
+          "Gratis-Meister • Агент Безкоштовної Кави",
+          "Test-König • Король Тест-Драйвів DE/UA",
+          "Rabatt-Jäger • Магістр Розпродажів"
+        ]
+      },
+      de: {
+        q: [
+          { q: "Was machst du, wenn du eine Gratis-Kaffeeprobe siehst?", a: ["Nehme zwei — für mich und einen Freund", "Lese Zutaten & Bewertungen", "Teile es sofort im Chat"] },
+          { q: "Deine Lieblingskategorie auf YaHalyava?", a: ["Gutscheincodes & Rabatte", "Gewinnspiele", "Produkttests"] },
+          { q: "Wie oft prüfst du neue Deals?", a: ["Jeden Morgen zum Kaffee", "Wenn ich etwas brauche", "Immer mit Benachrichtigungen"] }
+        ],
+        titles: [
+          "Sparfuchs • Scharfschütze der Gutscheine",
+          "Gratis-Meister • Agent des freien Kaffees",
+          "Test-König • König der Produkttests",
+          "Rabatt-Jäger • Meister der Schnäppchen"
+        ]
+      },
+      en: {
+        q: [
+          { q: "What do you do when you spot a free coffee sample?", a: ["Grab two — one for me and a friend", "Check ingredients & reviews", "Share it in chat right away"] },
+          { q: "Your favorite category on YaHalyava?", a: ["Promo codes & discounts", "Prize giveaways", "Free product testing"] },
+          { q: "How often do you check new deals?", a: ["Every morning with coffee", "Whenever I'm shopping", "Always with alerts turned on"] }
+        ],
+        titles: [
+          "Sparfuchs • Promo Code Sniper",
+          "Gratis-Meister • Free Coffee Agent",
+          "Test-König • King of Product Tests",
+          "Rabatt-Jäger • Sale Season Master"
+        ]
+      },
+      ru: {
+        q: [
+          { q: "Что ты делаешь, когда видишь бесплатный пробник кофе?", a: ["Беру два — себе и другу", "Читаю состав и отзывы", "Сразу делюсь в чате"] },
+          { q: "Твоя любимая категория на YaHalyava?", a: ["Промокоды и скидки", "Розыгрыши призов", "Тест-драйв новинок"] },
+          { q: "Как часто ты проверяешь новые акции?", a: ["Каждое утро с кофе", "Когда что-то покупаю", "Всегда с включёнными уведомлениями"] }
+        ],
+        titles: [
+          "Sparfuchs • Снайпер Промокодов",
+          "Gratis-Meister • Агент Бесплатного Кофе",
+          "Test-König • Король Тест-Драйвов DE/UA",
+          "Rabatt-Jäger • Магистр Распродаж"
+        ]
+      }
+    };
+    const pack = quizPack[lang] || quizPack.uk;
+    const questions = pack.q;
+    const titles = pack.titles;
     let step = 0;
     let score = 0;
     openModal(st.tr(lang, "🇩🇪 Тест мисливця за шарою", "🇩🇪 Schnäppchenjäger-Quiz", "🇩🇪 Deal Hunter Quiz", "🇩🇪 Тест охотника за халявой"), (body, close) => {
@@ -1033,7 +1269,7 @@
             <div style="text-align:center;padding:12px 0;">
               <div style="font-size:2.6em;">🏆</div>
               <h3 style="margin:8px 0 4px;">${st.escapeHtml(badge)}</h3>
-              <p style="color:var(--text-muted);margin:0;">${st.tr(lang, "Титул присвоєно! Проходь тест у кабінеті, щоб збирати бонусні бали.", "Titel vergeben!", "Badge earned!", "Титул присвоен!")}</p>
+              <p style="color:var(--text-muted);margin:0;">${st.tr(lang, "Титул присвоєно! Проходь тест у кабінеті, щоб збирати бонусні бали.", "Titel vergeben! Spiele im Konto weiter für Bonuspunkte.", "Badge earned! Play in your cabinet to collect bonus points.", "Титул присвоен! Проходи тест в кабинете, чтобы собирать бонусные баллы.")}</p>
             </div>
             <div class="modal-actions" style="justify-content:center;">
               <button class="primary-btn" id="quizSaveBtn" type="button">${st.tr(lang, "Забрати титул (+15 балів)", "Speichern (+15 Pkt)", "Claim Badge (+15 pts)", "Забрать титул (+15 баллов)")}</button>
@@ -1045,7 +1281,7 @@
             if (ctx.state.currentUser) {
               ctx.awardQuizBadge(badge);
             } else {
-              ctx.showToast(`Твій титул: ${badge}!`);
+              ctx.showToast(st.tr(lang, `Твій титул: ${badge}!`, `Dein Titel: ${badge}!`, `Your badge: ${badge}!`, `Твой титул: ${badge}!`));
             }
             close();
           };
@@ -1053,7 +1289,7 @@
         }
         const cur = questions[step];
         body.innerHTML = `
-          <div style="font-size:0.8em;color:var(--emerald);font-weight:800;">Питання ${step + 1} / ${questions.length}</div>
+          <div style="font-size:0.8em;color:var(--emerald);font-weight:800;">${st.tr(lang, `Питання ${step + 1} / ${questions.length}`, `Frage ${step + 1} / ${questions.length}`, `Question ${step + 1} / ${questions.length}`, `Вопрос ${step + 1} / ${questions.length}`)}</div>
           <h3 style="margin:0;">${st.escapeHtml(cur.q)}</h3>
           <div class="stack-sm">
             ${cur.a.map((opt, idx) => `<button class="menu-list-btn" data-ans="${idx}" type="button">${st.escapeHtml(opt)}</button>`).join("")}
@@ -1190,7 +1426,7 @@
               <span class="tile-ico">🎁</span>
               <span>
                 <strong>${st.tr(lang, "Кабінет користувача", "Benutzerkonto", "User Cabinet", "Кабинет пользователя")}</strong>
-                <small>${st.escapeHtml(u ? `${u.fullName} • ${u.bonusPoints || 0} балів` : st.tr(lang, "Вхід, бонусні бали та свої акції", "Login, Punkte & Deals", "Sign in, points & submissions", "Вход, бонусы и свои акции"))}</small>
+                <small>${st.escapeHtml(u ? `${u.fullName} • ${u.bonusPoints || 0} ${st.tr(lang, "балів", "Pkt", "pts", "баллов")}` : st.tr(lang, "Вхід, бонусні бали та свої акції", "Login, Punkte & Deals", "Sign in, points & submissions", "Вход, бонусы и свои акции"))}</small>
               </span>
             </button>
 
@@ -1254,7 +1490,7 @@
 
         <div class="install-grid">
           <div class="device-guide-box">
-            <h3 style="margin:0 0 6px;">Android Додаток (APK)</h3>
+            <h3 style="margin:0 0 6px;">${st.tr(lang, "Android Додаток (APK)", "Android-App (APK)", "Android App (APK)", "Android Приложение (APK)")}</h3>
             <p style="margin:0 0 10px;color:var(--text-muted);font-size:0.86em;">${st.tr(lang, "Завантажте актуальний APK напряму без Google Play.", "Aktuelle APK direkt laden.", "Download the latest APK directly.", "Скачайте актуальный APK напрямую без Google Play.")}</p>
             <a class="primary-btn focusable" href="https://github.com/waveyaro/YaHalyva-App/releases/latest/download/YaHalyava.apk" target="_blank" rel="noopener noreferrer">
               ${st.tr(lang, "Завантажити YaHalyava.apk", "YaHalyava.apk laden", "Download YaHalyava.apk", "Скачать YaHalyava.apk")}
@@ -1265,8 +1501,8 @@
             <h3 style="margin:0 0 6px;">${st.tr(lang, "Вигляд екрана", "Ansicht", "Display Mode", "Вид экрана")}</h3>
             <div class="menu-mode-buttons" style="margin-bottom:10px;">
               <button class="mode-chip focusable ${ctx.state.deviceMode === "auto" ? "is-active" : ""}" data-wm-mode="auto" type="button">Auto</button>
-              <button class="mode-chip focusable ${ctx.state.deviceMode === "mobile" ? "is-active" : ""}" data-wm-mode="mobile" type="button">Смартфон</button>
-              <button class="mode-chip focusable ${ctx.state.deviceMode === "pc" ? "is-active" : ""}" data-wm-mode="pc" type="button">ПК</button>
+              <button class="mode-chip focusable ${ctx.state.deviceMode === "mobile" ? "is-active" : ""}" data-wm-mode="mobile" type="button">${st.tr(lang, "Смартфон", "Mobil", "Mobile", "Смартфон")}</button>
+              <button class="mode-chip focusable ${ctx.state.deviceMode === "pc" ? "is-active" : ""}" data-wm-mode="pc" type="button">${st.tr(lang, "ПК", "PC", "PC", "ПК")}</button>
               <button class="mode-chip focusable ${ctx.state.deviceMode === "tv" ? "is-active" : ""}" data-wm-mode="tv" type="button">TV</button>
             </div>
             <div class="menu-mode-buttons">

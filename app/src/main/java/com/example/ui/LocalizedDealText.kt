@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.model.AdPricingPlanEntity
 import com.example.data.model.DealEntity
 import com.example.data.model.PortalLanguage
 
@@ -31,6 +32,15 @@ fun localizeExpiryLabel(raw: String, lang: PortalLanguage): String {
             he = "הטבה קבועה",
             fr = "Offre permanente",
             ru = "Постоянное предложение"
+        )
+        clean.equals("На перевірці", ignoreCase = true) -> PortalText.tr(
+            lang,
+            uk = "На перевірці",
+            de = "In Prüfung",
+            en = "Under review",
+            he = "בבדיקה",
+            fr = "En vérification",
+            ru = "На проверке"
         )
         clean.startsWith("Діє до ", ignoreCase = true) -> {
             val rest = clean.removePrefix("Діє до ").trim()
@@ -246,5 +256,108 @@ fun DealEntity.localized(language: PortalLanguage): LocalizedDealFields {
             description = description,
             expiresAtLabel = exp
         )
+    }
+}
+
+fun localizeAidBrandName(language: PortalLanguage): String = PortalText.tr(
+    language,
+    uk = "YaHalyava • Допомога",
+    de = "YaHalyava • Hilfe",
+    en = "YaHalyava • Aid",
+    he = "YaHalyava • סיוע",
+    fr = "YaHalyava • Aide",
+    ru = "YaHalyava • Помощь"
+)
+
+data class LocalizedAdPricingPlan(
+    val title: String,
+    val description: String
+)
+
+fun AdPricingPlanEntity.localized(language: PortalLanguage): LocalizedAdPricingPlan {
+    if (language == PortalLanguage.UK) return LocalizedAdPricingPlan(title, description)
+    val t = title.lowercase()
+    return when {
+        t.contains("блискавк") || t.contains("60 хвилин") -> LocalizedAdPricingPlan(
+            title = PortalText.tr(
+                language,
+                uk = title,
+                de = "Blitz • 60 Minuten",
+                en = "Flash • 60 minutes",
+                he = "הבזק • 60 דקות",
+                fr = "Flash • 60 minutes",
+                ru = "Молния • 60 минут"
+            ),
+            description = PortalText.tr(
+                language,
+                uk = description,
+                de = "Sofortige Aufmerksamkeit im Top-Banner! Während die Konkurrenz Kaffee trinkt, kennt Sie schon jeder.",
+                en = "Instant spotlight in the top portal banner! While competitors sip coffee, everyone already sees you.",
+                he = "חשיפה מיידית בבאנר העליון! בזמן שהמתחרים שותים קפה — כולם כבר מכירים אתכם.",
+                fr = "Visibilité immédiate dans la bannière haute ! Pendant que la concurrence boit son café, tout le monde vous voit.",
+                ru = "Мгновенный всплеск внимания в верхнем баннере! Пока конкуренты пьют кофе — о вас уже знают все."
+            )
+        )
+        t.contains("козацький") || t.contains("24 годин") -> LocalizedAdPricingPlan(
+            title = PortalText.tr(
+                language,
+                uk = title,
+                de = "Starter-Boost • 24 Stunden",
+                en = "Starter Boost • 24 hours",
+                he = "זינוק פתיחה • 24 שעות",
+                fr = "Boost Départ • 24 heures",
+                ru = "Козацкий старт • 24 часа"
+            ),
+            description = PortalText.tr(
+                language,
+                uk = description,
+                de = "Native Anzeige direkt im Deal-Feed — Leser klicken schneller als heiße Semmeln weggehen!",
+                en = "Native ad right inside the deal feed — readers tap faster than hot giveaways disappear!",
+                he = "פרסום טבעי בתוך פיד המבצעים — קליקים מהירים וחשיפה גבוהה!",
+                fr = "Publicité native directement dans le fil des bons plans — des clics rapides et naturels !",
+                ru = "Нативная реклама прямо в ленте акций — читатели кликают быстрее, чем разбирают горячие пирожки!"
+            )
+        )
+        t.contains("турбо") || t.contains("1 місяць") -> LocalizedAdPricingPlan(
+            title = PortalText.tr(
+                language,
+                uk = title,
+                de = "Turbo-Monat • 1 Monat",
+                en = "Turbo Month • 1 month",
+                he = "חודש טורבו • חודש אחד",
+                fr = "Mois Turbo • 1 mois",
+                ru = "Турбо-месяц • 1 месяц"
+            ),
+            description = PortalText.tr(
+                language,
+                uk = description,
+                de = "Ein voller Monat im Portal-Header mit YaHalyava-Branding, Website-Link und Klickstatistik.",
+                en = "A full month in the top banner with YaHalyava visibility, website link, and click tracking.",
+                he = "חודש מלא בבאנר הראשי עם קישור לאתר וסטטיסטיקת קליקים.",
+                fr = "Un mois complet en bannière principale avec lien vers votre site et statistiques de clics.",
+                ru = "Полный месяц в шапке портала с логотипом YaHalyava, ссылкой на ваш сайт и статистикой кликов."
+            )
+        )
+        t.contains("гетьман") || t.contains("vip") || t.contains("1 рік") -> LocalizedAdPricingPlan(
+            title = PortalText.tr(
+                language,
+                uk = title,
+                de = "VIP-Jahr • 1 Jahr",
+                en = "VIP Annual • 1 year",
+                he = "VIP שנתי • שנה אחת",
+                fr = "VIP Annuel • 1 an",
+                ru = "Гетьманский VIP • 1 год"
+            ),
+            description = PortalText.tr(
+                language,
+                uk = description,
+                de = "Ein Jahr Premium-Platzierung auf allen Deal-Seiten plus Prioritäts-Support von Yarovoy Studio.",
+                en = "A full year of premium placement on all deal pages plus priority support from Yarovoy Studio.",
+                he = "שנה שלמה של פרסום פרימיום בכל עמודי המבצעים ותמיכה מועדפת מ-Yarovoy Studio.",
+                fr = "Une année complète en placement premium sur toutes les pages avec support prioritaire Yarovoy Studio.",
+                ru = "Год премиального размещения на всех страницах акций + приоритетная поддержка от Yarovoy Studio."
+            )
+        )
+        else -> LocalizedAdPricingPlan(title, description)
     }
 }

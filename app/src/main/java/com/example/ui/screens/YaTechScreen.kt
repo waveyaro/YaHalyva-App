@@ -93,6 +93,11 @@ import com.example.data.model.YaTechSettings
 import com.example.data.model.matchesCategory
 import com.example.ui.PortalText
 import com.example.ui.components.YaHalyavaLogoWatermarkStamp
+import com.example.ui.localized
+import com.example.ui.localizedName
+import com.example.ui.localizedNote
+import com.example.ui.localizedOrderNote
+import com.example.ui.localizedTagline
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
@@ -277,8 +282,10 @@ fun YaTechScreen(
             if (selectedSubCategory != null && p.subCategory != selectedSubCategory) return@filter false
             if (selectedBrandId != null && p.brandId != selectedBrandId) return@filter false
             if (q.isEmpty()) return@filter true
-            val catName = categoryById[p.categoryId]?.displayName(language).orEmpty()
-            "${p.title} ${p.sku} ${p.brandName} ${p.subCategory} ${p.summary} ${p.description} $catName"
+            val catObj = categoryById[p.categoryId]
+            val catName = catObj?.localizedName(language).orEmpty()
+            val locProd = p.localized(language)
+            "${p.title} ${locProd.title} ${p.sku} ${p.brandName} ${p.subCategory} ${p.summary} ${locProd.summary} ${p.description} ${locProd.description} $catName ${catObj?.nameUk.orEmpty()}"
                 .lowercase()
                 .contains(q)
         }
@@ -623,7 +630,7 @@ fun YaTechScreen(
                                         color = MaterialTheme.colorScheme.secondaryContainer
                                     ) {
                                         Text(
-                                            text = cat.displayName(language),
+                                            text = cat.localizedName(language),
                                             style = MaterialTheme.typography.labelLarge,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         )
@@ -844,10 +851,12 @@ private fun YaTechCategoryCard(
             modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val catName = category.localizedName(language)
+            val catTagline = category.localizedTagline(language)
             YaTechProductImage(
                 imageUrl = "",
                 categoryId = category.id,
-                contentDescription = category.displayName(language),
+                contentDescription = catName,
                 modifier = Modifier
                     .size(width = 76.dp, height = 58.dp)
                     .clip(RoundedCornerShape(12.dp))
@@ -855,13 +864,13 @@ private fun YaTechCategoryCard(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = category.displayName(language),
+                    text = catName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                if (category.taglineUk.isNotBlank()) {
+                if (catTagline.isNotBlank()) {
                     Text(
-                        text = category.taglineUk,
+                        text = catTagline,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -913,9 +922,10 @@ private fun YaTechBrandCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                if (brand.noteUk.isNotBlank()) {
+                val brNote = brand.localizedNote(language)
+                if (brNote.isNotBlank()) {
                     Text(
-                        text = brand.noteUk,
+                        text = brNote,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -945,6 +955,7 @@ private fun YaTechProductCard(
     language: PortalLanguage,
     onClick: () -> Unit
 ) {
+    val locProduct = remember(product, language) { product.localized(language) }
     val availColor = yaTechAvailabilityColor(product.availability)
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -976,7 +987,7 @@ private fun YaTechProductCard(
                 YaTechProductImage(
                     imageUrl = product.imageUrl,
                     categoryId = product.categoryId,
-                    contentDescription = product.title,
+                    contentDescription = locProduct.title,
                     contentScale = if (studioFit) ContentScale.Fit else ContentScale.Crop,
                     modifier = if (studioFit) {
                         Modifier.fillMaxSize().padding(8.dp)
@@ -1086,7 +1097,7 @@ private fun YaTechProductCard(
             }
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
-                    text = "${product.brandName} • ${product.subCategory.ifBlank { category?.displayName(language) ?: "YaTech" }}" +
+                    text = "${product.brandName} • ${product.subCategory.ifBlank { category?.localizedName(language) ?: "YaTech" }}" +
                         if (product.sku.isNotBlank()) " • ${product.sku}" else "",
                     style = MaterialTheme.typography.labelMedium,
                     color = availColor,
@@ -1095,16 +1106,16 @@ private fun YaTechProductCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = product.title,
+                    text = locProduct.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (product.summary.isNotBlank()) {
+                if (locProduct.summary.isNotBlank()) {
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = product.summary,
+                        text = locProduct.summary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -1159,6 +1170,7 @@ internal fun YaTechProductDetailDialog(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val locProduct = remember(product, language) { product.localized(language) }
     val priceText = settings.formatPrice(product.priceUah, language)
     val availColor = yaTechAvailabilityColor(product.availability)
     var playVideo by remember { mutableStateOf(false) }
@@ -1204,7 +1216,7 @@ internal fun YaTechProductDetailDialog(
                             YaTechProductImage(
                                 imageUrl = product.imageUrl,
                                 categoryId = product.categoryId,
-                                contentDescription = product.title,
+                                contentDescription = locProduct.title,
                                 contentScale = if (detailStudioFit) ContentScale.Fit else ContentScale.Crop,
                                 modifier = if (detailStudioFit) {
                                     Modifier.fillMaxSize().padding(10.dp)
@@ -1270,7 +1282,7 @@ internal fun YaTechProductDetailDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${product.brandName} • ${category?.displayName(language) ?: "YaTech"}" +
+                            text = "${product.brandName} • ${category?.localizedName(language) ?: "YaTech"}" +
                                 if (product.subCategory.isNotBlank()) " • ${product.subCategory}" else "",
                             style = MaterialTheme.typography.labelLarge,
                             color = CoralPrimary,
@@ -1333,7 +1345,7 @@ internal fun YaTechProductDetailDialog(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = product.title,
+                        text = locProduct.title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -1349,10 +1361,10 @@ internal fun YaTechProductDetailDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (product.description.isNotBlank()) {
+                    if (locProduct.description.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = product.description,
+                            text = locProduct.description,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -1404,7 +1416,7 @@ internal fun YaTechProductDetailDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = settings.orderNote,
+                            text = settings.localizedOrderNote(language),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(10.dp)
                         )
@@ -1416,12 +1428,12 @@ internal fun YaTechProductDetailDialog(
                             val skuPart = if (product.sku.isNotBlank()) " (SKU: ${product.sku})" else ""
                             val msg = PortalText.tr(
                                 language,
-                                uk = "Вітаю! Цікавить товар у вітрині YaTech:\n${product.title}$skuPart\nБренд: ${product.brandName}\nЦіна: $priceText",
-                                de = "Hallo! Ich interessiere mich für einen YaTech-Artikel:\n${product.title}$skuPart\nMarke: ${product.brandName}\nPreis: $priceText",
-                                en = "Hello! I'm interested in a YaTech item:\n${product.title}$skuPart\nBrand: ${product.brandName}\nPrice: $priceText",
-                                he = "שלום! אני מתעניין במוצר ב-YaTech:\n${product.title}$skuPart\nמותג: ${product.brandName}\nמחיר: $priceText",
-                                fr = "Bonjour ! Je suis intéressé par un article YaTech :\n${product.title}$skuPart\nMarque : ${product.brandName}\nPrix : $priceText",
-                                ru = "Здравствуйте! Интересует товар в витрине YaTech:\n${product.title}$skuPart\nБренд: ${product.brandName}\nЦена: $priceText"
+                                uk = "Вітаю! Цікавить товар у вітрині YaTech:\n${locProduct.title}$skuPart\nБренд: ${product.brandName}\nЦіна: $priceText",
+                                de = "Hallo! Ich interessiere mich für einen YaTech-Artikel:\n${locProduct.title}$skuPart\nMarke: ${product.brandName}\nPreis: $priceText",
+                                en = "Hello! I'm interested in a YaTech item:\n${locProduct.title}$skuPart\nBrand: ${product.brandName}\nPrice: $priceText",
+                                he = "שלום! אני מתעניין במוצר ב-YaTech:\n${locProduct.title}$skuPart\nמותג: ${product.brandName}\nמחיר: $priceText",
+                                fr = "Bonjour ! Je suis intéressé par un article YaTech :\n${locProduct.title}$skuPart\nMarque : ${product.brandName}\nPrix : $priceText",
+                                ru = "Здравствуйте! Интересует товар в витрине YaTech:\n${locProduct.title}$skuPart\nБренд: ${product.brandName}\nЦена: $priceText"
                             )
                             val url = "https://t.me/${Uri.encode(tg)}?text=${Uri.encode(msg)}"
                             runCatching {

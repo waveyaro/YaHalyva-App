@@ -140,34 +140,142 @@
 
   const DEFAULT_PRICING_PLANS = [
     {
-      id: "plan_top_24h",
-      title: "Верхній банер • 24 години",
-      description: "Максимальне охоплення на головному екрані порталу UA / DE.",
+      id: "plan_flash_60m",
+      title: "Блискавка • 60 хвилин",
+      description: "Миттєвий вибух уваги у верхньому банері порталу! Поки конкуренти п'ють каву — про вас уже знають усі.",
       slot: "HEADER_BANNER",
+      durationValue: 60,
+      durationUnit: "MINUTES",
+      priceUah: "199",
+      priceEur: "4.50",
+      priceUsd: "4.90",
+      priceBtc: "0.000055",
+      isActive: true,
+      sortOrder: 0,
+      i18n: {
+        de: {
+          title: "Blitz • 60 Minuten",
+          description: "Sofortige Aufmerksamkeit im Top-Banner! Während die Konkurrenz Kaffee trinkt, kennt Sie schon jeder."
+        },
+        en: {
+          title: "Flash • 60 minutes",
+          description: "Instant spotlight in the top portal banner! While competitors sip coffee, everyone already sees you."
+        },
+        ru: {
+          title: "Молния • 60 минут",
+          description: "Мгновенный всплеск внимания в верхнем баннере! Пока конкуренты пьют кофе — о вас уже знают все."
+        }
+      }
+    },
+    {
+      id: "plan_start_24h",
+      title: "Козацький старт • 24 години",
+      description: "Нативна реклама прямо у стрічці акцій — читачі клікають швидше, ніж розбирають гарячі пиріжки!",
+      slot: "FEED_INLINE",
       durationValue: 24,
       durationUnit: "HOURS",
       priceUah: "490",
-      priceEur: "11",
-      priceUsd: "12",
+      priceEur: "11.00",
+      priceUsd: "12.00",
       priceBtc: "0.00013",
       isActive: true,
-      sortOrder: 1
+      sortOrder: 1,
+      i18n: {
+        de: {
+          title: "Starter-Boost • 24 Stunden",
+          description: "Native Anzeige direkt im Deal-Feed — Leser klicken schneller als heiße Semmeln weggehen!"
+        },
+        en: {
+          title: "Starter Boost • 24 hours",
+          description: "Native ad right inside the deal feed — readers tap faster than hot giveaways disappear!"
+        },
+        ru: {
+          title: "Козацкий старт • 24 часа",
+          description: "Нативная реклама прямо в ленте акций — читатели кликают быстрее, чем разбирают горячие пирожки!"
+        }
+      }
     },
     {
-      id: "plan_feed_1m",
-      title: "Банер у стрічці • 1 місяць",
-      description: "Постійна поява між акціями та промокодами протягом 30 днів.",
-      slot: "FEED_INLINE",
+      id: "plan_turbo_1m",
+      title: "Турбо-місяць • 1 місяць",
+      description: "Повний місяць у шапці порталу з логотипом YaHalyava, посиланням на ваш сайт та статистикою кліків.",
+      slot: "HEADER_BANNER",
       durationValue: 1,
       durationUnit: "MONTHS",
-      priceUah: "1900",
-      priceEur: "45",
-      priceUsd: "49",
-      priceBtc: "0.00052",
+      priceUah: "3900",
+      priceEur: "89.00",
+      priceUsd: "95.00",
+      priceBtc: "0.00105",
       isActive: true,
-      sortOrder: 2
+      sortOrder: 2,
+      i18n: {
+        de: {
+          title: "Turbo-Monat • 1 Monat",
+          description: "Ein voller Monat im Portal-Header mit YaHalyava-Branding, Website-Link und Klickstatistik."
+        },
+        en: {
+          title: "Turbo Month • 1 month",
+          description: "A full month in the top banner with YaHalyava visibility, website link, and click tracking."
+        },
+        ru: {
+          title: "Турбо-месяц • 1 месяц",
+          description: "Полный месяц в шапке портала с логотипом YaHalyava, ссылкой на ваш сайт и статистикой кликов."
+        }
+      }
+    },
+    {
+      id: "plan_vip_1y",
+      title: "Гетьманський VIP • 1 рік",
+      description: "Рік преміального розміщення на всіх сторінках акцій + пріоритетна підтримка від Yarovoy Studio.",
+      slot: "DETAIL_BOTTOM",
+      durationValue: 1,
+      durationUnit: "YEARS",
+      priceUah: "29900",
+      priceEur: "680.00",
+      priceUsd: "730.00",
+      priceBtc: "0.0080",
+      isActive: true,
+      sortOrder: 3,
+      i18n: {
+        de: {
+          title: "VIP-Jahr • 1 Jahr",
+          description: "Ein Jahr Premium-Platzierung auf allen Deal-Seiten plus Prioritäts-Support von Yarovoy Studio."
+        },
+        en: {
+          title: "VIP Annual • 1 year",
+          description: "A full year of premium placement on all deal pages plus priority support from Yarovoy Studio."
+        },
+        ru: {
+          title: "Гетьманский VIP • 1 год",
+          description: "Год премиального размещения на всех страницах акций + приоритетная поддержка от Yarovoy Studio."
+        }
+      }
     }
   ];
+
+  function getLocalizedPlan(plan, lang) {
+    if (!plan) return { title: "", description: "" };
+    const code = String(lang || "uk").toLowerCase().slice(0, 2);
+    if (code === "uk") return { title: plan.title || "", description: plan.description || "" };
+    if (plan.i18n && plan.i18n[code]) {
+      return {
+        title: plan.i18n[code].title || plan.title || "",
+        description: plan.i18n[code].description || plan.description || ""
+      };
+    }
+    const t = String(plan.title || "").toLowerCase();
+    const match = DEFAULT_PRICING_PLANS.find((d) =>
+      d.id === plan.id ||
+      (d.id === "plan_flash_60m" && (t.includes("блискавк") || t.includes("60 хвилин") || t.includes("60 min"))) ||
+      (d.id === "plan_start_24h" && (t.includes("козацький") || t.includes("24 годин") || t.includes("24h") || t.includes("верхній банер • 24"))) ||
+      (d.id === "plan_turbo_1m" && (t.includes("турбо") || t.includes("1 місяць") || t.includes("банер у стрічці • 1"))) ||
+      (d.id === "plan_vip_1y" && (t.includes("гетьман") || t.includes("vip") || t.includes("1 рік")))
+    );
+    if (match && match.i18n && match.i18n[code]) {
+      return match.i18n[code];
+    }
+    return { title: plan.title || "", description: plan.description || "" };
+  }
 
   const DEFAULT_SOCIAL_CHANNELS = [
     {
@@ -865,6 +973,7 @@
     getCategoryButtons,
     getSocialChannels,
     getPricingPlans,
+    getLocalizedPlan,
     getCustomHolidays,
     getAdConfig,
     saveAdConfig,

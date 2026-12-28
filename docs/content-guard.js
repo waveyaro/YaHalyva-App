@@ -58,7 +58,10 @@
       for (var i = 0; i < 12; i++) {
         if (i % 2 === 0) {
           var badge = document.createElement("img");
-          badge.src = "assets/yahalyava-badge-wm.png";
+          var p = (window.location && window.location.pathname) ? window.location.pathname : "";
+          badge.src = p.indexOf("/guides/") !== -1
+            ? "../assets/yahalyava-badge-wm.png"
+            : "assets/yahalyava-badge-wm.png";
           badge.alt = "";
           badge.setAttribute("aria-hidden", "true");
           grid.appendChild(badge);
@@ -104,15 +107,51 @@
     }, 2600);
   }
 
-  function flashBlur() {
+  function setBlur(on) {
     var root = document.documentElement;
-    if (root.className.indexOf("yh-guard-blur") === -1) {
-      root.className += " yh-guard-blur";
+    if (on) {
+      if (root.className.indexOf("yh-guard-blur") === -1) {
+        root.className = (root.className ? root.className + " " : "") + "yh-guard-blur";
+      }
+    } else {
+      root.className = root.className.replace(/\s*yh-guard-blur\b/g, "");
     }
+  }
+
+  function flashBlur() {
+    setBlur(true);
     if (blurTimer) clearTimeout(blurTimer);
     blurTimer = setTimeout(function () {
-      root.className = root.className.replace(/\s*yh-guard-blur\b/g, "");
+      if (!document.hidden) setBlur(false);
     }, 1200);
+  }
+
+  function onVisibilityChange() {
+    if (isAdmin()) {
+      setBlur(false);
+      return;
+    }
+    if (document.hidden) {
+      if (blurTimer) clearTimeout(blurTimer);
+      setBlur(true);
+    } else {
+      if (blurTimer) clearTimeout(blurTimer);
+      blurTimer = setTimeout(function () {
+        setBlur(false);
+      }, 280);
+    }
+  }
+
+  function onPageHide() {
+    if (!isAdmin()) {
+      if (blurTimer) clearTimeout(blurTimer);
+      setBlur(true);
+    }
+  }
+
+  function onPageShow() {
+    if (blurTimer) clearTimeout(blurTimer);
+    setBlur(false);
   }
 
   function applyState() {
@@ -274,6 +313,9 @@
   document.addEventListener("selectstart", onSelectStart, true);
   document.addEventListener("keydown", onKeyDown, true);
   document.addEventListener("keyup", onKeyUp, true);
+  document.addEventListener("visibilitychange", onVisibilityChange, true);
+  window.addEventListener("pagehide", onPageHide, true);
+  window.addEventListener("pageshow", onPageShow, true);
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", applyState);

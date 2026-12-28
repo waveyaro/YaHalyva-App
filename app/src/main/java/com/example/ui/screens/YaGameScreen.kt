@@ -14,12 +14,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -221,79 +224,107 @@ fun YaGameScreen(
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.5.dp, Color(0xFF7C3AED).copy(alpha = 0.45f)),
+                    border = BorderStroke(1.5.dp, Color(0xFFEA580C).copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f)
+                                .clickable { activeKindName = ActiveGameKind.KYIV_OFFLINE.name }
+                                .testTag("yagame_kyiv_thumb_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SportsEsports,
-                                contentDescription = null,
-                                tint = Color(0xFF7C3AED)
+                            Image(
+                                painter = painterResource(id = R.drawable.kyiv_adventure_thumb),
+                                contentDescription = YaGameLocalizedText.kyivTitle(language),
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.TopCenter,
+                                modifier = Modifier.fillMaxSize()
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(10.dp)
+                            ) {
                                 GamePill(
                                     text = YaGameLocalizedText.offlinePill(language),
-                                    bg = Color(0xFF10B981).copy(alpha = 0.16f),
-                                    fg = Color(0xFF059669)
+                                    bg = Color(0xFF10B981).copy(alpha = 0.92f),
+                                    fg = Color.White
                                 )
                                 GamePill(
                                     text = YaGameLocalizedText.freePill(language),
-                                    bg = MaterialTheme.colorScheme.surfaceVariant,
-                                    fg = MaterialTheme.colorScheme.onSurfaceVariant
+                                    bg = Color.White.copy(alpha = 0.92f),
+                                    fg = Color(0xFF1F2937)
                                 )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFFEA580C).copy(alpha = 0.95f),
+                                border = BorderStroke(2.dp, Color.White.copy(alpha = 0.9f)),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(12.dp)
+                                    .size(48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = YaGameLocalizedText.playNow(language),
+                                        tint = Color.White
+                                    )
+                                }
                             }
                         }
 
-                        Text(
-                            text = YaGameLocalizedText.kyivTag(language).uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF7C3AED)
-                        )
-                        Text(
-                            text = YaGameLocalizedText.kyivTitle(language),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = YaGameLocalizedText.kyivDesc(language),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = YaGameLocalizedText.kyivControls(language),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                text = YaGameLocalizedText.kyivTag(language).uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFEA580C)
                             )
-                        }
+                            Text(
+                                text = YaGameLocalizedText.kyivTitle(language),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = YaGameLocalizedText.kyivDesc(language),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = YaGameLocalizedText.kyivControls(language),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
 
-                        Button(
-                            onClick = { activeKindName = ActiveGameKind.KYIV_OFFLINE.name },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("yagame_play_kyiv_button")
-                        ) {
-                            Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
-                            Spacer(modifier = Modifier.padding(horizontal = 3.dp))
-                            Text(
-                                text = YaGameLocalizedText.playNow(language),
-                                fontWeight = FontWeight.Bold
-                            )
+                            Button(
+                                onClick = { activeKindName = ActiveGameKind.KYIV_OFFLINE.name },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("yagame_play_kyiv_button")
+                            ) {
+                                Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
+                                Spacer(modifier = Modifier.padding(horizontal = 3.dp))
+                                Text(
+                                    text = YaGameLocalizedText.playNow(language),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }

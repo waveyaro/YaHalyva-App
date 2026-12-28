@@ -17,7 +17,7 @@
       freePill: "Безкоштовно",
       partnerPill: "Каталог партнерів",
       kyivTitle: "Пригоди на дорогах Києва",
-      kyivTag: "Власна гра • Pixar Adventure",
+      kyivTag: "Власна гра • Pixar Adventure — Yarovoy Game Studio",
       kyivDesc: "Весела бродилка Києвом: обходь ями, лови каву та трамваї! 8 мов, 3 етапи, працює навіть без інтернету.",
       kyivPlay: "▶ Грати зараз",
       kyivControls: "ПК: A/D або стрілки, Space — стрибок, F — турбо. Смартфон: екранні кнопки.",
@@ -40,7 +40,7 @@
       freePill: "Gratis",
       partnerPill: "Partner-Katalog",
       kyivTitle: "Abenteuer auf Kiews Straßen",
-      kyivTag: "Eigenes Spiel • Pixar Adventure",
+      kyivTag: "Eigenes Spiel • Pixar Adventure — Yarovoy Game Studio",
       kyivDesc: "Witziges Jump’n’Run durch Kiew mit Kaffee, Straßenbahnen & 8 Sprachen. Läuft sogar offline!",
       kyivPlay: "▶ Jetzt spielen",
       kyivControls: "PC: A/D oder Pfeile, Space — Sprung, F — Turbo. Mobil: Touch-Tasten.",
@@ -63,7 +63,7 @@
       freePill: "Free",
       partnerPill: "Partner Catalog",
       kyivTitle: "Kyiv Road Adventures",
-      kyivTag: "Original Game • Pixar Adventure",
+      kyivTag: "Original Game • Pixar Adventure — Yarovoy Game Studio",
       kyivDesc: "A fun Kyiv runner dodging potholes, catching coffee & trams! 8 languages, 3 stages, works offline.",
       kyivPlay: "▶ Play Now",
       kyivControls: "PC: A/D or Arrows, Space — jump, F — turbo. Mobile: on-screen buttons.",
@@ -86,7 +86,7 @@
       freePill: "Бесплатно",
       partnerPill: "Каталог партнёров",
       kyivTitle: "Пригоди на дорогах Києва",
-      kyivTag: "Наша игра • Pixar Adventure",
+      kyivTag: "Наша игра • Pixar Adventure — Yarovoy Game Studio",
       kyivDesc: "Весёлая бродилка по Киеву: обходи ямы, лови кофе и трамваи! 8 языков, 3 этапа, работает даже без интернета.",
       kyivPlay: "▶ Играть сейчас",
       kyivControls: "ПК: A/D или стрелки, Space — прыжок, F — турбо. Телефон: экранные кнопки.",
@@ -196,39 +196,44 @@
 
         '<div class="yagame-cards-grid">' +
           '<article class="yagame-card is-featured">' +
-            '<div class="yagame-card-top">' +
-              '<span class="yagame-icon" aria-hidden="true">🎮</span>' +
-              '<div class="yagame-pills">' +
+            '<button type="button" class="yagame-thumb-wrap focusable" id="ygThumbPlayKyiv" aria-label="' + esc(t.kyivPlay + " — " + t.kyivTitle) + '">' +
+              '<img class="yagame-thumb-img" src="assets/kyiv-adventure-thumb.jpg?v=1" alt="' + esc(t.kyivTitle) + '" loading="lazy" />' +
+              '<div class="yagame-thumb-pills">' +
                 '<span class="yagame-pill is-ok">' + esc(t.offlinePill) + '</span>' +
-                '<span class="yagame-pill">' + esc(t.freePill) + '</span>' +
+                '<span class="yagame-pill is-light">' + esc(t.freePill) + '</span>' +
               '</div>' +
-            '</div>' +
-            '<div class="yagame-card-tag">' + esc(t.kyivTag) + '</div>' +
-            '<h3>' + esc(t.kyivTitle) + '</h3>' +
-            '<p>' + esc(t.kyivDesc) + '</p>' +
-            '<div class="yagame-controls-hint">' + esc(t.kyivControls) + '</div>' +
-            '<div class="yagame-card-actions">' +
-              '<button class="primary-btn focusable" id="ygPlayKyivBtn" type="button">' + esc(t.kyivPlay) + '</button>' +
-              '<a class="secondary-btn focusable" href="' + esc(kyivGameUrl(lang)) + '" target="_blank" rel="noopener noreferrer">' + esc(t.openTab) + '</a>' +
+              '<span class="yagame-thumb-play" aria-hidden="true">▶</span>' +
+            '</button>' +
+            '<div class="yagame-card-body">' +
+              '<div class="yagame-card-tag">' + esc(t.kyivTag) + '</div>' +
+              '<h3>' + esc(t.kyivTitle) + '</h3>' +
+              '<p>' + esc(t.kyivDesc) + '</p>' +
+              '<div class="yagame-controls-hint">' + esc(t.kyivControls) + '</div>' +
+              '<div class="yagame-card-actions">' +
+                '<button class="primary-btn focusable" id="ygPlayKyivBtn" type="button">' + esc(t.kyivPlay) + '</button>' +
+                '<a class="secondary-btn focusable" href="' + esc(kyivGameUrl(lang)) + '" target="_blank" rel="noopener noreferrer">' + esc(t.openTab) + '</a>' +
+              '</div>' +
             '</div>' +
           '</article>' +
 
           (showGz ? (
             '<article class="yagame-card is-partner">' +
-              '<div class="yagame-card-top">' +
-                '<span class="yagame-icon" aria-hidden="true">🕹️</span>' +
-                '<div class="yagame-pills">' +
-                  '<span class="yagame-pill is-partner">' + esc(t.partnerPill) + '</span>' +
-                  '<span class="yagame-pill">' + esc(t.freePill) + '</span>' +
+              '<div class="yagame-card-body">' +
+                '<div class="yagame-card-top">' +
+                  '<span class="yagame-icon" aria-hidden="true">🕹️</span>' +
+                  '<div class="yagame-pills">' +
+                    '<span class="yagame-pill is-partner">' + esc(t.partnerPill) + '</span>' +
+                    '<span class="yagame-pill">' + esc(t.freePill) + '</span>' +
+                  '</div>' +
                 '</div>' +
-              '</div>' +
-              '<div class="yagame-card-tag">Gamezop HTML5</div>' +
-              '<h3>' + esc(gzTitle) + '</h3>' +
-              '<p>' + esc(t.gzDesc) + '</p>' +
-              '<div class="yagame-controls-hint">' + esc(t.gzOpenNote) + '</div>' +
-              '<div class="yagame-card-actions">' +
-                '<button class="primary-btn focusable" id="ygPlayGzBtn" type="button">' + esc(t.gzPlay) + '</button>' +
-                '<a class="secondary-btn focusable" href="' + esc(gzUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(t.openTab) + '</a>' +
+                '<div class="yagame-card-tag is-partner-tag">Gamezop HTML5</div>' +
+                '<h3>' + esc(gzTitle) + '</h3>' +
+                '<p>' + esc(t.gzDesc) + '</p>' +
+                '<div class="yagame-controls-hint">' + esc(t.gzOpenNote) + '</div>' +
+                '<div class="yagame-card-actions">' +
+                  '<button class="primary-btn focusable" id="ygPlayGzBtn" type="button">' + esc(t.gzPlay) + '</button>' +
+                  '<a class="secondary-btn focusable" href="' + esc(gzUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(t.openTab) + '</a>' +
+                '</div>' +
               '</div>' +
             '</article>'
           ) : '') +
@@ -243,17 +248,19 @@
       };
     }
 
-    const playKyiv = container.querySelector("#ygPlayKyivBtn");
-    if (playKyiv) {
-      playKyiv.onclick = () => {
-        activeSession = {
-          kind: "kyiv",
-          url: kyivGameUrl(lang),
-          title: t.kyivTitle
-        };
-        renderPlayer(container, ctx);
+    const launchKyiv = () => {
+      activeSession = {
+        kind: "kyiv",
+        url: kyivGameUrl(lang),
+        title: t.kyivTitle
       };
-    }
+      renderPlayer(container, ctx);
+    };
+
+    const playKyiv = container.querySelector("#ygPlayKyivBtn");
+    if (playKyiv) playKyiv.onclick = launchKyiv;
+    const thumbKyiv = container.querySelector("#ygThumbPlayKyiv");
+    if (thumbKyiv) thumbKyiv.onclick = launchKyiv;
 
     const playGz = container.querySelector("#ygPlayGzBtn");
     if (playGz && showGz) {

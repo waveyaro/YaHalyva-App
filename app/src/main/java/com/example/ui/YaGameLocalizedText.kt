@@ -87,12 +87,12 @@ object YaGameLocalizedText {
 
     fun kyivTag(lang: PortalLanguage): String = PortalText.tr(
         lang,
-        uk = "Власна гра • Pixar Adventure",
-        de = "Eigenes Spiel • Pixar Adventure",
-        en = "Original Game • Pixar Adventure",
-        he = "משחק מקורי • Pixar Adventure",
-        fr = "Jeu original • Pixar Adventure",
-        ru = "Наша игра • Pixar Adventure"
+        uk = "Власна гра • Pixar Adventure — Yarovoy Game Studio",
+        de = "Eigenes Spiel • Pixar Adventure — Yarovoy Game Studio",
+        en = "Original Game • Pixar Adventure — Yarovoy Game Studio",
+        he = "משחק מקורי • Pixar Adventure — Yarovoy Game Studio",
+        fr = "Jeu original • Pixar Adventure — Yarovoy Game Studio",
+        ru = "Наша игра • Pixar Adventure — Yarovoy Game Studio"
     )
 
     fun kyivTitle(lang: PortalLanguage): String = PortalText.tr(

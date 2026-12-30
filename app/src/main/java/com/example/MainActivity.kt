@@ -365,6 +365,7 @@ fun YaHalyavaApp(
     val activeAds by viewModel.activeAds.collectAsStateWithLifecycle()
     val adFeedConfig by viewModel.adFeedConfig.collectAsStateWithLifecycle()
     val yaGameConfig by viewModel.yaGameConfig.collectAsStateWithLifecycle()
+    val facebookConfig by viewModel.facebookConfig.collectAsStateWithLifecycle()
     var isPlayingFullScreenGame by rememberSaveable { mutableStateOf(false) }
     val activePricingPlans by viewModel.activePricingPlans.collectAsStateWithLifecycle()
     val currentAdvertiser by viewModel.currentAdvertiser.collectAsStateWithLifecycle()
@@ -1652,6 +1653,8 @@ fun YaHalyavaApp(
                                 onSaveAdFeedConfig = viewModel::saveAdFeedConfig,
                                 yaGameConfig = yaGameConfig,
                                 onSaveYaGameConfig = viewModel::saveYaGameConfig,
+                                facebookConfig = facebookConfig,
+                                onSaveFacebookConfig = viewModel::saveFacebookConfig,
                                 yaTechCatalog = yaTechCatalog,
                                 yaTechSettings = yaTechSettings,
                                 isYaTechSyncing = isYaTechSyncing,

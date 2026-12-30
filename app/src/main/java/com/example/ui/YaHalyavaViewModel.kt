@@ -23,6 +23,7 @@ import com.example.data.model.AccountModerationHelper
 import com.example.data.model.ActiveHolidayState
 import com.example.data.model.AdCurrency
 import com.example.data.model.AdFeedConfig
+import com.example.data.model.FacebookAutopostConfig
 import com.example.data.model.YaGameConfig
 import com.example.data.model.AdOrderEntity
 import com.example.data.model.AdOrderStatus
@@ -205,6 +206,9 @@ class YaHalyavaViewModel(
 
     val yaGameConfig: StateFlow<YaGameConfig> = adminPrefs.yaGameConfig
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YaGameConfig())
+
+    val facebookConfig: StateFlow<FacebookAutopostConfig> = adminPrefs.facebookConfig
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FacebookAutopostConfig())
 
     private val _isPromoterSyncing = MutableStateFlow(false)
     val isPromoterSyncing: StateFlow<Boolean> = _isPromoterSyncing.asStateFlow()
@@ -1163,6 +1167,12 @@ class YaHalyavaViewModel(
     fun saveYaGameConfig(config: YaGameConfig) {
         viewModelScope.launch {
             adminPrefs.saveYaGameConfig(config.normalized())
+        }
+    }
+
+    fun saveFacebookConfig(config: FacebookAutopostConfig) {
+        viewModelScope.launch {
+            adminPrefs.saveFacebookConfig(config.normalized())
         }
     }
 

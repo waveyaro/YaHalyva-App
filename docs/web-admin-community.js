@@ -801,6 +801,9 @@
     const pubStatus = ui.getPublishStatus();
     const adCfg = st.getAdConfig ? st.getAdConfig() : { googleAdsEnabled: true, feedInterval: 3, mixMode: "ALTERNATE", maxGoogleInFeed: 4, webInFeedSlotId: "", webDetailSlotId: "", androidNativeUnitId: "" };
     const ygCfg = st.getYaGameConfig ? st.getYaGameConfig() : { gamezopEnabled: false, gamezopUrl: "", gamezopTitle: "" };
+    const fbApi = window.YaHalyavaFacebook;
+    const fbCfg = fbApi ? fbApi.getConfig() : { enabled: false, pageUrl: "", groupUrl: "", defaultHashtags: "#YaHalyava #ХаляваUA #Промокоди", includeDeals: true, includeAid: true, includeYaTech: true, includeYaGame: true };
+    const fbRssUrl = fbApi ? fbApi.RSS_FB_URL : "https://yahalyva.pp.ua/rss-facebook.xml";
     const hiddenCount = (ctx.state.hiddenDealKeys || []).length + (st.local.hiddenAds || []).length + (st.local.hiddenMenu || []).length + (st.local.hiddenGiveaways || []).length;
 
     panel.innerHTML = `
@@ -881,6 +884,50 @@
           <button class="secondary-btn" id="rssClearDraftsBtn" type="button">🗑️ Видалити чернетки RSS</button>
         </div>
         <div id="rssImportStatus" style="font-size:0.86em;color:var(--text-muted);"></div>
+      </div>
+
+      <div class="device-guide-box stack-sm" id="adminFacebookSection" style="border-color:rgba(24,119,242,0.4);">
+        <h3 style="margin:0;">📘 Facebook (Meta) — Автопостинг і прив'язана група</h3>
+        <p style="margin:0;font-size:0.84em;color:var(--text-muted);">
+          Meta дозволяє автопостинг лише на <strong>публічні Сторінки (Facebook Page)</strong>. Підключіть стрічку <code>rss-facebook.xml</code> у Make.com або Zapier — усі 4 розділи публікуватимуться автоматично, а у <strong>прив'язану Групу</strong> можна копіювати пост в один клік.
+        </p>
+        <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+          <button class="primary-btn" id="fbCopyRssBtn" type="button">📋 Копіювати RSS для Facebook</button>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="rss-facebook.xml" target="_blank" rel="noopener noreferrer">📡 Відкрити rss-facebook.xml</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.make.com/en" target="_blank" rel="noopener noreferrer">⚙ Make.com</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://zapier.com/apps/rss/integrations/facebook-pages" target="_blank" rel="noopener noreferrer">⚡ Zapier</a>
+        </div>
+        <div style="font-size:0.8em;color:var(--text-muted);background:var(--surface-alt);border:1px solid var(--outline);border-radius:10px;padding:8px 10px;line-height:1.45;">
+          <strong>Пам'ятка полів у Make / Zapier:</strong><br />
+          Feed URL: <code>${st.escapeHtml(fbRssUrl)}</code> • Message ← <code>description</code> • Link ← <code>link</code> • Photo ← <code>enclosure / media:content</code>
+        </div>
+        <label class="admin-check-line"><input type="checkbox" id="fbEnabledChk" ${fbCfg.enabled ? "checked" : ""} /> Показувати посилання Facebook відвідувачам у списку соцмереж</label>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="fbPageUrlInput">URL публічної Сторінки Facebook (HTTPS)</label>
+            <input id="fbPageUrlInput" type="url" value="${st.escapeHtml(fbCfg.pageUrl || "")}" placeholder="https://www.facebook.com/YaHalyava" />
+          </div>
+          <div class="form-field">
+            <label for="fbGroupUrlInput">URL прив'язаної Групи Facebook (HTTPS)</label>
+            <input id="fbGroupUrlInput" type="url" value="${st.escapeHtml(fbCfg.groupUrl || "")}" placeholder="https://www.facebook.com/groups/yahalyava" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="fbTagsInput">Додаткові хештеги за замовчуванням</label>
+          <input id="fbTagsInput" type="text" maxlength="180" value="${st.escapeHtml(fbCfg.defaultHashtags || "")}" placeholder="#YaHalyava #ХаляваUA #Промокоди" />
+        </div>
+        <div class="btn-row" style="flex-wrap:wrap;gap:12px;">
+          <label class="admin-check-line"><input type="checkbox" id="fbIncDealsChk" ${fbCfg.includeDeals !== false ? "checked" : ""} /> 🔥 Акції</label>
+          <label class="admin-check-line"><input type="checkbox" id="fbIncAidChk" ${fbCfg.includeAid !== false ? "checked" : ""} /> 🤝 Допомога</label>
+          <label class="admin-check-line"><input type="checkbox" id="fbIncYaTechChk" ${fbCfg.includeYaTech !== false ? "checked" : ""} /> ⚡ YaTech</label>
+          <label class="admin-check-line"><input type="checkbox" id="fbIncYaGameChk" ${fbCfg.includeYaGame !== false ? "checked" : ""} /> 🎮 YaGame</label>
+        </div>
+        <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+          <button class="primary-btn" id="fbSaveCfgBtn" type="button">Зберегти Facebook</button>
+          <button class="secondary-btn" id="fbSamplePostBtn" type="button">📘 Тестовий пост (YaGame)</button>
+          <button class="secondary-btn" id="fbOpenPageBtn" type="button">↗ Відкрити Сторінку</button>
+          <button class="secondary-btn" id="fbOpenGroupBtn" type="button">👥 Відкрити Групу</button>
+        </div>
       </div>
 
       <div class="device-guide-box stack-sm" id="adminGoogleAdsSection">
@@ -1373,6 +1420,78 @@
           navigator.clipboard.writeText(ownUrl).catch(() => {});
         }
         ctx.showToast("Скопійовано: " + ownUrl);
+      };
+    }
+
+    const fbCopyRssBtn = panel.querySelector("#fbCopyRssBtn");
+    if (fbCopyRssBtn) {
+      fbCopyRssBtn.onclick = () => {
+        if (window.YaHalyavaFacebook) {
+          window.YaHalyavaFacebook.copyPostText(fbRssUrl);
+        } else if (window.YaHalyavaGuard && typeof window.YaHalyavaGuard.copyPromo === "function") {
+          window.YaHalyavaGuard.copyPromo(fbRssUrl);
+        }
+        ctx.showToast("Скопійовано: " + fbRssUrl);
+      };
+    }
+
+    const fbSaveCfgBtn = panel.querySelector("#fbSaveCfgBtn");
+    if (fbSaveCfgBtn && fbApi) {
+      fbSaveCfgBtn.onclick = () => {
+        const pUrl = (panel.querySelector("#fbPageUrlInput").value || "").trim();
+        const gUrl = (panel.querySelector("#fbGroupUrlInput").value || "").trim();
+        if (pUrl && !fbApi.isValidFacebookUrl(pUrl)) {
+          ctx.showToast("URL Сторінки має починатися з https://facebook.com/...");
+          return;
+        }
+        if (gUrl && !fbApi.isValidFacebookUrl(gUrl)) {
+          ctx.showToast("URL Групи має починатися з https://facebook.com/groups/...");
+          return;
+        }
+        fbApi.saveConfig({
+          enabled: panel.querySelector("#fbEnabledChk").checked,
+          pageUrl: pUrl,
+          groupUrl: gUrl,
+          defaultHashtags: panel.querySelector("#fbTagsInput").value,
+          includeDeals: panel.querySelector("#fbIncDealsChk").checked,
+          includeAid: panel.querySelector("#fbIncAidChk").checked,
+          includeYaTech: panel.querySelector("#fbIncYaTechChk").checked,
+          includeYaGame: panel.querySelector("#fbIncYaGameChk").checked
+        });
+        ctx.render({ refreshUser: false, refreshAdmin: false });
+        ui.scheduleAutoPublish();
+        ctx.showToast("Налаштування Facebook збережено!");
+      };
+    }
+
+    const fbSamplePostBtn = panel.querySelector("#fbSamplePostBtn");
+    if (fbSamplePostBtn && fbApi) {
+      fbSamplePostBtn.onclick = () => {
+        fbApi.openPostModal(fbApi.buildYaGameItem(), ctx.showToast);
+      };
+    }
+
+    const fbOpenPageBtn = panel.querySelector("#fbOpenPageBtn");
+    if (fbOpenPageBtn) {
+      fbOpenPageBtn.onclick = () => {
+        const u = (panel.querySelector("#fbPageUrlInput").value || "").trim();
+        if (!u || !fbApi || !fbApi.isValidFacebookUrl(u)) {
+          ctx.showToast("Спочатку вставте валідне HTTPS-посилання Сторінки Facebook");
+          return;
+        }
+        window.open(u, "_blank", "noopener,noreferrer");
+      };
+    }
+
+    const fbOpenGroupBtn = panel.querySelector("#fbOpenGroupBtn");
+    if (fbOpenGroupBtn) {
+      fbOpenGroupBtn.onclick = () => {
+        const u = (panel.querySelector("#fbGroupUrlInput").value || "").trim();
+        if (!u || !fbApi || !fbApi.isValidFacebookUrl(u)) {
+          ctx.showToast("Спочатку вставте валідне HTTPS-посилання Групи Facebook");
+          return;
+        }
+        window.open(u, "_blank", "noopener,noreferrer");
       };
     }
 

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?xml-stylesheet type="text/xsl" href="rss.xsl"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
-    <title>YaHalyava — Акції, Промокоди та Халява UA / DE</title>
+    <title>YaHalyava — Акції, Промокоди, Допомога, YaTech і YaGame</title>
     <link>https://yahalyva.pp.ua/</link>
     <atom:link href="https://yahalyva.pp.ua/rss.xml" rel="self" type="application/rss+xml" />
-    <description>Свіжі акції, промокоди, розіграші та пробники від YaHalyava (лише перевірені посилання).</description>
+    <description>Свіжі акції, промокоди, гуманітарна допомога, новинки YaTech та ігри YaGame від YaHalyava (лише перевірені посилання).</description>
     <language>uk</language>
     <lastBuildDate>Mon, 21 Dec 2026 01:31:02 GMT</lastBuildDate>
     <item>
@@ -15,6 +15,8 @@
       <category>GUTSCHEINE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:58 GMT</pubDate>
       <description>Ваш стиль тут: ексклюзивні принти, патріотичні мотиви та індивідуальний друк без зайвих логотипів. • Партнер: YaHalyava Partner • Промокод: YARSTYLE • Термін: Постійна пропозиція • Перехід: https://yarprint.pp.ua/?lang=uk</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🏆 Козацький розіграш YaHalyava: Акція Монстролови АТБ «Вигравай iPhone DUO»</title>
@@ -23,6 +25,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:58 GMT</pubDate>
       <description>Акція Монстролови АТБ «Вигравай iPhone DUO» У період з 1 до 31 грудня 2026 року беріть участь в акції «Монстролови» — Шанси вищі, ніж знайти 50 грн у зимовій куртці! 🧥 • Партнер: АТБ • YaHalyava • Термін: Поки триває розіграш 🎁 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🍀 Шанс на халявний трофей: Призи від «Mastercard» за створення листівки</title>
@@ -31,6 +35,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:57 GMT</pubDate>
       <description>Коло Турботи Mastercard — вигравай подарунки за слова турботи! З 30 листопада 2026 року до 28 лютого 2027 року долу — YaHalyava вже схвалив цей трофей — лишилось забрати своє. 🎁 • Партнер: YaHalyava • Шара UA • Термін: Лови удачу сьогодні 🍀 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🏆 Козацький розіграш YaHalyava: Акція від Milka «Вигравайте подарунки для святкових кіновечорів»</title>
@@ -39,6 +45,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:56 GMT</pubDate>
       <description>Різдвяна акція Milka 2026 — вигравайте подарунки для святкових кіновечорів! У період з 14 до 23 грудня 2026 року бе — Шанси вищі, ніж знайти 50 грн у зимовій куртці! 🧥 • Партнер: YaHalyava • Шара UA • Термін: Лови удачу сьогодні 🍀 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🍀 Шанс на халявний трофей: Календар Різдвяних свят HiPP з подарунками</title>
@@ -47,6 +55,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:55 GMT</pubDate>
       <description>Календар Різдвяних свят HiPP У період з 1 по 24 грудня 2026 року відкривайте щодня новий день Різдвяного календаря — YaHalyava вже схвалив цей трофей — лишилось забрати своє. 🎁 • Партнер: YaHalyava • Шара UA • Термін: Поки триває розіграш 🎁 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🏆 Козацький розіграш YaHalyava: Акція Mastercard «Новорічний подарункомат»</title>
@@ -55,6 +65,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:54 GMT</pubDate>
       <description>Новорічний подарункомат від Mastercard — реєструйтеся та вигравайте подарунки! У період з 1 до 31 грудня 2026 року — Шанси вищі, ніж знайти 50 грн у зимовій куртці! 🧥 • Партнер: YaHalyava • Шара UA • Термін: Поки триває розіграш 🎁 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🔥 Свіжа шара від YaHalyava: Новорічна поштова резиденція: Отримайте особливий лист від cвятого Миколая</title>
@@ -63,6 +75,8 @@
       <category>GUTSCHEINE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:53 GMT</pubDate>
       <description>Новорічна поштова резиденція – Листи до святого Миколая! З 1 грудня 2026 року Укрпошта відкриває Різдвяну поштову р — Антикризовий удар по високих цінах з українським гумором! 💪 • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз ⚡ • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🎁 YaHalyava ловить удачу за хвіст: Розіграш Нова Пошта «Вигравай телевізор Vinga»</title>
@@ -71,6 +85,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:52 GMT</pubDate>
       <description>Акція Нова пошта: вигравайте 65-дюймовий телевізор Vinga! У період з 14 до 27 грудня 2026 року долучайтеся до розіг — Фортуна любить швидких — клікай, поки інші допивають ранкову каву! ☕ • Партнер: EVA • YaHalyava • Термін: Лови удачу сьогодні 🍀 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🏆 Козацький розіграш YaHalyava: Акція від Мій Київстар «Оце подарунки»</title>
@@ -79,6 +95,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:51 GMT</pubDate>
       <description>«Оце подарунки» від Мій Київстар — виберіть свій подарунок! З 14 до 31 грудня 2026 року беріть участь у розіграші в — Шанси вищі, ніж знайти 50 грн у зимовій куртці! 🧥 • Партнер: YaHalyava • Шара UA • Термін: Лови удачу сьогодні 🍀 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🏆 Козацький розіграш YaHalyava: Гра з призами «Новорічні три в ряд»</title>
@@ -87,6 +105,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:50 GMT</pubDate>
       <description>Гра «Новорічні три в ряд» — грай у гру та вигравай призи! У період з 14 грудня 2026 року до 10 січня 2027 року грай — Шанси вищі, ніж знайти 50 грн у зимовій куртці! 🧥 • Партнер: YaHalyava • Шара UA • Термін: Лови удачу сьогодні 🍀 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🎁 YaHalyava ловить удачу за хвіст: Адвент-календар від Logitech G та «Трибуна»</title>
@@ -95,6 +115,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:49 GMT</pubDate>
       <description>Адвент-календар — святковий заїзд від Logitech G! У період 5 по 29 грудня 2026 року правильно відповідайте на питан — Фортуна любить швидких — клікай, поки інші допивають ранкову каву! ☕ • Партнер: YaHalyava • Шара UA • Термін: Поки триває розіграш 🎁 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🏆 Козацький розіграш YaHalyava: Акція МакДональдз: Вигравай шапку «Один вдома»</title>
@@ -103,6 +125,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:48 GMT</pubDate>
       <description>Акція МакДональдз — вигравай шапку «Один вдома»! У період з 9 до 29 грудня 2026 року беріть участь в акції від МакД — Шанси вищі, ніж знайти 50 грн у зимовій куртці! 🧥 • Партнер: YaHalyava • Шара UA • Термін: Лови удачу сьогодні 🍀 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>🏆 Козацький розіграш YaHalyava: «Новорічна рулетка» з призами від Фокстрот</title>
@@ -111,6 +135,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 01:10:47 GMT</pubDate>
       <description>Новорічна рулетка від Фокстрот — крутіть колесо та вигравайте призи! У період з 10 по 31 грудня 2026 року крутіть к — Шанси вищі, ніж знайти 50 грн у зимовій куртці! 🧥 • Партнер: Фокстрот • YaHalyava • Термін: Поки триває розіграш 🎁 • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>На шару: Еспресо-набір + догляд «Аби сусід позаздрив!»</title>
@@ -119,6 +145,8 @@
       <category>GRATISPROBEN</category>
       <pubDate>Mon, 21 Dec 2026 00:40:56 GMT</pubDate>
       <description>Локальний партнер UA: безкоштовний тест-бокс із кавою та сироваткою поштою! • Партнер: Aroma &amp; Kozak UA • Промокод: SHARA2026 • Термін: Поки не розгребли • Перехід: https://salesdoubler.pro/</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Мега-розіграш: 5G-смартфон + навушники «Шумодав від порад»</title>
@@ -127,6 +155,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Виграй смартфон і топові навушники безкоштовно! • Партнер: TechClub Kozak • Термін: До 31.12.2026 • Перехід: https://www.google.com/search?q=gewinnspiel+technik+deutschland</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Produkttest: Новинки для дому без жодної копійки</title>
@@ -135,6 +165,8 @@
       <category>PRODUKTTESTS</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Тестуй гаджети безкоштовно — залишай товар собі за чесний відгук! • Партнер: KonsumTest DE • Промокод: TESTER100 • Термін: Набір до 20.12.2026 • Перехід: https://www.google.com/search?q=produkttest+deutschland</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>YarPrint &amp; YaHalyava: Стильний друк і бонуси на кожен день</title>
@@ -143,6 +175,8 @@
       <category>GUTSCHEINE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Автоматично синхронізована пропозиція — ексклюзивні принти, подарунки та промокод YARSTYLE. • Партнер: YarPrint Studio • Промокод: YARSTYLE • Термін: Оновлюється автоматично • Перехід: https://yarprint.pp.ua/?lang=uk</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Акція Монстролови АТБ «Вигравай iPhone DUO»</title>
@@ -151,6 +185,8 @@
       <category>GUTSCHEINE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Акція Монстролови АТБ «Вигравай iPhone DUO» У період з 1 до 31 грудня 2026 року беріть участь в акції «Монстролови» від АТБ, збирайте колекцію монстрів та вигравайте призи: сертифікати АТБ і головний приз — смартфон iPhone DUO!Акція проводиться на території України, крім тимчасово окупованих територій та районів проведення бойових дій. Призовий фонд акції: Нагороди за кількість зібраних ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Призи від «Mastercard» за створення листівки</title>
@@ -159,6 +195,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Коло Турботи Mastercard — вигравай подарунки за слова турботи! З 30 листопада 2026 року до 28 лютого 2027 року долучайтеся до кампанії «Коло Турботи» та вигравайте один із 65 подарунків щомісяця за слова турботи!Кампанія проводиться на всій території України, за винятком тимчасово окупованих територій та зони проведення бойових дій. Подарунковий фонд КампаніїХуді – 30 шт.Шопер – 60 ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Акція від Milka «Вигравайте подарунки для святкових кіновечорів»</title>
@@ -167,6 +205,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Різдвяна акція Milka 2026 — вигравайте подарунки для святкових кіновечорів! У період з 14 до 23 грудня 2026 року беріть участь у різдвяній акції від Milka та вигравайте подарунки для незабутніх святкових кіновечорів!Акція діє по всій території України, за винятком тимчасово окупованих територій та зони проведення бойових дій. Призовий фонд заохочень:Сертифікат Київстар ТБ (код для ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Календар Різдвяних свят HiPP з подарунками</title>
@@ -175,6 +215,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Календар Різдвяних свят HiPP У період з 1 по 24 грудня 2026 року відкривайте щодня новий день Різдвяного календаря HiPP, відповідайте на запитання вікторини та вигравайте подарунки від бренду!Акція діє на всій території України, крім тимчасово окупованих територій і районів, де ведуться бойові дії. Призовий фонд акції складається із 24 щоденних подарунків, а саме:24 набори ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Акція Mastercard «Новорічний подарункомат»</title>
@@ -183,6 +225,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Новорічний подарункомат від Mastercard — реєструйтеся та вигравайте подарунки! У період з 1 до 31 грудня 2026 року беріть участь в акції «Новорічний подарункомат» від Mastercard та отримуйте шанс виграти подарунки! Акція складається з трьох етапів:Перший етап: з «01» грудня по «10» грудня 2026;Другий етап: з «11» грудня по «20» грудня 2026;Третій етап: з «21» грудня по «31» ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Новорічна поштова резиденція: Отримайте особливий лист від cвятого Миколая</title>
@@ -191,6 +235,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Новорічна поштова резиденція – Листи до святого Миколая! З 1 грудня 2026 року Укрпошта відкриває Різдвяну поштову резиденцію із чарівною скринькою для листів до Святого Миколая! У цю святкову пору надішліть листа з малюночками Святому Миколаю — поділіться з ним своїми думками, бажаннями і мріями та надішліть до 25 грудня за адресою: вул. Хрещатик, 22, ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Розіграш Нова Пошта «Вигравай телевізор Vinga»</title>
@@ -199,6 +245,8 @@
       <category>GUTSCHEINE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Акція Нова пошта: вигравайте 65-дюймовий телевізор Vinga! У період з 14 до 27 грудня 2026 року долучайтеся до розіграшу від Нової Пошти та вигравайте 65-дюймовий телевізор Vinga. Головний приз: телевізор Vinga 65″ S65UHD25BWEB.Миттєві подарунки: промокоди партнерів на знижки (промокод на знижку в EVA та інші спеціальні пропозиції від партнерів за кожну участь у розіграші). Як долучитися ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Акція від Мій Київстар «Оце подарунки»</title>
@@ -207,6 +255,8 @@
       <category>GUTSCHEINE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>«Оце подарунки» від Мій Київстар — виберіть свій подарунок! З 14 до 31 грудня 2026 року беріть участь у розіграші від Мій Київстар, отримуйте гарантовані подарунки на вибір або вигравайте один із призів: зарядну станцію EcoFlow DELTA 3, супутниковий термінал Starlink або комплект книг Макса Кідрука «Нові Темні Віки»! Умови Акції:1. У застосунку Мій Київстар ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Гра з призами «Новорічні три в ряд»</title>
@@ -215,6 +265,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Гра «Новорічні три в ряд» — грай у гру та вигравай призи! У період з 14 грудня 2026 року до 10 січня 2027 року грайте в новорічну гру «Три в ряд» та вигравайте павербанк, плед-ковдру або термочашку! Призовий фонд заохочень:Павербанк POWERFLAT 10C, 10 000 мА·год — 1 шт.Плед-ковдра DAVOS, фліс, зі стрічкою — 5 шт.Термочашка PATAGONIA ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Адвент-календар від Logitech G та «Трибуна»</title>
@@ -223,6 +275,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Адвент-календар — святковий заїзд від Logitech G! У період 5 по 29 грудня 2026 року правильно відповідайте на питання адвент-календаря та беріть участь у розіграшах призів від Logitech G!Акція проводиться на території всієї України, за винятком тимчасово окупованих територій та районів проведення бойових дій. Призовий фонд заохочень:Щоденні призи: ігрові килимки, комп’ютерні мишки, брендований мерч та ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Акція МакДональдз: Вигравай шапку «Один вдома»</title>
@@ -231,6 +285,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Акція МакДональдз — вигравай шапку «Один вдома»! У період з 9 до 29 грудня 2026 року беріть участь в акції від МакДональдз та вигравайте брендовану шапку «Один вдома»! Загальний призовий фонд Акції становить 1500 брендованих шапок, які розігруються у три хвилі:Перша хвиля: 09.12.2026–15.12.2026 включно — 500 Призів;Друга хвиля: 16.12.2026–22.12.2026 включно — 500 Призів;Третя хвиля: 23.12.2026–29.12.2026 включно ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>«Новорічна рулетка» з призами від Фокстрот</title>
@@ -239,6 +295,8 @@
       <category>GUTSCHEINE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Новорічна рулетка від Фокстрот — крутіть колесо та вигравайте призи! У період з 10 по 31 грудня 2026 року крутіть колесо та вигравайте один із призів від «Фокстрот»: портативну акустику PROOVE, зарядну станцію MARSTEK, мультистайлер, кавомашину KRUPS або бонуси на карту.Акція проводиться на території всієї України, за винятком тимчасово окупованих територій та районів проведення бойових ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Акція Наша Ряба «Мультипіч Tefal зі знижкою -60%»</title>
@@ -247,6 +305,8 @@
       <category>GUTSCHEINE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Акція Наша Ряба: cвятковий подарунок — мультипіч зі знижкою -60%! У період з 8 грудня 2026 року до 4 січня 2027 року беріть участь в акції від Наша Ряба: купуйте улюблені продукти у магазинах-партнерах та отримуйте мультипіч Tefal Easy Fry Compact за суперціною!Акція діє у магазинах-учасниках мережі «М’ясомаркет», «Наша Ряба» та «Їжа Свіжа» на території України! ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Акція Pandora «Вигравай вішліст з омріяних прикрас Pandora»</title>
@@ -255,6 +315,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Акція Pandora — Розіграш Списку бажань! У період з 7 до 27 грудня 2026 року складайте вішліст з омріяних прикрас Pandora на суму до 30 000 грн та отримайте шанс виграти бажані прикраси в подарунок!Акція проводиться на території всієї України, за винятком тимчасово окупованих територій та районів проведення бойових дій. Фонд подарунків акції: набір з омріяних прикрас ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Акція АТБ «Вигравайте смартфони iPhone 18 Pro»</title>
@@ -263,6 +325,8 @@
       <category>GEWINNSPIELE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Акція АТБ «Новорічна пошта з карткою АТБ від Visa» У період з 7 грудня 2026 року до 3 січня 2027 року беріть участь в акції «Новорічна пошта» від АТБ і щотижня вигравайте призи — смартфони iPhone 18 Pro!Акція діє у всіх магазинах АТБ на території України, крім тимчасово окупованих територій та районів проведення бойових дій. Акція ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>Акція Uklon «Грай та винагороди від Uklon вигравай»</title>
@@ -271,6 +335,8 @@
       <category>GUTSCHEINE</category>
       <pubDate>Mon, 21 Dec 2026 00:23:13 GMT</pubDate>
       <description>Акція Uklon — Грай та винагороди від Uklon вигравай! У період з 9 грудня 2026 року до 9 січня 2027 року беріть участь в акції від Uklon: грайте в гру та вигравайте подарунки.Акція проводиться по всій території України, за винятком тимчасово окупованих територій та районів проведення бойових дій. Умови акції:1. Завантажте мобільний застосунок Uklon або оновіть ... • Партнер: YaHalyava • Шара UA • Термін: Актуально зараз • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
     </item>
     <item>
       <title>15 € Gutschein + 10% кешбек «На пампушки вистачить!»</title>
@@ -279,6 +345,138 @@
       <category>GUTSCHEINE</category>
       <pubDate>Sun, 20 Dec 2026 17:10:56 GMT</pubDate>
       <description>Локальний партнер DE: секретний промокод для онлайн-шопінгу в Німеччині! • Партнер: SparFuchs Berlin DE • Промокод: HALYAVA15 • Термін: До 30.12.2026 • Перехід: https://www.google.com/search?q=gutscheine+deutschland</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" type="image/png" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yahalyava-badge-wm.png" medium="image" type="image/png" />
+    </item>
+    <item>
+      <title>Централь охорони Ajax Hub 2 Plus</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_ajax_hub2</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:26 GMT</pubDate>
+      <description>Керує безпекою через Ethernet, Wi-Fi та дві SIM-карти LTE. • Партнер: Ajax • Ціна: 13 999 ₴ • Термін: В наявності • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_alarm.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_alarm.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>IP-камера Hikvision 4 МП AcuSense (PoE)</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_hik_ip4mp</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:25 GMT</pubDate>
+      <description>Розпізнає людей і авто, нічне підсвічування до 40 м. • Партнер: Hikvision • Ціна: 4 250 ₴ • Термін: В наявності • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_video.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_video.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Гібридний інвертор Deye 6 кВт (48V)</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_deye_6kw</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:24 GMT</pubDate>
+      <description>2 MPPT-трекери, робота з LiFePO4, Wi-Fi моніторинг. • Партнер: Deye • Ціна: 49 900 ₴ • Термін: В наявності • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Зарядна станція EcoFlow DELTA 2 (1024 Вт·год)</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_ecoflow_d2</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:23 GMT</pubDate>
+      <description>1800 Вт, LiFePO4, зарядка 0–80% за 50 хвилин. • Партнер: EcoFlow • Ціна: 34 999 ₴ • Термін: В наявності • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Роутер MikroTik hAP ax² (Wi-Fi 6)</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_mikrotik_hapax2</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:22 GMT</pubDate>
+      <description>Wi-Fi 6, 5×Gigabit LAN, PoE In/Out, RouterOS v7. • Партнер: MikroTik • Ціна: 4 299 ₴ • Термін: В наявності • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_network.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_network.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Вуличний датчик руху Ajax MotionCam Outdoor</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_ajax_motioncam</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:21 GMT</pubDate>
+      <description>Робить фото тривоги й не реагує на сусідського кота. • Партнер: Ajax • Ціна: 7 499 ₴ • Термін: В наявності • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_alarm.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_alarm.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Мережевий відеореєстратор Dahua 8-канальний</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_dahua_nvr8</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:20 GMT</pubDate>
+      <description>Підтримка камер до 8 МП, Smart H.265+, HDMI/VGA. • Партнер: Dahua • Ціна: 5 890 ₴ • Термін: В наявності • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_video.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_video.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Поворотна Wi-Fi камера Ezviz H8c (2K)</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_ezviz_h8c</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:19 GMT</pubDate>
+      <description>Огляд 360°, автостеження та кольорове нічне бачення. • Партнер: Ezviz • Ціна: 2 499 ₴ • Термін: В наявності • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_video.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_video.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Кімнатна Wi-Fi камера IMOU Ranger 2 (4 МП)</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_imou_ranger2</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:18 GMT</pubDate>
+      <description>Двосторонній звук, режим приватності, сирена. • Партнер: IMOU • Ціна: 1 599 ₴ • Термін: В наявності • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_video.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_video.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Акумулятор LiFePO4 Dyness 2.4 кВт·год (48V)</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_dyness_b4850</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:17 GMT</pubDate>
+      <description>Понад 6000 циклів, вбудована BMS, модульність. • Партнер: Dyness • Ціна: 24 500 ₴ • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Контролер заряду Victron SmartSolar 100/30</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_victron_mppt</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:16 GMT</pubDate>
+      <description>Надточний MPPT, Bluetooth, європейська якість. • Партнер: Victron Energy • Ціна: 8 200 ₴ • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Сонячна панель Aiko Solar 455 Вт (N-Type)</title>
+      <link>https://yahalyva.pp.ua/#yatech</link>
+      <guid isPermaLink="false">yatech_yt_aiko_455</guid>
+      <category>YATECH</category>
+      <pubDate>Wed, 23 Dec 2026 18:10:15 GMT</pubDate>
+      <description>ККД понад 22%, технологія ABC, висока надійність. • Партнер: Aiko Solar • Ціна: 4 950 ₴ • Посилання на перевірці адміністратором — перехід відкриється після перевірки на yahalyva.pp.ua.</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/yatech_energy.jpg" medium="image" type="image/jpeg" />
+    </item>
+    <item>
+      <title>Пригоди на дорогах Києва — YaGame • Передохни!</title>
+      <link>https://yahalyva.pp.ua/games/kyiv-adventure.html</link>
+      <guid isPermaLink="false">yagame_kyiv_adventure_v1</guid>
+      <category>YAGAME</category>
+      <pubDate>Mon, 21 Dec 2026 01:31:02 GMT</pubDate>
+      <description>Власна гра • Pixar Adventure від Yarovoy Game Studio! Грайте безкоштовно прямо на сайті або офлайн у додатку YaHalyava. • Партнер: Yarovoy Game Studio • Термін: Безкоштовно • 24/7 • Перехід: https://yahalyva.pp.ua/games/kyiv-adventure.html</description>
+      <enclosure url="https://yahalyva.pp.ua/assets/kyiv-adventure-thumb.jpg" type="image/jpeg" length="0" />
+      <media:content url="https://yahalyva.pp.ua/assets/kyiv-adventure-thumb.jpg" medium="image" type="image/jpeg" />
     </item>
   </channel>
 </rss>

@@ -129,8 +129,12 @@ import com.example.ui.components.AdminFeedbackReviewTab
 import com.example.ui.components.CustomIconOrEmoji
 import com.example.ui.components.AdminQuickToolsCard
 import com.example.ui.components.AdminRssToolsCard
+import com.example.data.model.FacebookAutopostConfig
 import com.example.data.model.YaGameConfig
+import com.example.ui.FacebookPostFormatter
+import com.example.ui.components.AdminFacebookCard
 import com.example.ui.components.AdminGamezopCard
+import com.example.ui.components.FacebookPostDraftDialog
 import com.example.ui.components.GoogleAdSettingsCard
 import com.example.ui.components.YaHalyavaLogo
 import com.example.ui.components.YarovoyStudioFooter
@@ -251,6 +255,8 @@ fun AdminDashboardScreen(
     onSaveAdFeedConfig: (AdFeedConfig) -> Unit = {},
     yaGameConfig: YaGameConfig = YaGameConfig(),
     onSaveYaGameConfig: (YaGameConfig) -> Unit = {},
+    facebookConfig: FacebookAutopostConfig = FacebookAutopostConfig(),
+    onSaveFacebookConfig: (FacebookAutopostConfig) -> Unit = {},
     yaTechCatalog: YaTechCatalogSnapshot = YaTechCatalogSnapshot(),
     yaTechSettings: YaTechSettings = YaTechSettings(),
     isYaTechSyncing: Boolean = false,
@@ -273,6 +279,7 @@ fun AdminDashboardScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingDeal by remember { mutableStateOf<DealEntity?>(null) }
     var showDealDialog by remember { mutableStateOf(false) }
+    var fbDraftDeal by remember { mutableStateOf<DealEntity?>(null) }
 
     var editingAd by remember { mutableStateOf<AdPlacementEntity?>(null) }
     var showAdDialog by remember { mutableStateOf(false) }
@@ -746,7 +753,8 @@ fun AdminDashboardScreen(
                                     editingDeal = deal
                                     showDealDialog = true
                                 },
-                                onDelete = { deletingDeal = deal }
+                                onDelete = { deletingDeal = deal },
+                                onCreateFacebookPost = { fbDraftDeal = deal }
                             )
                         }
 
@@ -1249,6 +1257,15 @@ fun AdminDashboardScreen(
                                 existingDeals = deals,
                                 onSaveDeal = onSaveDeal,
                                 onDeleteDeal = onDeleteDeal,
+                                onShowMessage = onShowMessage
+                            )
+                        }
+
+                        item(key = "admin_facebook_card") {
+                            AdminFacebookCard(
+                                config = facebookConfig,
+                                language = language,
+                                onSaveConfig = onSaveFacebookConfig,
                                 onShowMessage = onShowMessage
                             )
                         }
@@ -1967,6 +1984,16 @@ fun AdminDashboardScreen(
         }
     }
 
+    fbDraftDeal?.let { dealForFb ->
+        FacebookPostDraftDialog(
+            draft = FacebookPostFormatter.fromDeal(dealForFb),
+            config = facebookConfig,
+            language = language,
+            onShowMessage = onShowMessage,
+            onDismiss = { fbDraftDeal = null }
+        )
+    }
+
     if (showDealDialog) {
         AdminDealEditorDialog(
             initialDeal = editingDeal,
@@ -2433,7 +2460,8 @@ internal fun AdminDealRow(
     onToggleLinkApproval: () -> Unit,
     onRevertLink: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onCreateFacebookPost: () -> Unit = {}
 ) {
     val category = DealCategory.fromName(deal.category)
     val hasBackupLink = deal.previousTargetUrl.isNotBlank() &&
@@ -2552,6 +2580,25 @@ internal fun AdminDealRow(
                         } else {
                             PortalText.tr(language, "Схвалити посилання", "Link freigeben", "Approve link", "אשר קישור", "Valider", "Одобрить ссылку")
                         },
+                        maxLines = 1
+                    )
+                }
+                OutlinedButton(
+                    onClick = onCreateFacebookPost,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("fb_post_deal_${deal.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = null,
+                        tint = Color(0xFF1877F2),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = PortalText.tr(language, "Пост FB", "FB-Post", "FB Post", "פוסט FB", "Post FB", "Пост FB"),
                         maxLines = 1
                     )
                 }

@@ -13,7 +13,8 @@ const URL_LIST = [
   `https://${HOST}/data-policy.html`,
   `https://${HOST}/privacy.html`,
   `https://${HOST}/copyright.html`,
-  `https://${HOST}/rss.xml`
+  `https://${HOST}/rss.xml`,
+  `https://${HOST}/rss-facebook.xml`
 ];
 
 async function main() {

@@ -18,6 +18,7 @@ import com.example.data.model.AdMixMode
 import com.example.data.model.HOLIDAY_MODE_AUTO
 import com.example.data.model.PortalLanguage
 import com.example.data.model.ThemeMode
+import com.example.data.model.FacebookAutopostConfig
 import com.example.data.model.YaGameConfig
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -81,6 +82,14 @@ class AdminPreferencesRepository(private val context: Context) {
         val GAMEZOP_ENABLED = booleanPreferencesKey("yagame_gamezop_enabled")
         val GAMEZOP_URL = stringPreferencesKey("yagame_gamezop_url")
         val GAMEZOP_TITLE = stringPreferencesKey("yagame_gamezop_title")
+        val FB_ENABLED = booleanPreferencesKey("fb_autopost_enabled")
+        val FB_PAGE_URL = stringPreferencesKey("fb_page_url")
+        val FB_GROUP_URL = stringPreferencesKey("fb_group_url")
+        val FB_HASHTAGS = stringPreferencesKey("fb_default_hashtags")
+        val FB_INC_DEALS = booleanPreferencesKey("fb_inc_deals")
+        val FB_INC_AID = booleanPreferencesKey("fb_inc_aid")
+        val FB_INC_YATECH = booleanPreferencesKey("fb_inc_yatech")
+        val FB_INC_YAGAME = booleanPreferencesKey("fb_inc_yagame")
     }
 
     companion object {
@@ -239,6 +248,33 @@ class AdminPreferencesRepository(private val context: Context) {
             prefs[Keys.GAMEZOP_ENABLED] = clean.gamezopEnabled
             prefs[Keys.GAMEZOP_URL] = clean.gamezopUrl
             prefs[Keys.GAMEZOP_TITLE] = clean.gamezopTitle
+        }
+    }
+
+    val facebookConfig: Flow<FacebookAutopostConfig> = context.adminDataStore.data.map { prefs ->
+        FacebookAutopostConfig(
+            enabled = prefs[Keys.FB_ENABLED] ?: false,
+            pageUrl = prefs[Keys.FB_PAGE_URL].orEmpty(),
+            groupUrl = prefs[Keys.FB_GROUP_URL].orEmpty(),
+            defaultHashtags = prefs[Keys.FB_HASHTAGS] ?: FacebookAutopostConfig.DEFAULT_FACEBOOK_HASHTAGS,
+            includeDeals = prefs[Keys.FB_INC_DEALS] ?: true,
+            includeAid = prefs[Keys.FB_INC_AID] ?: true,
+            includeYaTech = prefs[Keys.FB_INC_YATECH] ?: true,
+            includeYaGame = prefs[Keys.FB_INC_YAGAME] ?: true
+        ).normalized()
+    }
+
+    suspend fun saveFacebookConfig(config: FacebookAutopostConfig) {
+        val clean = config.normalized()
+        context.adminDataStore.edit { prefs ->
+            prefs[Keys.FB_ENABLED] = clean.enabled
+            prefs[Keys.FB_PAGE_URL] = clean.pageUrl
+            prefs[Keys.FB_GROUP_URL] = clean.groupUrl
+            prefs[Keys.FB_HASHTAGS] = clean.defaultHashtags
+            prefs[Keys.FB_INC_DEALS] = clean.includeDeals
+            prefs[Keys.FB_INC_AID] = clean.includeAid
+            prefs[Keys.FB_INC_YATECH] = clean.includeYaTech
+            prefs[Keys.FB_INC_YAGAME] = clean.includeYaGame
         }
     }
 

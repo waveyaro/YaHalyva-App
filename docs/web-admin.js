@@ -478,6 +478,7 @@
             </div>
             <div class="admin-row-actions">
               <button class="secondary-btn" data-d-view="${st.escapeHtml(d.syncKey)}" type="button">Переглянути</button>
+              <button class="secondary-btn" data-d-fb="${st.escapeHtml(d.syncKey)}" type="button" title="Сформувати пост для Facebook">📘 Пост FB</button>
               <button class="secondary-btn" data-d-link-tog="${st.escapeHtml(d.syncKey)}" type="button">${linkOk ? "🔒 Закрити" : "✓ Схвалити"}</button>
               ${hasBackup ? `<button class="secondary-btn" data-d-link-rev="${st.escapeHtml(d.syncKey)}" type="button">↩ Повернути</button>` : ""}
               <button class="admin-toggle-btn ${pub ? "is-on" : ""}" data-d-tog="${st.escapeHtml(d.syncKey)}" type="button">${pub ? "Увімк." : "Вимк."}</button>
@@ -531,6 +532,16 @@
     const find = (k) => allDeals.find((d) => d.syncKey === k);
     panel.querySelectorAll("[data-d-view]").forEach((el) => {
       el.onclick = () => { const d = find(el.dataset.dView); if (d) ctx.openDealModal(d); };
+    });
+    panel.querySelectorAll("[data-d-fb]").forEach((el) => {
+      el.onclick = () => {
+        const d = find(el.dataset.dFb);
+        if (d && window.YaHalyavaFacebook) {
+          window.YaHalyavaFacebook.openPostModal(window.YaHalyavaFacebook.dealToItem(d), ctx.showToast);
+        } else {
+          ctx.showToast("Модуль Facebook ще завантажується");
+        }
+      };
     });
     const promoteDealPatch = (key, patch) => {
       const d = find(key);

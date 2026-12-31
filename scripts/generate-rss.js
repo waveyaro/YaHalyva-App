@@ -71,11 +71,47 @@ function resolveCoverUrl(raw, section) {
   return FALLBACK_COVERS[section] || FALLBACK_COVERS.DEALS;
 }
 
+const YATECH_FB_COVERS = {
+  special: SITE_URL + "/assets/yatech_energy.jpg",
+  energy: SITE_URL + "/assets/yatech_energy.jpg",
+  video: SITE_URL + "/assets/yatech_video.jpg",
+  alarm: SITE_URL + "/assets/yatech_alarm.jpg",
+  access: SITE_URL + "/assets/yatech_access.jpg",
+  network: SITE_URL + "/assets/yatech_network.jpg",
+  fire: SITE_URL + "/assets/yatech_alarm.jpg",
+  mounting: SITE_URL + "/assets/yatech_network.jpg",
+  tools: SITE_URL + "/assets/yatech_energy.jpg",
+  thermal: SITE_URL + "/assets/yatech_video.jpg",
+  equipment: SITE_URL + "/assets/yatech_alarm.jpg",
+  audio: SITE_URL + "/assets/yatech_access.jpg",
+  software: SITE_URL + "/assets/yatech_network.jpg",
+  home: SITE_URL + "/assets/yatech_energy.jpg"
+};
+
 function guessMimeType(url) {
   const lower = String(url || "").toLowerCase().split("?")[0];
   if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".gif")) return "image/gif";
   if (lower.endsWith(".webp")) return "image/webp";
   return "image/jpeg";
+}
+
+function isFacebookSafeImageUrl(url) {
+  const clean = safeHttpUrl(url);
+  if (!clean || !/^https:\/\//i.test(clean)) return false;
+  const pathname = clean.toLowerCase().split("?")[0].split("#")[0];
+  return /\.(jpe?g|png|gif)$/.test(pathname);
+}
+
+function resolveFacebookCoverUrl(item) {
+  if (isFacebookSafeImageUrl(item && item.imageUrl)) {
+    return item.imageUrl;
+  }
+  if (item && item.section === "YATECH") {
+    const cat = String(item.categoryId || "").toLowerCase();
+    return YATECH_FB_COVERS[cat] || SITE_URL + "/assets/yatech_energy.jpg";
+  }
+  return FALLBACK_COVERS[item && item.section] || FALLBACK_COVERS.DEALS;
 }
 
 function readJson(filePath) {
@@ -217,6 +253,7 @@ function normalizeYaTech(yaData, fallbackTs) {
     const link = approvedUrl || (SITE_URL + "/#yatech");
     return {
       section: "YATECH",
+      categoryId: String(p.categoryId || "").toLowerCase(),
       rawCategory: "YATECH",
       guid: "yatech_" + String(p.id || p.sku || idx),
       title: String(p.title).trim(),
@@ -311,7 +348,8 @@ function renderFacebookRss(allItems, updatedAt) {
   const itemsXml = sorted.map((item) => {
     const fbTitle = sectionBadge(item.section) + " — " + item.title;
     const fbMessage = formatFacebookText(item);
-    const mime = guessMimeType(item.imageUrl);
+    const fbImageUrl = resolveFacebookCoverUrl(item);
+    const mime = guessMimeType(fbImageUrl);
     return [
       "    <item>",
       "      <title>" + escapeXml(fbTitle) + "</title>",
@@ -320,8 +358,8 @@ function renderFacebookRss(allItems, updatedAt) {
       "      <category>" + escapeXml(item.section) + "</category>",
       "      <pubDate>" + escapeXml(item.pubDate) + "</pubDate>",
       "      <description>" + escapeXml(fbMessage) + "</description>",
-      "      <enclosure url=\"" + escapeXml(item.imageUrl) + "\" type=\"" + mime + "\" length=\"0\" />",
-      "      <media:content url=\"" + escapeXml(item.imageUrl) + "\" medium=\"image\" type=\"" + mime + "\" />",
+      "      <enclosure url=\"" + escapeXml(fbImageUrl) + "\" type=\"" + mime + "\" length=\"0\" />",
+      "      <media:content url=\"" + escapeXml(fbImageUrl) + "\" medium=\"image\" type=\"" + mime + "\" />",
       "    </item>"
     ].join("\n");
   }).join("\n");

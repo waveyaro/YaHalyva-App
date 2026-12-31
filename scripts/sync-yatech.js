@@ -145,7 +145,7 @@ async function downloadProductImage(rawUrl, productId) {
       signal: ctrl.signal,
       headers: {
         "User-Agent": USER_AGENT,
-        Accept: "image/webp,image/avif,image/apng,image/*,*/*;q=0.8"
+        Accept: "image/jpeg,image/png;q=0.9,image/webp;q=0.5,*/*;q=0.2"
       }
     });
     if (!res.ok) return "";

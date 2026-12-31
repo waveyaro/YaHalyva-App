@@ -1062,9 +1062,9 @@
         </div>
         <h3 class="deal-title" style="margin:6px 0 4px;">${esc(locProd.title)}</h3>
         <p class="deal-summary" style="margin:0 0 8px;">${esc(locProd.summary || getAvailFun(av, lang))}</p>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;">
-          <strong style="font-size:1.06em;color:var(--primary,#FF5722);">${esc(formatPrice(product.priceUah, lang))}</strong>
-          <span style="font-size:0.8em;font-weight:700;color:#00897B;">${specsCount > 0 ? tr(lang, `Хар-ки (${specsCount}) →`, `Specs (${specsCount}) →`, `Specs (${specsCount}) →`, `Хар-ки (${specsCount}) →`) : tr(lang, "Детальніше →", "Details →", "Details →", "Подробнее →")}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:6px;flex-wrap:wrap;">
+          <strong style="font-size:1.06em;line-height:1.2;color:var(--primary,#FF5722);white-space:nowrap;">${esc(formatPrice(product.priceUah, lang))}</strong>
+          <span style="font-size:0.8em;font-weight:700;color:#00897B;white-space:nowrap;">${specsCount > 0 ? tr(lang, `Хар-ки (${specsCount}) →`, `Specs (${specsCount}) →`, `Specs (${specsCount}) →`, `Хар-ки (${specsCount}) →`) : tr(lang, "Детальніше →", "Details →", "Details →", "Подробнее →")}</span>
         </div>
       </div>
     `;

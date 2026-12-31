@@ -1050,6 +1050,38 @@ html[data-theme="dark"] .tool-alerts {
   flex: 1;
 }
 
+.deal-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.deal-brand-row {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.deal-title {
+  margin: 4px 0 2px;
+  font-size: 1.02em;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.deal-summary {
+  margin: 0 0 8px;
+  font-size: 0.87em;
+  line-height: 1.42;
+  color: var(--text-muted);
+  flex: 1;
+  overflow-wrap: break-word;
+}
+
 .card-footer {
   display: flex;
   align-items: center;

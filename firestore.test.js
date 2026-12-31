@@ -895,3 +895,270 @@ test("Security Center: public zero-PII config get, append-only visitor_logs, imm
   await assertSucceeds(adminDb.collection("manual_bans").doc(hashId).delete());
 });
 
+test("Growth & YaTech Affiliate Program: admin-only 0-100% rates and sales ledger, owner read-only balances, retention streak, and deal voting", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const nowMs = Date.now() - 2000;
+  const nowTs = new Date(nowMs);
+
+  // Global affiliate_config: public get, admin-only write, percent bounded 0..100
+  await assertFails(
+    aliceDb.collection("affiliate_config").doc("global").set({
+      enabled: true,
+      defaultPercent: 50,
+      attributionDays: 30,
+    })
+  );
+  await assertFails(
+    adminDb.collection("affiliate_config").doc("global").set({
+      enabled: true,
+      defaultPercent: 105,
+      attributionDays: 30,
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("affiliate_config").doc("global").set({
+      enabled: true,
+      defaultPercent: 5,
+      attributionDays: 30,
+      payoutNote: "Виплати погоджуються з адміном YaTech",
+      updatedAtMillis: nowMs,
+      updatedAt: nowTs,
+    })
+  );
+  await assertSucceeds(unauthDb.collection("affiliate_config").doc("global").get());
+
+  // Partner self-enrollment: cannot spoof customPercent or balances
+  await assertFails(
+    aliceDb.collection("affiliate_partners").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      refCode: "YH-ALICE1",
+      partnerEnabled: true,
+      customPercent: 100,
+      clicksCount: 0,
+      ordersCount: 0,
+      pendingUah: 0,
+      approvedUah: 0,
+      paidOutUah: 0,
+      totalEarnedUah: 0,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("affiliate_partners").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      refCode: "YH-ALICE1",
+      partnerEnabled: true,
+      clicksCount: 0,
+      ordersCount: 0,
+      pendingUah: 0,
+      approvedUah: 5000,
+      paidOutUah: 0,
+      totalEarnedUah: 5000,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("affiliate_partners").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      refCode: "YH-ALICE1",
+      partnerEnabled: true,
+      displayName: "Alice Partner",
+      email: "alice@example.com",
+      clicksCount: 0,
+      ordersCount: 0,
+      pendingUah: 0,
+      approvedUah: 0,
+      paidOutUah: 0,
+      totalEarnedUah: 0,
+      createdAtMillis: nowMs,
+      updatedAtMillis: nowMs,
+      updatedAt: nowTs,
+    })
+  );
+  // Owner can update payoutContact, cannot tamper with rates or money
+  await assertSucceeds(
+    aliceDb.collection("affiliate_partners").doc(ALICE_UID).update({
+      payoutContact: "@alice_tg",
+      updatedAtMillis: nowMs + 100,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("affiliate_partners").doc(ALICE_UID).update({
+      customPercent: 90,
+      updatedAtMillis: nowMs + 200,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("affiliate_partners").doc(ALICE_UID).update({
+      approvedUah: 9999,
+      updatedAtMillis: nowMs + 200,
+    })
+  );
+  await assertFails(bobDb.collection("affiliate_partners").doc(ALICE_UID).get());
+
+  // Admin can assign any custom rate 0..100 (e.g. 12.5 or 100 or 0) and update balances
+  await assertSucceeds(
+    adminDb.collection("affiliate_partners").doc(ALICE_UID).update({
+      useCustomPercent: true,
+      customPercent: 12.5,
+      ordersCount: 1,
+      approvedUah: 4375,
+      totalEarnedUah: 4375,
+      updatedAtMillis: nowMs + 300,
+    })
+  );
+  await assertFails(
+    adminDb.collection("affiliate_partners").doc(ALICE_UID).update({
+      customPercent: -1,
+      updatedAtMillis: nowMs + 400,
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("affiliate_partners").doc(ALICE_UID).update({
+      customPercent: 100,
+      updatedAtMillis: nowMs + 450,
+    })
+  );
+
+  // Zero-PII ref_codes lookup + append-only guest clicks
+  await assertSucceeds(
+    aliceDb.collection("ref_codes").doc("YH-ALICE1").set({
+      refCode: "YH-ALICE1",
+      partnerUid: ALICE_UID,
+      active: true,
+      createdAtMillis: nowMs,
+      createdAt: nowTs,
+    })
+  );
+  await assertSucceeds(unauthDb.collection("ref_codes").doc("YH-ALICE1").get());
+  await assertSucceeds(
+    unauthDb.collection("affiliate_clicks").doc("clk_1").set({
+      clickId: "clk_1",
+      refCode: "YH-ALICE1",
+      platform: "WEB",
+      scope: "YATECH_PRODUCT",
+      itemRef: "yt_ecoflow_d2",
+      createdAtMillis: nowMs,
+      createdAt: nowTs,
+    })
+  );
+  await assertFails(unauthDb.collection("affiliate_clicks").get());
+  await assertSucceeds(adminDb.collection("affiliate_clicks").get());
+
+  // affiliate_sales: owner reads own only; admin writes & updates status
+  await assertFails(
+    aliceDb.collection("affiliate_sales").doc("sale_fake").set({
+      saleId: "sale_fake",
+      partnerUid: ALICE_UID,
+      refCode: "YH-ALICE1",
+      itemTitle: "EcoFlow DELTA 2",
+      orderAmountUah: 35000,
+      commissionPercent: 100,
+      commissionAmountUah: 35000,
+      status: "APPROVED",
+      createdAtMillis: nowMs,
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("affiliate_sales").doc("sale_1").set({
+      saleId: "sale_1",
+      partnerUid: ALICE_UID,
+      refCode: "YH-ALICE1",
+      itemTitle: "EcoFlow DELTA 2",
+      brandName: "EcoFlow",
+      categoryId: "energy",
+      orderAmountUah: 35000,
+      commissionPercent: 12.5,
+      commissionAmountUah: 4375,
+      status: "PENDING",
+      buyerNote: "Telegram @buyer",
+      createdAtMillis: nowMs,
+      updatedAtMillis: nowMs,
+      createdAt: nowTs,
+      updatedAt: nowTs,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("affiliate_sales").where("partnerUid", "==", ALICE_UID).get()
+  );
+  await assertFails(
+    bobDb.collection("affiliate_sales").where("partnerUid", "==", ALICE_UID).get()
+  );
+  await assertSucceeds(
+    adminDb.collection("affiliate_sales").doc("sale_1").update({
+      status: "PAID",
+      updatedAtMillis: nowMs + 500,
+    })
+  );
+
+  // Retention state (daily streak, freeze, watchTags, immutable referredByCode)
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("retention").doc("state").set({
+      userId: ALICE_UID,
+      currentStreak: 1,
+      longestStreak: 1,
+      totalCheckIns: 1,
+      lastCheckInDay: "2026-12-31",
+      freezeCharges: 0,
+      bonusPoints: 10,
+      totalSavedUah: 250,
+      watchTags: "EcoFlow,Deye,АТБ",
+      referredByCode: "YH-BOB99",
+      updatedAtMillis: nowMs,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("retention").doc("state").update({
+      referredByCode: "YH-OTHER",
+      updatedAtMillis: nowMs + 100,
+    })
+  );
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("retention").doc("state").get()
+  );
+
+  // Deal freshness voting & bounded stats delta (+-1 for signed-in users)
+  await assertSucceeds(
+    aliceDb.collection("deal_votes").doc("deal_1__" + ALICE_UID).set({
+      userId: ALICE_UID,
+      dealKey: "deal_1",
+      dealTitle: "Promo Test",
+      vote: "WORKS",
+      updatedAtMillis: nowMs,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("deal_vote_stats").doc("deal_1").set({
+      dealKey: "deal_1",
+      dealTitle: "Promo Test",
+      worksCount: 1,
+      expiredCount: 0,
+      updatedAtMillis: nowMs,
+    })
+  );
+  await assertSucceeds(unauthDb.collection("deal_vote_stats").doc("deal_1").get());
+  await assertFails(
+    bobDb.collection("deal_vote_stats").doc("deal_1").update({
+      worksCount: 50,
+      updatedAtMillis: nowMs + 100,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("deal_vote_stats").doc("deal_1").update({
+      expiredCount: 1,
+      updatedAtMillis: nowMs + 100,
+    })
+  );
+});
+
+

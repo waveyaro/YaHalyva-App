@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google-adsense-account" content="ca-pub-9602366387367665" />
+  <title>Калькулятор автономності живлення та реальної знижки — YaHalyava | YaTech</title>
+  <meta name="description" content="Онлайн-калькулятор ємності зарядної станції та LiFePO4 акумулятора на час відключення світла, а також калькулятор реальної знижки з промокодом і кешбеком." />
+  <link rel="canonical" href="https://yahalyva.pp.ua/calculators.html" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="YaHalyava • YaTech" />
+  <meta property="og:title" content="Калькулятор автономності живлення та знижок — YaHalyava" />
+  <meta property="og:description" content="Порахуйте потрібну ємність EcoFlow / LiFePO4 під ваші прилади та реальну вигоду від акції, промокоду й кешбеку." />
+  <meta property="og:url" content="https://yahalyva.pp.ua/calculators.html" />
+  <meta property="og:image" content="https://yahalyva.pp.ua/assets/og-cover.jpg" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="legal.css" />
+  <link rel="stylesheet" href="growth-hub.css?v=gh1" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Калькулятори YaHalyava",
+    "url": "https://yahalyva.pp.ua/calculators.html",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Web",
+    "inLanguage": "uk",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "UAH" }
+  }
+  </script>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("yahalyava_theme");
+        if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    .calc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+    .calc-card { background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0); border-radius: 16px; padding: 18px; }
+    .calc-card h2 { margin: 0 0 8px; font-size: 1.18em; display: flex; align-items: center; gap: 8px; }
+    .calc-row { margin-bottom: 12px; }
+    .calc-row label { display: block; font-size: 0.86em; font-weight: 700; margin-bottom: 4px; }
+    .calc-row input { width: 100%; padding: 10px 12px; border: 1px solid var(--border, #cbd5e1); border-radius: 10px; font-size: 1em; background: var(--bg, #f8fafc); color: inherit; box-sizing: border-box; }
+    .calc-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .calc-chip { padding: 6px 10px; border-radius: 99px; border: 1px solid rgba(0,137,123,0.4); background: transparent; color: inherit; font-size: 0.8em; font-weight: 700; cursor: pointer; }
+    .calc-chip:hover { background: rgba(0,137,123,0.12); }
+    .calc-result { background: rgba(0,137,123,0.1); border-radius: 12px; padding: 14px; margin: 12px 0; }
+    .calc-result strong { font-size: 1.25em; color: #00897B; display: block; }
+    .calc-cta { display: inline-block; padding: 11px 16px; border-radius: 12px; background: #FF5722; color: #fff; text-decoration: none; font-weight: 700; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="legal-shell">
+    <div class="legal-topbar">
+      <a class="legal-back" href="index.html">← На головну YaHalyava</a>
+      <button type="button" class="legal-theme-btn" id="themeToggleBtn">Нічна тема</button>
+    </div>
+
+    <nav class="legal-tabs" aria-label="Розділи">
+      <a class="legal-tab" href="index.html">Акції та промокоди</a>
+      <a class="legal-tab" href="tech/index.html" id="navTechLink">Каталог YaTech</a>
+      <a class="legal-tab is-active" href="calculators.html">Калькулятори</a>
+      <a class="legal-tab" href="return-policy.html">Повернення та обмін</a>
+    </nav>
+
+    <header class="legal-hero is-teal">
+      <span class="legal-badge">YaHalyava • YaTech • Україна</span>
+      <h1>Калькулятор автономності живлення та реальної знижки</h1>
+      <p>Швидко розрахуйте ємність зарядної станції або LiFePO4 акумулятора на час відключення світла, а також перевірте справжню ціну товару після знижки, промокоду й кешбеку.</p>
+    </header>
+
+    <section class="calc-grid">
+      <div class="calc-card">
+        <h2>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#00897B" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          Автономність при відключенні світла
+        </h2>
+        <div class="calc-presets">
+          <button type="button" class="calc-chip" data-w="15">Роутер + ONU (15 Вт)</button>
+          <button type="button" class="calc-chip" data-w="65">Ноутбук (65 Вт)</button>
+          <button type="button" class="calc-chip" data-w="120">Газовий котел (120 Вт)</button>
+          <button type="button" class="calc-chip" data-w="180">Холодильник (180 Вт)</button>
+          <button type="button" class="calc-chip" data-w="350">Офіс + світло (350 Вт)</button>
+        </div>
+        <div class="calc-row">
+          <label for="seoWatts">Середня потужність приладів (Вт)</label>
+          <input type="number" id="seoWatts" min="1" max="20000" value="120" />
+        </div>
+        <div class="calc-row">
+          <label for="seoHours">Тривалість відключення (годин)</label>
+          <input type="number" id="seoHours" min="0.5" max="168" step="0.5" value="6" />
+        </div>
+        <div class="calc-result" id="seoPowerOut">
+          <strong>—</strong>
+          <span>Враховано запас ККД інвертора (85%).</span>
+        </div>
+        <a class="calc-cta" id="seoEnergyCta" href="index.html#yatech">Підібрати станцію / АКБ у YaTech ↗</a>
+      </div>
+
+      <div class="calc-card">
+        <h2>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#FF5722" stroke-width="2" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5" fill="#FF5722"/></svg>
+          Калькулятор реальної знижки
+        </h2>
+        <div class="calc-row">
+          <label for="seoPrice">Початкова ціна (₴)</label>
+          <input type="number" id="seoPrice" min="0" value="4500" />
+        </div>
+        <div class="calc-row">
+          <label for="seoSale">Знижка магазину (%)</label>
+          <input type="number" id="seoSale" min="0" max="99" value="20" />
+        </div>
+        <div class="calc-row">
+          <label for="seoPromo">Додатковий промокод (%)</label>
+          <input type="number" id="seoPromo" min="0" max="99" value="10" />
+        </div>
+        <div class="calc-row">
+          <label for="seoCashback">Кешбек банку / сервісу (%)</label>
+          <input type="number" id="seoCashback" min="0" max="99" value="5" />
+        </div>
+        <div class="calc-result" id="seoDiscountOut">
+          <strong>—</strong>
+          <span>Введіть параметри акції для підрахунку.</span>
+        </div>
+        <a class="calc-cta" id="seoDealsCta" href="index.html" style="background:#00897B;">Дивитись свіжі акції та промокоди ↗</a>
+      </div>
+    </section>
+
+    <section class="legal-card" style="margin-top:18px;">
+      <h2>Як правильно підібрати запас живлення?</h2>
+      <p>Для роутера й оптоволоконного термінала (ONU) зазвичай достатньо 15–20 Вт. Газовий котел споживає 80–130 Вт, але потребує чистої синусоїди. Холодильник має пусковий струм у 3–5 разів вищий за робочу потужність, тому беріть інвертор або зарядну станцію із запасом.</p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var ref = "";
+      try {
+        var sp = new URLSearchParams(window.location.search || "");
+        var r = (sp.get("ref") || "").toUpperCase().trim();
+        if (/^[A-Z0-9-]{4,24}$/.test(r)) {
+          ref = r;
+          localStorage.setItem("yh_active_ref_v1", JSON.stringify({ code: r, ts: Date.now(), scope: "PORTAL" }));
+        }
+      } catch (e) {}
+
+      if (ref) {
+        var enc = encodeURIComponent(ref);
+        var ec = document.getElementById("seoEnergyCta");
+        var dc = document.getElementById("seoDealsCta");
+        var nt = document.getElementById("navTechLink");
+        if (ec) ec.href = "index.html?ref=" + enc + "#yatech";
+        if (dc) dc.href = "index.html?ref=" + enc;
+        if (nt) nt.href = "tech/index.html?ref=" + enc;
+      }
+
+      function calcPower() {
+        var w = Math.max(1, Number(document.getElementById("seoWatts").value) || 120);
+        var h = Math.max(0.5, Number(document.getElementById("seoHours").value) || 6);
+        var wh = Math.ceil((w * h) / 0.85);
+        var kwh = (wh / 1000).toFixed(2);
+        var ah12 = Math.ceil(wh / 12.8);
+        var ah48 = Math.ceil(wh / 51.2);
+        var rec = wh <= 500 ? "портативна станція 500–700 Вт·год" : wh <= 1200 ? "станція 1–1.5 кВт·год (LiFePO4)" : "інвертор + LiFePO4 2–5 кВт·год";
+        document.getElementById("seoPowerOut").innerHTML =
+          "<strong>" + wh + " Вт·год (" + kwh + " кВт·год)</strong>" +
+          "<span>LiFePO4 12V ≈ " + ah12 + " А·год • 48V ≈ " + ah48 + " А·год<br/>Рекомендація: " + rec + " (із запасом 15%).</span>";
+      }
+
+      function calcDiscount() {
+        var p = Math.max(0, Number(document.getElementById("seoPrice").value) || 0);
+        var s = Math.min(99, Math.max(0, Number(document.getElementById("seoSale").value) || 0));
+        var pr = Math.min(99, Math.max(0, Number(document.getElementById("seoPromo").value) || 0));
+        var cb = Math.min(99, Math.max(0, Number(document.getElementById("seoCashback").value) || 0));
+        var afterSale = p * (1 - s / 100);
+        var afterPromo = afterSale * (1 - pr / 100);
+        var cbAmt = afterPromo * (cb / 100);
+        var eff = Math.max(0, afterPromo - cbAmt);
+        var saved = Math.max(0, p - eff);
+        var effPct = p > 0 ? Math.round((saved / p) * 100) : 0;
+        document.getElementById("seoDiscountOut").innerHTML =
+          "<strong>До сплати: " + Math.round(afterPromo).toLocaleString("uk-UA") + " ₴</strong>" +
+          "<span>З урахуванням кешбеку (" + Math.round(cbAmt) + " ₴): <b>" + Math.round(eff).toLocaleString("uk-UA") + " ₴</b><br/>Реальна економія: <b>" + Math.round(saved).toLocaleString("uk-UA") + " ₴ (-" + effPct + "%)</b></span>";
+      }
+
+      document.querySelectorAll(".calc-chip").forEach(function (b) {
+        b.addEventListener("click", function () {
+          document.getElementById("seoWatts").value = b.dataset.w || "120";
+          calcPower();
+        });
+      });
+      ["seoWatts", "seoHours"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", calcPower);
+      });
+      ["seoPrice", "seoSale", "seoPromo", "seoCashback"].forEach(function (id) {
+        document.getElementById(id).addEventListener("input", calcDiscount);
+      });
+      document.getElementById("themeToggleBtn").addEventListener("click", function () {
+        var cur = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", cur);
+        try { localStorage.setItem("yahalyava_theme", cur); } catch (e) {}
+      });
+      calcPower();
+      calcDiscount();
+    })();
+  </script>
+</body>
+</html>

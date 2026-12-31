@@ -327,6 +327,36 @@ service cloud.firestore {
 
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
       }
+
+      match /retention/{docId} {
+        allow get, list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         docId == 'state' &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasOnly([
+                           'userId', 'currentStreak', 'longestStreak', 'totalCheckIns',
+                           'lastCheckInDay', 'freezeCharges', 'bonusPoints',
+                           'totalSavedUah', 'watchTags', 'referredByCode',
+                           'updatedAtMillis', 'updatedAt'
+                         ]) &&
+                         isValidRetentionState(incoming());
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         docId == 'state' &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         (!('referredByCode' in existing()) || existing().referredByCode == '' || incoming().referredByCode == existing().referredByCode) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'currentStreak', 'longestStreak', 'totalCheckIns',
+                           'lastCheckInDay', 'freezeCharges', 'bonusPoints',
+                           'totalSavedUah', 'watchTags', 'referredByCode',
+                           'updatedAtMillis', 'updatedAt'
+                         ]) &&
+                         isValidRetentionState(incoming());
+        allow delete: if isAdmin();
+      }
     }
 
     match /site_alerts/{alertId} {
@@ -637,7 +667,9 @@ service cloud.firestore {
       return a is string && a in [
         'ADMIN_LOGIN', 'ADMIN_AUTH_FAIL', 'CONFIG_UPDATE',
         'BAN_ADD', 'BAN_REMOVE', 'COUNTRY_BLOCK_UPDATE',
-        'EXPORT_REPORT', 'LOGS_PURGE'
+        'EXPORT_REPORT', 'LOGS_PURGE',
+        'AFFILIATE_CONFIG_UPDATE', 'AFFILIATE_RATE_UPDATE',
+        'AFFILIATE_SALE_ADD', 'AFFILIATE_SALE_STATUS'
       ];
     }
 
@@ -735,6 +767,257 @@ service cloud.firestore {
                                  'blockedUntilMillis', 'reason', 'createdAtMillis', 'createdBy'
                                ]) &&
                                isValidManualBan(incoming());
+    }
+
+    // ── Growth, Retention & YaTech Partner / Affiliate Program (0–100% Admin-Controlled) ──
+
+    function isValidRefCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 24 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidCommissionPercent(v) {
+      return v is number && v >= 0 && v <= 100;
+    }
+
+    function isValidMoney(v) {
+      return v is number && v >= 0 && v <= 100000000;
+    }
+
+    function isValidAffiliateConfig(data) {
+      return data.enabled is bool &&
+             isValidCommissionPercent(data.defaultPercent) &&
+             data.attributionDays is int && data.attributionDays >= 1 && data.attributionDays <= 90 &&
+             (!('payoutNote' in data) || (data.payoutNote is string && data.payoutNote.size() <= 400)) &&
+             (!('updatedAtMillis' in data) || (data.updatedAtMillis is int && data.updatedAtMillis >= 0)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidAffiliatePartner(data, pathUserId) {
+      return data.userId is string && data.userId == pathUserId &&
+             isValidRefCode(data.refCode) &&
+             data.partnerEnabled is bool &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('payoutContact' in data) || (data.payoutContact is string && data.payoutContact.size() <= 200)) &&
+             (!('useCustomPercent' in data) || data.useCustomPercent is bool) &&
+             (!('customPercent' in data) || isValidCommissionPercent(data.customPercent)) &&
+             data.clicksCount is int && data.clicksCount >= 0 && data.clicksCount <= 10000000 &&
+             data.ordersCount is int && data.ordersCount >= 0 && data.ordersCount <= 1000000 &&
+             isValidMoney(data.pendingUah) &&
+             isValidMoney(data.approvedUah) &&
+             isValidMoney(data.paidOutUah) &&
+             isValidMoney(data.totalEarnedUah) &&
+             (!('createdAtMillis' in data) || (data.createdAtMillis is int && data.createdAtMillis >= 0)) &&
+             (!('updatedAtMillis' in data) || (data.updatedAtMillis is int && data.updatedAtMillis >= 0)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidAffiliateSale(data) {
+      return data.saleId is string && isValidId(data.saleId) &&
+             data.partnerUid is string && isValidId(data.partnerUid) &&
+             isValidRefCode(data.refCode) &&
+             data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 200 &&
+             (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 100)) &&
+             (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 40)) &&
+             (!('sku' in data) || (data.sku is string && data.sku.size() <= 64)) &&
+             isValidMoney(data.orderAmountUah) &&
+             isValidCommissionPercent(data.commissionPercent) &&
+             isValidMoney(data.commissionAmountUah) &&
+             data.status is string && data.status in ['PENDING', 'APPROVED', 'PAID', 'CANCELLED'] &&
+             (!('buyerNote' in data) || (data.buyerNote is string && data.buyerNote.size() <= 300)) &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             (!('updatedAtMillis' in data) || (data.updatedAtMillis is int && data.updatedAtMillis >= 0)) &&
+             (!('createdAt' in data) || (data.createdAt is timestamp && data.createdAt <= request.time)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidRetentionState(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 3650 &&
+             data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 3650 &&
+             data.totalCheckIns is int && data.totalCheckIns >= 0 && data.totalCheckIns <= 100000 &&
+             (!('lastCheckInDay' in data) || (data.lastCheckInDay is string && data.lastCheckInDay.size() <= 16)) &&
+             data.freezeCharges is int && data.freezeCharges >= 0 && data.freezeCharges <= 5 &&
+             data.bonusPoints is int && data.bonusPoints >= 0 && data.bonusPoints <= 10000000 &&
+             isValidMoney(data.totalSavedUah) &&
+             (!('watchTags' in data) || (data.watchTags is string && data.watchTags.size() <= 400)) &&
+             (!('referredByCode' in data) || (data.referredByCode is string && data.referredByCode.size() <= 24)) &&
+             (!('updatedAtMillis' in data) || (data.updatedAtMillis is int && data.updatedAtMillis >= 0)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    match /affiliate_config/{docId} {
+      // Zero-PII public config read for default rate & attribution window; admin-only writes.
+      allow get: if docId == 'global';
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin() &&
+                               docId == 'global' &&
+                               incoming().keys().hasAll(['enabled', 'defaultPercent', 'attributionDays']) &&
+                               incoming().keys().hasOnly([
+                                 'enabled', 'defaultPercent', 'attributionDays',
+                                 'payoutNote', 'updatedAtMillis', 'updatedAt'
+                               ]) &&
+                               isValidAffiliateConfig(incoming());
+    }
+
+    match /affiliate_partners/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'refCode', 'partnerEnabled',
+                         'clicksCount', 'ordersCount',
+                         'pendingUah', 'approvedUah', 'paidOutUah', 'totalEarnedUah'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'refCode', 'partnerEnabled',
+                         'displayName', 'email', 'phone', 'payoutContact',
+                         'useCustomPercent', 'customPercent',
+                         'clicksCount', 'ordersCount',
+                         'pendingUah', 'approvedUah', 'paidOutUah', 'totalEarnedUah',
+                         'createdAtMillis', 'updatedAtMillis', 'updatedAt'
+                       ]) &&
+                       isValidAffiliatePartner(incoming(), userId) &&
+                       (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           incoming().partnerEnabled == true &&
+                           !('customPercent' in incoming()) &&
+                           (!('useCustomPercent' in incoming()) || incoming().useCustomPercent == false) &&
+                           incoming().clicksCount == 0 &&
+                           incoming().ordersCount == 0 &&
+                           incoming().pendingUah == 0 &&
+                           incoming().approvedUah == 0 &&
+                           incoming().paidOutUah == 0 &&
+                           incoming().totalEarnedUah == 0
+                         )
+                       );
+      allow update: if isValidId(userId) &&
+                       isValidAffiliatePartner(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().refCode == existing().refCode &&
+                       (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           incoming().partnerEnabled == existing().partnerEnabled &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'email', 'phone', 'payoutContact',
+                             'updatedAtMillis', 'updatedAt'
+                           ])
+                         )
+                       );
+      allow delete: if isAdmin();
+    }
+
+    match /ref_codes/{refCode} {
+      // Zero-PII code lookup to confirm an active referral code exists without exposing user PII.
+      allow get: if isValidRefCode(refCode);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidRefCode(refCode) &&
+                       incoming().refCode == refCode &&
+                       incoming().keys().hasOnly(['refCode', 'partnerUid', 'active', 'createdAtMillis', 'createdAt']) &&
+                       incoming().partnerUid is string && isValidId(incoming().partnerUid) &&
+                       incoming().active is bool &&
+                       (isAdmin() || incoming().partnerUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    match /affiliate_clicks/{clickId} {
+      // Append-only anonymous click attribution event; read/list/delete strictly admin-only.
+      allow get, list, delete: if isAdmin();
+      allow update: if false;
+      allow create: if isValidId(clickId) &&
+                       incoming().clickId == clickId &&
+                       incoming().keys().hasAll(['clickId', 'refCode', 'platform', 'scope', 'createdAtMillis']) &&
+                       incoming().keys().hasOnly([
+                         'clickId', 'refCode', 'platform', 'scope',
+                         'itemRef', 'createdAtMillis', 'createdAt'
+                       ]) &&
+                       isValidRefCode(incoming().refCode) &&
+                       isValidPlatform(incoming().platform) &&
+                       incoming().scope in ['PORTAL', 'YATECH_CATALOG', 'YATECH_BRAND', 'YATECH_PRODUCT'] &&
+                       (!('itemRef' in incoming()) || (incoming().itemRef is string && incoming().itemRef.size() <= 140)) &&
+                       incoming().createdAtMillis is int && incoming().createdAtMillis >= 0 &&
+                       (!('createdAt' in incoming()) || (incoming().createdAt is timestamp && incoming().createdAt <= request.time));
+    }
+
+    match /affiliate_sales/{saleId} {
+      // Owner reads own ledger; admin has full write/review/payout control.
+      allow get: if isValidId(saleId) && (isAdmin() || (isSignedIn() && existing().partnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().partnerUid == request.auth.uid);
+      allow create: if isAdmin() &&
+                       isValidId(saleId) &&
+                       incoming().saleId == saleId &&
+                       incoming().keys().hasAll([
+                         'saleId', 'partnerUid', 'refCode', 'itemTitle',
+                         'orderAmountUah', 'commissionPercent', 'commissionAmountUah',
+                         'status', 'createdAtMillis'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'saleId', 'partnerUid', 'refCode', 'itemTitle',
+                         'brandName', 'categoryId', 'sku',
+                         'orderAmountUah', 'commissionPercent', 'commissionAmountUah',
+                         'status', 'buyerNote',
+                         'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAffiliateSale(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(saleId) &&
+                       incoming().saleId == existing().saleId &&
+                       incoming().partnerUid == existing().partnerUid &&
+                       incoming().createdAtMillis == existing().createdAtMillis &&
+                       isValidAffiliateSale(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /deal_votes/{voteId} {
+      allow get: if isValidId(voteId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create, update: if isSignedIn() &&
+                               isValidId(voteId) &&
+                               incoming().userId == request.auth.uid &&
+                               incoming().keys().hasAll(['userId', 'dealKey', 'vote', 'updatedAtMillis']) &&
+                               incoming().keys().hasOnly(['userId', 'dealKey', 'dealTitle', 'vote', 'updatedAtMillis', 'updatedAt']) &&
+                               isValidId(incoming().dealKey) &&
+                               incoming().vote in ['WORKS', 'EXPIRED'] &&
+                               (!('dealTitle' in incoming()) || (incoming().dealTitle is string && incoming().dealTitle.size() <= 180)) &&
+                               incoming().updatedAtMillis is int && incoming().updatedAtMillis >= 0 &&
+                               (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time));
+      allow delete: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /deal_vote_stats/{dealKey} {
+      // Zero-PII aggregated counters for deal freshness badges.
+      allow get, list: if true;
+      allow create: if isValidId(dealKey) &&
+                       incoming().dealKey == dealKey &&
+                       incoming().keys().hasAll(['dealKey', 'worksCount', 'expiredCount']) &&
+                       incoming().keys().hasOnly(['dealKey', 'dealTitle', 'worksCount', 'expiredCount', 'updatedAtMillis', 'updatedAt']) &&
+                       incoming().worksCount is int && incoming().worksCount >= 0 &&
+                       incoming().expiredCount is int && incoming().expiredCount >= 0 &&
+                       (!('dealTitle' in incoming()) || (incoming().dealTitle is string && incoming().dealTitle.size() <= 180)) &&
+                       (isAdmin() || (isSignedIn() && incoming().worksCount <= 1 && incoming().expiredCount <= 1));
+      allow update: if isValidId(dealKey) &&
+                       incoming().dealKey == existing().dealKey &&
+                       incoming().keys().hasOnly(['dealKey', 'dealTitle', 'worksCount', 'expiredCount', 'updatedAtMillis', 'updatedAt']) &&
+                       incoming().worksCount is int && incoming().worksCount >= 0 && incoming().worksCount <= 1000000 &&
+                       incoming().expiredCount is int && incoming().expiredCount >= 0 && incoming().expiredCount <= 1000000 &&
+                       (!('dealTitle' in incoming()) || (incoming().dealTitle is string && incoming().dealTitle.size() <= 180)) &&
+                       (
+                         isAdmin() ||
+                         (
+                           isSignedIn() &&
+                           (incoming().worksCount - existing().worksCount) >= -1 &&
+                           (incoming().worksCount - existing().worksCount) <= 1 &&
+                           (incoming().expiredCount - existing().expiredCount) >= -1 &&
+                           (incoming().expiredCount - existing().expiredCount) <= 1
+                         )
+                       );
+      allow delete: if isAdmin();
     }
   }
 }

@@ -323,6 +323,14 @@ fun PortalHomeScreen(
                 )
             }
 
+            item(key = "growth_streak_strip") {
+                com.example.ui.components.DailyStreakStripCard(
+                    onOpenYaTechEnergy = onOpenYaTech,
+                    onShowMessage = onShowMessage,
+                    modifier = Modifier.padding(horizontal = hPad)
+                )
+            }
+
             item(key = "smart_tools_bar") {
                 Row(
                     modifier = Modifier

@@ -872,7 +872,10 @@
       `Hello! I'm interested in a YaTech item:\n${locProd.title}${skuText}\nBrand: ${product.brandName}\nPrice: ${priceText}`,
       `Здравствуйте! Интересует товар в витрине YaTech:\n${locProd.title}${skuText}\nБренд: ${product.brandName}\nЦена: ${priceText}`
     );
-    return `https://t.me/${encodeURIComponent(tg)}?text=${encodeURIComponent(msg)}`;
+    const finalMsg = (window.YaHalyavaGrowth && typeof window.YaHalyavaGrowth.appendRefToTelegramMessage === "function")
+      ? window.YaHalyavaGrowth.appendRefToTelegramMessage(msg)
+      : msg;
+    return `https://t.me/${encodeURIComponent(tg)}?text=${encodeURIComponent(finalMsg)}`;
   }
 
   function openModal(title, bodyHtml, extraClass) {
@@ -980,6 +983,7 @@
       </div>
       <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
         <a class="primary-btn focusable" href="${esc(orderUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">${tr(lang, "Замовити / Запитати в Telegram ↗", "In Telegram anfragen ↗", "Order / Ask on Telegram ↗", "Заказать / Спросить в Telegram ↗")}</a>
+        <button class="secondary-btn focusable" id="ytCopyRefBtn" type="button">${tr(lang, "Реф-посилання %", "Ref-Link %", "Ref link %", "Реф-ссылка %")}</button>
         ${phoneHtml}
         ${skuBtn}
         ${adminEditBtn}
@@ -1011,6 +1015,18 @@
     document.getElementById("ytCopySkuBtn")?.addEventListener("click", () => {
       try { navigator.clipboard.writeText(product.sku); } catch (_) {}
       if (ctx && ctx.showToast) ctx.showToast(tr(lang, `Артикул скопійовано: ${product.sku}`, `Artikelnummer kopiert: ${product.sku}`, `SKU copied: ${product.sku}`, `Артикул скопирован: ${product.sku}`));
+    });
+    document.getElementById("ytCopyRefBtn")?.addEventListener("click", async () => {
+      const gh = window.YaHalyavaGrowth;
+      if (!gh) return;
+      const partner = await gh.loadOrEnrollPartner();
+      if (!partner || !partner.refCode) {
+        if (typeof gh.openPartnerWalletModal === "function") gh.openPartnerWalletModal();
+        return;
+      }
+      const refUrl = gh.buildPartnerLink("YATECH_PRODUCT", product.id, partner.refCode);
+      try { navigator.clipboard.writeText(refUrl); } catch (_) {}
+      if (ctx && ctx.showToast) ctx.showToast(tr(lang, `Реф-посилання скопійовано (${partner.refCode})`, `Ref-Link kopiert (${partner.refCode})`, `Ref link copied (${partner.refCode})`, `Реф-ссылка скопирована (${partner.refCode})`));
     });
     document.getElementById("ytModalAdminEditBtn")?.addEventListener("click", () => {
       closeModal();
@@ -1171,6 +1187,7 @@
           ${activeCat ? `<span class="deal-count-pill">${esc(getCatDisplayName(activeCat, lang))}</span>` : ""}
           ${selectedSubCat ? `<span class="deal-count-pill">${esc(selectedSubCat)}</span>` : ""}
           ${activeBrand ? `<span class="deal-count-pill">${esc(activeBrand.name)}</span>` : ""}
+          ${activeBrand ? `<button class="secondary-btn focusable" id="ytBrandRefBtn" type="button">${tr(lang, "Реф-посилання на бренд %", "Marken-Ref-Link %", "Brand ref link %", "Реф-ссылка на бренд %")}</button>` : ""}
           ${conditionFilter !== "ALL" ? `<span class="deal-count-pill">${esc(getCondLabel(CONDITION_META[conditionFilter] || CONDITION_META.NEW, lang))}</span>` : ""}
           <button class="secondary-btn focusable" id="ytResetFilterBtn" type="button">× ${tr(lang, "Скинути фільтри", "Filter zurücksetzen", "Reset filters", "Сбросить фильтры")}</button>
         </div>
@@ -1310,6 +1327,18 @@
       conditionFilter = "ALL";
       visibleLimit = PAGE_STEP;
       renderStorefront(container, ctx);
+    });
+    container.querySelector("#ytBrandRefBtn")?.addEventListener("click", async () => {
+      const gh = window.YaHalyavaGrowth;
+      if (!gh || !activeBrand) return;
+      const partner = await gh.loadOrEnrollPartner();
+      if (!partner || !partner.refCode) {
+        if (typeof gh.openPartnerWalletModal === "function") gh.openPartnerWalletModal();
+        return;
+      }
+      const refUrl = gh.buildPartnerLink("YATECH_BRAND", activeBrand.id || activeBrand.name, partner.refCode);
+      try { navigator.clipboard.writeText(refUrl); } catch (_) {}
+      if (ctx && ctx.showToast) ctx.showToast(tr(lang, `Реф-посилання на ${activeBrand.name} скопійовано (${partner.refCode})`, `Ref-Link für ${activeBrand.name} kopiert`, `Ref link for ${activeBrand.name} copied`, `Реф-ссылка на ${activeBrand.name} скопирована`));
     });
     container.querySelectorAll("[data-yt-special]").forEach((btn) => {
       btn.addEventListener("click", () => {

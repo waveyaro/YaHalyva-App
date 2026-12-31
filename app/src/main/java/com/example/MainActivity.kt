@@ -64,6 +64,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -281,8 +283,30 @@ class MainActivity : ComponentActivity() {
             if (uri.scheme == "https" && uri.host.equals("yahalyva.pp.ua", ignoreCase = true)) {
                 val path = (uri.path ?: "").lowercase()
                 val frag = (uri.fragment ?: "").lowercase()
+                val refCode = uri.getQueryParameter("ref")
+                if (!refCode.isNullOrBlank()) {
+                    val scope = when {
+                        frag.contains("yatech") || path.startsWith("/yatech") || path.startsWith("/tech/") -> {
+                            when {
+                                !uri.getQueryParameter("product").isNullOrBlank() -> "YATECH_PRODUCT"
+                                !uri.getQueryParameter("brand").isNullOrBlank() -> "YATECH_BRAND"
+                                else -> "YATECH_CATALOG"
+                            }
+                        }
+                        else -> "PORTAL"
+                    }
+                    val itemRef = uri.getQueryParameter("product") ?: uri.getQueryParameter("brand") ?: path
+                    lifecycleScope.launch {
+                        com.example.firebase.GrowthAffiliateRepository.captureIncomingRefCode(
+                            applicationContext,
+                            refCode,
+                            scope,
+                            itemRef
+                        )
+                    }
+                }
                 pendingDeepLinkRoute.value = when {
-                    frag.contains("yatech") || path.startsWith("/yatech") -> Routes.YATECH
+                    frag.contains("yatech") || path.startsWith("/yatech") || path.startsWith("/tech/") -> Routes.YATECH
                     frag.contains("aid") || frag.contains("dopomoha") || path.startsWith("/aid") -> Routes.HUMANITARIAN_AID
                     frag.contains("yagame") || path.startsWith("/games/") -> Routes.YAGAME
                     else -> Routes.HOME

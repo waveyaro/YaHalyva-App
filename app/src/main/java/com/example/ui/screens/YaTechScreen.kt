@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import com.example.R
 import com.example.data.model.PortalLanguage
 import com.example.data.model.YaTechAvailability
@@ -1435,7 +1438,8 @@ internal fun YaTechProductDetailDialog(
                                 fr = "Bonjour ! Je suis intéressé par un article YaTech :\n${locProduct.title}$skuPart\nMarque : ${product.brandName}\nPrix : $priceText",
                                 ru = "Здравствуйте! Интересует товар в витрине YaTech:\n${locProduct.title}$skuPart\nБренд: ${product.brandName}\nЦена: $priceText"
                             )
-                            val url = "https://t.me/${Uri.encode(tg)}?text=${Uri.encode(msg)}"
+                            val finalMsg = com.example.firebase.GrowthAffiliateRepository.appendRefToTelegramMessage(context, msg)
+                            val url = "https://t.me/${Uri.encode(tg)}?text=${Uri.encode(finalMsg)}"
                             runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             }.onFailure {
@@ -1492,6 +1496,41 @@ internal fun YaTechProductDetailDialog(
                                 Text(PortalText.tr(language, "Адмін", "Admin", "Admin", "מנהל", "Admin", "Админ"))
                             }
                         }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    val refScope = androidx.compose.runtime.rememberCoroutineScope()
+                    var showRefWallet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                    OutlinedButton(
+                        onClick = {
+                            refScope.launch {
+                                val res = com.example.firebase.GrowthAffiliateRepository.loadOrEnrollPartner(context)
+                                res.onSuccess { p ->
+                                    val link = com.example.firebase.GrowthAffiliateRepository.buildPartnerLink(
+                                        "YATECH_PRODUCT",
+                                        product.id.toString(),
+                                        p.refCode
+                                    )
+                                    clipboard.setText(AnnotatedString(link))
+                                    onShowMessage("Реф-посилання скопійовано (${p.refCode})")
+                                }.onFailure {
+                                    showRefWallet = true
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("yatech_product_ref_button")
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(PortalText.tr(language, "Реф-посилання % (заробити з продажу)", "Ref-Link %", "Ref link % (earn)", "קישור הפניה %", "Lien ref %", "Реф-ссылка % (заработать с продажи)"))
+                    }
+                    if (showRefWallet) {
+                        com.example.ui.components.PartnerWalletDialog(
+                            onDismiss = { showRefWallet = false },
+                            onShowMessage = onShowMessage
+                        )
                     }
                     if (!product.isLinkApproved) {
                         Spacer(Modifier.height(8.dp))

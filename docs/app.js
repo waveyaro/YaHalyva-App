@@ -1164,6 +1164,29 @@
         }
       };
     }
+    const voteSlot = document.getElementById("modalVoteSlot");
+    if (voteSlot) {
+      const gh = window.YaHalyavaGrowth;
+      const dKey = deal.syncKey || deal.id || deal.title || "";
+      voteSlot.dataset.dealKey = dKey;
+      voteSlot.dataset.dealTitle = deal.title || "";
+      if (!voteSlot.dataset.ghBound) {
+        voteSlot.dataset.ghBound = "1";
+        voteSlot.addEventListener("click", async (ev) => {
+          const btn = ev.target && ev.target.closest ? ev.target.closest("[data-vote-act]") : null;
+          if (!btn || !window.YaHalyavaGrowth) return;
+          const k = voteSlot.dataset.dealKey || "";
+          const t = voteSlot.dataset.dealTitle || "";
+          await window.YaHalyavaGrowth.castDealVote(k, t, btn.dataset.voteAct);
+          voteSlot.innerHTML = window.YaHalyavaGrowth.renderVoteBarHtml(k, t);
+        });
+      }
+      if (gh && typeof gh.renderVoteBarHtml === "function" && dKey) {
+        voteSlot.innerHTML = gh.renderVoteBarHtml(dKey, deal.title || "");
+      } else {
+        voteSlot.innerHTML = "";
+      }
+    }
     renderAdSlot("modalAdSlot", "DETAIL_BOTTOM");
     modal.hidden = false;
     document.getElementById("modalCloseBtn").focus();
@@ -2395,6 +2418,10 @@
     showToast("Адмінку заблоковано");
     render({ refreshUser: false, refreshAdmin: true });
   }
+
+  window.YaHalyavaPortalDeals = function () {
+    return Array.isArray(state.deals) ? state.deals : [];
+  };
 
   function buildAdminCtx() {
     return {

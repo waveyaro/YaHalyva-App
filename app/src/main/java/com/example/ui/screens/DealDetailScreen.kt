@@ -646,6 +646,15 @@ fun DealDetailScreen(
                 }
             }
 
+            item(key = "deal_freshness_vote") {
+                com.example.ui.components.DealFreshnessVoteRow(
+                    dealKey = deal.syncKey.ifBlank { deal.id.toString() },
+                    dealTitle = loc.title,
+                    onShowMessage = onShowMessage,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+
             item(key = "deal_social_share") {
                 SocialShareSection(
                     title = loc.title,

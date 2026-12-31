@@ -1285,6 +1285,12 @@ fun AdminDashboardScreen(
                             )
                         }
 
+                        item(key = "admin_affiliate_card") {
+                            com.example.ui.components.AdminAffiliateCard(
+                                onShowMessage = onShowMessage
+                            )
+                        }
+
                         item(key = "fcm_realtime_dispatch_card") {
                             com.example.ui.components.AdminFcmDispatchCard(
                                 language = language,

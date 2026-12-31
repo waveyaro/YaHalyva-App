@@ -96,6 +96,7 @@ function collectSitemapUrls(todayIso) {
   }
 
   const corePages = [
+    ["calculators.html", "weekly", "0.9"],
     ["about.html", "monthly", "0.6"],
     ["return-policy.html", "monthly", "0.6"],
     ["privacy.html", "monthly", "0.5"],

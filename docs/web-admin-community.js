@@ -814,7 +814,7 @@
         </p>
         <div class="admin-toolbar">
           <button class="secondary-btn" id="stDlFeedBtn" type="button">⬇ Завантажити portal-feed.json</button>
-          <button class="secondary-btn" id="stCopyFeedBtn" type="button">📋 Скопіювати JSON</button>
+          <button class="secondary-btn" id="stCopyFeedBtn" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>Скопіювати JSON</button>
           <label class="secondary-btn" style="cursor:pointer;">
             ⬆ Імпорт JSON
             <input id="stImportFeedInput" type="file" accept=".json,application/json" style="display:none;" />
@@ -856,17 +856,17 @@
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://clarity.microsoft.com/projects/view/zx1a2awawi/" target="_blank" rel="noopener noreferrer">📊 Clarity Web</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://clarity.microsoft.com/projects/view/zx1p995pms/" target="_blank" rel="noopener noreferrer">📱 Clarity App</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener noreferrer">☁️ Cloudflare</a>
-          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://yahalyva.pp.ua/rss.xml" target="_blank" rel="noopener noreferrer">📡 RSS</a>
-          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://t.me/yahalyavaua" target="_blank" rel="noopener noreferrer">✈️ @yahalyavaua</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://yahalyva.pp.ua/rss.xml" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px;" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"></path><path d="M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1"></circle></svg>RSS</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://t.me/yahalyavaua" target="_blank" rel="noopener noreferrer">Telegram @yahalyavaua</a>
         </div>
       </div>
 
       <div class="device-guide-box stack-sm" id="adminRssToolsSection">
-        <h3 style="margin:0;">📡 RSS-стрічка та імпорт (з замком)</h3>
+        <h3 style="margin:0;display:flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FF5722" stroke-width="2" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"></path><path d="M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1"></circle></svg>RSS-стрічка та імпорт (з замком)</h3>
         <p style="margin:0;font-size:0.84em;color:var(--text-muted);">🔒 Усі імпортовані акції отримують <strong>заблоковане посилання</strong> — користувачі не зможуть перейти, доки ви не відредагуєте й не схвалите їх. У вихідний <code>rss.xml</code> неперевірені посилання також не потрапляють.</p>
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
-          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="rss.xml" target="_blank" rel="noopener noreferrer">📡 Відкрити наш rss.xml</a>
-          <button class="secondary-btn" id="rssCopyOwnBtn" type="button">📋 Копіювати посилання RSS</button>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="rss.xml" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px;" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"></path><path d="M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1"></circle></svg>Відкрити наш rss.xml</a>
+          <button class="secondary-btn" id="rssCopyOwnBtn" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>Копіювати посилання RSS</button>
         </div>
         <div class="form-field">
           <label for="rssUrlInput">URL зовнішньої RSS/Atom-стрічки</label>
@@ -880,20 +880,20 @@
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
           <button class="primary-btn" id="rssImportBtn" type="button">📥 Імпортувати RSS (з замком)</button>
           <button class="secondary-btn" id="rssPresetPromoterBtn" type="button">🎁 Підставити Promoter.in.ua</button>
-          <button class="secondary-btn" id="rssPresetTo4kaBtn" type="button">🤝 Підставити новини допомоги</button>
-          <button class="secondary-btn" id="rssClearDraftsBtn" type="button">🗑️ Видалити чернетки RSS</button>
+          <button class="secondary-btn" id="rssPresetTo4kaBtn" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>Підставити новини допомоги</button>
+          <button class="secondary-btn" id="rssClearDraftsBtn" type="button">Видалити чернетки RSS</button>
         </div>
         <div id="rssImportStatus" style="font-size:0.86em;color:var(--text-muted);"></div>
       </div>
 
       <div class="device-guide-box stack-sm" id="adminFacebookSection" style="border-color:rgba(24,119,242,0.4);">
-        <h3 style="margin:0;">📘 Facebook (Meta) — Автопостинг і прив'язана група</h3>
+        <h3 style="margin:0;display:flex;align-items:center;gap:7px;"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1877F2"></rect><path d="M15 8h-1.8c-.7 0-1.2.5-1.2 1.2V11h3l-.4 2.8H12V20H9.2v-6.2H7V11h2.2V8.8C9.2 6.8 10.6 5.4 12.8 5.4c1 0 1.9.1 2.2.2V8z" fill="#FFFFFF"></path></svg>Facebook (Meta) — Автопостинг і прив'язана група</h3>
         <p style="margin:0;font-size:0.84em;color:var(--text-muted);">
           Meta дозволяє автопостинг лише на <strong>публічні Сторінки (Facebook Page)</strong>. Підключіть стрічку <code>rss-facebook.xml</code> у Make.com або Zapier — усі 4 розділи публікуватимуться автоматично, а у <strong>прив'язану Групу</strong> можна копіювати пост в один клік.
         </p>
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
-          <button class="primary-btn" id="fbCopyRssBtn" type="button">📋 Копіювати RSS для Facebook</button>
-          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="rss-facebook.xml" target="_blank" rel="noopener noreferrer">📡 Відкрити rss-facebook.xml</a>
+          <button class="primary-btn" id="fbCopyRssBtn" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>Копіювати RSS для Facebook</button>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="rss-facebook.xml" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px;" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"></path><path d="M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1"></circle></svg>Відкрити rss-facebook.xml</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.make.com/en" target="_blank" rel="noopener noreferrer">⚙ Make.com</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://zapier.com/apps/rss/integrations/facebook-pages" target="_blank" rel="noopener noreferrer">⚡ Zapier</a>
         </div>
@@ -918,20 +918,20 @@
         </div>
         <div class="btn-row" style="flex-wrap:wrap;gap:12px;">
           <label class="admin-check-line"><input type="checkbox" id="fbIncDealsChk" ${fbCfg.includeDeals !== false ? "checked" : ""} /> 🔥 Акції</label>
-          <label class="admin-check-line"><input type="checkbox" id="fbIncAidChk" ${fbCfg.includeAid !== false ? "checked" : ""} /> 🤝 Допомога</label>
+          <label class="admin-check-line"><input type="checkbox" id="fbIncAidChk" ${fbCfg.includeAid !== false ? "checked" : ""} /> <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg> Допомога</label>
           <label class="admin-check-line"><input type="checkbox" id="fbIncYaTechChk" ${fbCfg.includeYaTech !== false ? "checked" : ""} /> ⚡ YaTech</label>
           <label class="admin-check-line"><input type="checkbox" id="fbIncYaGameChk" ${fbCfg.includeYaGame !== false ? "checked" : ""} /> 🎮 YaGame</label>
         </div>
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
           <button class="primary-btn" id="fbSaveCfgBtn" type="button">Зберегти Facebook</button>
-          <button class="secondary-btn" id="fbSamplePostBtn" type="button">📘 Тестовий пост (YaGame)</button>
+          <button class="secondary-btn" id="fbSamplePostBtn" type="button"><svg viewBox="0 0 24 24" width="14" height="14" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1877F2"></rect><path d="M15 8h-1.8c-.7 0-1.2.5-1.2 1.2V11h3l-.4 2.8H12V20H9.2v-6.2H7V11h2.2V8.8C9.2 6.8 10.6 5.4 12.8 5.4c1 0 1.9.1 2.2.2V8z" fill="#FFFFFF"></path></svg>Тестовий пост (YaGame)</button>
           <button class="secondary-btn" id="fbOpenPageBtn" type="button">↗ Відкрити Сторінку</button>
-          <button class="secondary-btn" id="fbOpenGroupBtn" type="button">👥 Відкрити Групу</button>
+          <button class="secondary-btn" id="fbOpenGroupBtn" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>Відкрити Групу</button>
         </div>
       </div>
 
       <div class="device-guide-box stack-sm" id="adminGoogleAdsSection">
-        <h3 style="margin:0;">📢 Реклама Google (AdSense / AdMob)</h3>
+        <h3 style="margin:0;display:flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FF5722" stroke-width="2" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg>Реклама Google (AdSense / AdMob)</h3>
         <label class="admin-check-line"><input type="checkbox" id="gaEnabledChk" ${adCfg.googleAdsEnabled ? "checked" : ""} /> Показувати рекламу Google у стрічці та деталях</label>
         <div class="form-grid">
           <div class="form-field">
@@ -1030,7 +1030,7 @@
         </div>
 
         <div class="device-guide-box stack-sm">
-          <h3 style="margin:0;">📢 Оголошення на головній (OTA)</h3>
+          <h3 style="margin:0;display:flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FF5722" stroke-width="2" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path></svg>Оголошення на головній (OTA)</h3>
           <div class="form-field"><label for="stAnnTitle">Заголовок</label><input id="stAnnTitle" type="text" value="${st.escapeHtml(ann.title || "")}" placeholder="🚀 Нова акція дня!" /></div>
           <div class="form-field"><label for="stAnnMsg">Текст</label><textarea id="stAnnMsg" rows="2" placeholder="Коротке повідомлення...">${st.escapeHtml(ann.message || "")}</textarea></div>
           <div class="form-field"><label for="stAnnUrl">Посилання (https://...)</label><input id="stAnnUrl" type="url" value="${st.escapeHtml(ann.targetUrl || "")}" placeholder="https://yahalyva.pp.ua" /></div>

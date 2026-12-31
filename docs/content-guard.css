@@ -114,9 +114,15 @@ html.yh-guard-blur .yh-blur-shield {
 }
 
 .yh-blur-shield-ico {
-  font-size: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
   margin-bottom: 8px;
+}
+
+.yh-blur-shield-ico svg {
+  display: block;
 }
 
 .yh-blur-shield-title {
@@ -129,6 +135,12 @@ html.yh-guard-blur .yh-blur-shield {
   margin-top: 4px;
   font-size: 0.84rem;
   color: rgba(255, 255, 255, 0.78);
+}
+
+.yh-blur-shield-hint {
+  margin-top: 8px;
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.58);
 }
 
 .yh-guard-toast {

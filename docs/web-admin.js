@@ -334,7 +334,7 @@
       { id: "ads", label: "📣 Реклама", count: ads.length + (pendingOrders ? `+${pendingOrders}` : "") },
       { id: "menu", label: "☰ Меню", count: menuItems.length },
       { id: "social", label: "🌐 Соцмережі", count: socials.length },
-      { id: "community", label: "👥 Люди й бізнес", count: (ctx.state.usersList || []).length + (pendingSubs ? `+${pendingSubs}` : "") },
+      { id: "community", label: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:3px;" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>Люди й бізнес`, count: (ctx.state.usersList || []).length + (pendingSubs ? `+${pendingSubs}` : "") },
       { id: "settings", label: "⚙️ Налаштування", count: "" },
       { id: "feedback", label: "💬 Відгуки", count: newFb || (st.local.feedbackItems || []).length }
     ];
@@ -456,7 +456,7 @@
       </div>
       <div class="btn-row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <button class="cat-chip ${dealFilter === "ALL" ? "is-active" : ""}" data-d-filter="ALL" type="button">Усі (${allDeals.length})</button>
-        <button class="cat-chip ${dealFilter === "HUMANITARIAN" ? "is-active" : ""}" data-d-filter="HUMANITARIAN" type="button">🤝 Допомога (${aidCount})</button>
+        <button class="cat-chip ${dealFilter === "HUMANITARIAN" ? "is-active" : ""}" data-d-filter="HUMANITARIAN" type="button"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:3px;" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>Допомога (${aidCount})</button>
         <button class="cat-chip ${dealFilter === "LOCKED" ? "is-active" : ""}" data-d-filter="LOCKED" type="button">🔒 На перевірці (${lockedCount})</button>
       </div>
       ${filtered.map((d) => {
@@ -478,7 +478,7 @@
             </div>
             <div class="admin-row-actions">
               <button class="secondary-btn" data-d-view="${st.escapeHtml(d.syncKey)}" type="button">Переглянути</button>
-              <button class="secondary-btn" data-d-fb="${st.escapeHtml(d.syncKey)}" type="button" title="Сформувати пост для Facebook">📘 Пост FB</button>
+              <button class="secondary-btn" data-d-fb="${st.escapeHtml(d.syncKey)}" type="button" title="Сформувати пост для Facebook"><svg viewBox="0 0 24 24" width="13" height="13" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#1877F2"></rect><path d="M15 8h-1.8c-.7 0-1.2.5-1.2 1.2V11h3l-.4 2.8H12V20H9.2v-6.2H7V11h2.2V8.8C9.2 6.8 10.6 5.4 12.8 5.4c1 0 1.9.1 2.2.2V8z" fill="#FFFFFF"></path></svg>Пост FB</button>
               <button class="secondary-btn" data-d-link-tog="${st.escapeHtml(d.syncKey)}" type="button">${linkOk ? "🔒 Закрити" : "✓ Схвалити"}</button>
               ${hasBackup ? `<button class="secondary-btn" data-d-link-rev="${st.escapeHtml(d.syncKey)}" type="button">↩ Повернути</button>` : ""}
               <button class="admin-toggle-btn ${pub ? "is-on" : ""}" data-d-tog="${st.escapeHtml(d.syncKey)}" type="button">${pub ? "Увімк." : "Вимк."}</button>

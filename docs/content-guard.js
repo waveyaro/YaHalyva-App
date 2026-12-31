@@ -21,6 +21,9 @@
   var allowPromoWrite = false;
   var toastTimer = null;
   var blurTimer = null;
+  var shotLockUntil = 0;
+  var lastReadActivityTs = 0;
+  var blurReason = "";
   var quipIdx = 0;
 
   function isAdmin() {
@@ -86,9 +89,15 @@
       shield.setAttribute("aria-hidden", "true");
       shield.innerHTML =
         '<div class="yh-blur-shield-card">' +
-        '<div class="yh-blur-shield-ico">&#128737;</div>' +
+        '<div class="yh-blur-shield-ico" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#FF7043" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>' +
+        '<path d="M9 12l2 2 4-4"></path>' +
+        '</svg>' +
+        '</div>' +
         '<div class="yh-blur-shield-title">YaHalyava • Контент захищено</div>' +
         '<div class="yh-blur-shield-sub">yahalyva.pp.ua</div>' +
+        '<div class="yh-blur-shield-hint">Прокрутіть або натисніть у вікні, щоб продовжити читання</div>' +
         '</div>';
       document.body.appendChild(shield);
     }
@@ -140,27 +149,59 @@
     }
   }
 
-  function flashBlur() {
+  function isBlurred() {
+    return document.documentElement.className.indexOf("yh-guard-blur") !== -1;
+  }
+
+  function isTouchPrimary() {
+    try {
+      if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return true;
+    } catch (e) {}
+    return ("ontouchstart" in window) && (navigator.maxTouchPoints || 0) > 0 && window.innerWidth <= 900;
+  }
+
+  function flashBlur(durationMs) {
+    var ms = durationMs || 1800;
+    shotLockUntil = Date.now() + ms;
+    blurReason = "shot";
     setBlur(true);
     if (blurTimer) clearTimeout(blurTimer);
     blurTimer = setTimeout(function () {
-      if (!document.hidden) setBlur(false);
-    }, 1400);
+      if (!document.hidden && Date.now() >= shotLockUntil) {
+        blurReason = "";
+        setBlur(false);
+      }
+    }, ms + 30);
+  }
+
+  function onReadActivity() {
+    if (isAdmin()) return;
+    lastReadActivityTs = Date.now();
+    if (isBlurred() && !document.hidden && Date.now() >= shotLockUntil) {
+      if (blurTimer) clearTimeout(blurTimer);
+      blurReason = "";
+      setBlur(false);
+    }
   }
 
   function onVisibilityChange() {
     if (isAdmin()) {
+      blurReason = "";
       setBlur(false);
       return;
     }
     if (document.hidden) {
       if (blurTimer) clearTimeout(blurTimer);
+      blurReason = "hidden";
       setBlur(true);
-    } else {
+    } else if (Date.now() >= shotLockUntil) {
       if (blurTimer) clearTimeout(blurTimer);
       blurTimer = setTimeout(function () {
-        setBlur(false);
-      }, 220);
+        if (!document.hidden && Date.now() >= shotLockUntil) {
+          blurReason = "";
+          setBlur(false);
+        }
+      }, 140);
     }
   }
 
@@ -169,30 +210,47 @@
       setBlur(false);
       return;
     }
+    if (Date.now() < shotLockUntil) {
+      setBlur(true);
+      return;
+    }
     if (blurTimer) clearTimeout(blurTimer);
+    var delayMs = isTouchPrimary() ? 60 : 280;
     blurTimer = setTimeout(function () {
       if (isAdmin()) return;
       if (isIframeFocused() || isEditable(document.activeElement)) return;
+      // On desktop, don't blur right in the middle of active scrolling/reading.
+      if (!isTouchPrimary() && !document.hidden && (Date.now() - lastReadActivityTs) < 550) {
+        return;
+      }
+      blurReason = "blur";
       setBlur(true);
-    }, 40);
+    }, delayMs);
   }
 
   function onWindowFocus() {
+    if (Date.now() < shotLockUntil) return;
     if (blurTimer) clearTimeout(blurTimer);
     blurTimer = setTimeout(function () {
-      if (!document.hidden) setBlur(false);
-    }, 160);
+      if (!document.hidden && Date.now() >= shotLockUntil) {
+        blurReason = "";
+        setBlur(false);
+      }
+    }, 100);
   }
 
   function onPageHide() {
     if (!isAdmin()) {
       if (blurTimer) clearTimeout(blurTimer);
+      blurReason = "hidden";
       setBlur(true);
     }
   }
 
   function onPageShow() {
+    if (Date.now() < shotLockUntil) return;
     if (blurTimer) clearTimeout(blurTimer);
+    blurReason = "";
     setBlur(false);
   }
 
@@ -304,21 +362,29 @@
     var mod = e.ctrlKey || e.metaKey;
 
     if (key === "PrintScreen" || code === 44) {
-      flashBlur();
+      flashBlur(1800);
       copyWithAttribution("Скріншот зі сторінки YaHalyava");
+      showNotice(pick(SHOT_QUIPS));
+      return;
+    }
+
+    // Windows Snipping Tool (Win+Shift+S) & macOS screenshot chords (Cmd+Shift+3/4/5)
+    if (e.metaKey && e.shiftKey && (lower === "s" || lower === "3" || lower === "4" || lower === "5" || key === "Shift" || key === "Meta")) {
+      flashBlur(2000);
       showNotice(pick(SHOT_QUIPS));
       return;
     }
 
     if (key === "F12" || code === 123) {
       e.preventDefault();
+      flashBlur(1400);
       showNotice("Код сайту під охороною кави та здорового глузду — " + SITE_URL);
       return;
     }
 
     if (mod && e.shiftKey && (lower === "i" || lower === "j" || lower === "c" || lower === "s")) {
       e.preventDefault();
-      flashBlur();
+      flashBlur(1800);
       showNotice(pick(SHOT_QUIPS));
       return;
     }
@@ -360,6 +426,11 @@
   window.addEventListener("focus", onWindowFocus, true);
   window.addEventListener("pagehide", onPageHide, true);
   window.addEventListener("pageshow", onPageShow, true);
+  window.addEventListener("scroll", onReadActivity, true);
+  window.addEventListener("wheel", onReadActivity, true);
+  window.addEventListener("touchmove", onReadActivity, true);
+  document.addEventListener("mousemove", onReadActivity, true);
+  document.addEventListener("pointerdown", onReadActivity, true);
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", applyState);

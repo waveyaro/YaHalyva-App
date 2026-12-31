@@ -36,27 +36,49 @@
     if (!g || !cu || !cu.isAdminSignedIn()) return;
     state.loading = true;
     state.error = "";
+    state.needAuth = false;
     draw(container, ctx, ui);
+    var errs = [];
     try {
-      var res = await Promise.all([
-        g.fetchAffiliateConfig(true),
-        g.adminListPartners(),
-        g.adminListSales(),
-        g.adminListClicks(),
-        g.fsListCollection("deal_vote_stats", false).catch(function () { return []; })
-      ]);
-      state.cfg = res[0] || state.cfg;
-      state.partners = res[1] || [];
-      state.sales = res[2] || [];
-      state.clicks = res[3] || [];
-      state.voteStats = (res[4] || []).filter(function (v) { return (v.expiredCount || 0) > 0; })
-        .sort(function (a, b) { return (b.expiredCount || 0) - (a.expiredCount || 0); });
-    } catch (e) {
-      state.error = e.message || String(e);
-    } finally {
-      state.loading = false;
-      draw(container, ctx, ui);
+      var cfgRes = await g.fetchAffiliateConfig(true);
+      state.cfg = cfgRes || state.cfg;
+    } catch (e) {}
+
+    var tasks = [
+      { key: "partners", fn: function () { return g.adminListPartners(); } },
+      { key: "sales", fn: function () { return g.adminListSales(); } },
+      { key: "clicks", fn: function () { return g.adminListClicks(); } },
+      { key: "votes", fn: function () { return g.fsListCollection("deal_vote_stats", false); } }
+    ];
+    for (var i = 0; i < tasks.length; i++) {
+      var t = tasks[i];
+      try {
+        var val = await t.fn();
+        if (t.key === "partners") state.partners = val || [];
+        else if (t.key === "sales") state.sales = val || [];
+        else if (t.key === "clicks") state.clicks = val || [];
+        else if (t.key === "votes") {
+          state.voteStats = (val || []).filter(function (v) { return (v.expiredCount || 0) > 0; })
+            .sort(function (a, b) { return (b.expiredCount || 0) - (a.expiredCount || 0); });
+        }
+      } catch (e) {
+        if (t.key !== "votes") {
+          if (e && (e.code === "AUTH_REQUIRED" || e.status === 401 || e.status === 403)) {
+            state.needAuth = true;
+          }
+          errs.push(t.key + ": " + ((e && e.status) ? "HTTP " + e.status : (e && e.message || e)));
+        }
+      }
     }
+    if (state.needAuth) {
+      var sess = cu.readFbSession ? cu.readFbSession() : null;
+      var sInfo = sess ? (sess.email + (sess.emailVerified ? " • verified" : " • unverified")) : "немає сесії";
+      state.error = "Немає доступу до даних партнерки (" + errs.join(", ") + "). Сесія Google: " + sInfo + ". Перезайдіть через Google waveyaro@gmail.com у вкладці «Користувачі» або натисніть «Оновити».";
+    } else if (errs.length) {
+      state.error = errs.join(" | ");
+    }
+    state.loading = false;
+    draw(container, ctx, ui);
   }
 
   function render(container, ctx, ui) {
@@ -104,7 +126,14 @@
       '<button type="button" class="secondary-btn" id="affRefreshBtn">' + (state.loading ? "Оновлення..." : "Оновити") + '</button>' +
       '<button type="button" class="secondary-btn" id="affExportCsvBtn">Експорт CSV</button>' +
       '</div></div>' +
-      (state.error ? '<div class="empty-inline-hint">Помилка: ' + esc(state.error) + '</div>' : '') +
+      (state.error
+        ? '<div class="empty-inline-hint" style="border-color:rgba(255,87,34,0.5);margin-bottom:10px;">' +
+          '<div>' + esc(state.error) + '</div>' +
+          (state.needAuth && ui && ui.setCommunitySub
+            ? '<div style="margin-top:8px;"><button type="button" class="primary-btn" id="affGoUsersBtn">Перейти до входу Google</button></div>'
+            : '') +
+          '</div>'
+        : '') +
 
       '<div class="yh-kpi-grid">' +
       '<div class="yh-kpi-card"><small>Партнерів / Кліків</small><strong>' + state.partners.length + ' / ' + state.clicks.length + '</strong></div>' +
@@ -191,6 +220,10 @@
           }).join("") + '</div>'
         : '');
 
+    var goUsersBtn = container.querySelector("#affGoUsersBtn");
+    if (goUsersBtn && ui && ui.setCommunitySub) {
+      goUsersBtn.onclick = function () { ui.setCommunitySub("users"); };
+    }
     container.querySelector("#affRefreshBtn").onclick = function () { refreshAll(container, ctx, ui); };
     container.querySelector("#affExportCsvBtn").onclick = function () { g.adminExportLedgerCsv(state.partners, state.sales); toast("CSV завантажено!"); };
     container.querySelector("#affSaveCfgBtn").onclick = async function () {

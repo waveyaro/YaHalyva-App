@@ -125,7 +125,13 @@
     if (useAuth) {
       var c = CU();
       var token = c && c.getValidIdToken ? await c.getValidIdToken() : "";
-      if (token) headers.Authorization = "Bearer " + token;
+      if (!token) {
+        var authErr = new Error("AUTH_REQUIRED: Потрібно повторно увійти через Google (waveyaro@gmail.com).");
+        authErr.status = 401;
+        authErr.code = "AUTH_REQUIRED";
+        throw authErr;
+      }
+      headers.Authorization = "Bearer " + token;
     }
     var res = await fetch(fsBase() + path, Object.assign({}, opts || {}, { headers: Object.assign(headers, (opts && opts.headers) || {}) }));
     if (!res.ok) {
@@ -133,6 +139,7 @@
       try { errTxt = await res.text(); } catch (e) {}
       var err = new Error("FS_" + res.status + ": " + errTxt.slice(0, 180));
       err.status = res.status;
+      if (res.status === 401 || res.status === 403) err.code = "PERMISSION_DENIED";
       throw err;
     }
     if (res.status === 204) return null;
@@ -146,20 +153,23 @@
   }
 
   async function fsListCollection(colPath, useAuth) {
+    // Use structuredQuery (:runQuery) — on named Firestore DBs documents.list GET can return 403 even when list rules allow access.
+    var rows = await fsFetch(":runQuery", {
+      method: "POST",
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: colPath }],
+          limit: 300
+        }
+      })
+    }, useAuth);
     var docs = [];
-    var pageToken = "";
-    for (var i = 0; i < 4; i++) {
-      var url = "/" + colPath + "?pageSize=200" + (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : "");
-      var json = await fsFetch(url, { method: "GET" }, useAuth);
-      if (json && Array.isArray(json.documents)) {
-        json.documents.forEach(function (d) {
-          var parsed = fromFsDoc(d);
-          if (parsed) docs.push(parsed);
-        });
+    (Array.isArray(rows) ? rows : []).forEach(function (r) {
+      if (r && r.document) {
+        var parsed = fromFsDoc(r.document);
+        if (parsed) docs.push(parsed);
       }
-      if (json && json.nextPageToken) pageToken = json.nextPageToken;
-      else break;
-    }
+    });
     return docs;
   }
 

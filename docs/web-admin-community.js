@@ -112,6 +112,7 @@
     panel.innerHTML = `
       <div class="admin-subtabs" role="tablist">
         <button class="cat-chip focusable ${sub === "users" ? "is-active" : ""}" data-csub="users" type="button">👤 Користувачі (${users.length})</button>
+        <button class="cat-chip focusable ${sub === "security" ? "is-active" : ""}" data-csub="security" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>Безпека</button>
         <button class="cat-chip focusable ${sub === "advertisers" ? "is-active" : ""}" data-csub="advertisers" type="button">🏢 Рекламодавці (${advertisers.length})</button>
         <button class="cat-chip focusable ${sub === "submissions" ? "is-active" : ""}" data-csub="submissions" type="button">📥 Заявки (${pendingSubs}/${submissions.length})</button>
         <button class="cat-chip focusable ${sub === "giveaways" ? "is-active" : ""}" data-csub="giveaways" type="button">🏆 Розіграші (${giveaways.length})</button>
@@ -125,6 +126,7 @@
 
     const body = panel.querySelector("#communitySubBody");
     if (sub === "users") renderUsersSub(body, ctx, ui);
+    else if (sub === "security" && window.YaHalyavaAdminSecurity) window.YaHalyavaAdminSecurity.render(body, ctx, ui);
     else if (sub === "advertisers") renderAdvertisersSub(body, ctx, ui);
     else if (sub === "submissions") renderSubmissionsSub(body, ctx, ui);
     else renderGiveawaysSub(body, ctx, ui);

@@ -630,11 +630,24 @@ fun YaHalyavaApp(
     var showSupportSheet by rememberSaveable { mutableStateOf(false) }
     var showStartupSplash by rememberSaveable { mutableStateOf(true) }
     var homeScrollSignal by remember { mutableIntStateOf(0) }
+    var fullBlockStatus by remember { mutableStateOf(com.example.firebase.FullBlockStatus()) }
 
     LaunchedEffect(Unit) {
         if (showStartupSplash) {
             delay(1450L)
             showStartupSplash = false
+        }
+    }
+
+    LaunchedEffect(currentUser?.id, currentUser?.email) {
+        runCatching {
+            fullBlockStatus = com.example.firebase.SecurityShieldRepository.runStartupProtectionCheck(
+                context = appContext,
+                email = currentUser?.email.orEmpty(),
+                phone = currentUser?.phone.orEmpty(),
+                displayName = currentUser?.fullName.orEmpty(),
+                force = false
+            )
         }
     }
 
@@ -1994,6 +2007,25 @@ fun YaHalyavaApp(
             YaHalyavaStartupSplash(
                 language = language,
                 onDismiss = { showStartupSplash = false }
+            )
+        }
+
+        if (fullBlockStatus.isBlocked && !showStartupSplash) {
+            com.example.ui.components.BlockedAccessOverlay(
+                status = fullBlockStatus,
+                onRecheck = {
+                    scope.launch {
+                        runCatching {
+                            fullBlockStatus = com.example.firebase.SecurityShieldRepository.runStartupProtectionCheck(
+                                context = appContext,
+                                email = currentUser?.email.orEmpty(),
+                                phone = currentUser?.phone.orEmpty(),
+                                displayName = currentUser?.fullName.orEmpty(),
+                                force = true
+                            )
+                        }
+                    }
+                }
             )
         }
     }

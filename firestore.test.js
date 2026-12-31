@@ -759,3 +759,139 @@ test("User Cloud Bookmarks: owner can create, list, update, and delete; cross-us
     aliceDb.collection("users").doc(ALICE_UID).collection("bookmarks").doc("promoter_coffee_1").delete()
   );
 });
+
+test("Security Center: public zero-PII config get, append-only visitor_logs, immutable audit, admin-only manual_bans", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const spoofAdminDb = testEnv.authenticatedContext("spoof_uid", {
+    email: "waveyaro@gmail.com",
+    email_verified: false,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const nowMs = Date.now() - 2000;
+  const nowTs = new Date(nowMs);
+  const hashId = "a".repeat(64);
+
+  // Admin writes security_config/global; unauth & non-admin cannot write or list
+  await assertFails(
+    aliceDb.collection("security_config").doc("global").set({
+      loggingEnabled: false,
+      countryBlockEnabled: false,
+      fullScreenBlock: false,
+      allowSearchBots: true,
+      blockedCountries: "",
+    })
+  );
+  await assertFails(
+    spoofAdminDb.collection("security_config").doc("global").set({
+      loggingEnabled: false,
+      countryBlockEnabled: false,
+      fullScreenBlock: false,
+      allowSearchBots: true,
+      blockedCountries: "",
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("security_config").doc("global").set({
+      loggingEnabled: true,
+      countryBlockEnabled: true,
+      fullScreenBlock: true,
+      allowSearchBots: true,
+      blockedCountries: "RU,BY",
+      blockMessage: "Доступ з вашого регіону обмежено.",
+      updatedAtMillis: nowMs,
+      updatedAt: nowTs,
+    })
+  );
+  await assertSucceeds(unauthDb.collection("security_config").doc("global").get());
+  await assertFails(unauthDb.collection("security_config").get());
+
+  // Unauthenticated visitor can ONLY create a valid visitor_log, cannot read/list/update/delete
+  await assertSucceeds(
+    unauthDb.collection("visitor_logs").doc("v_test_001").set({
+      visitId: "v_test_001",
+      eventType: "VISIT",
+      platform: "WEB",
+      isRegistered: false,
+      wasBlocked: false,
+      ip: "203.0.113.42",
+      countryCode: "UA",
+      countryName: "Ukraine",
+      city: "Kyiv",
+      isp: "Example Telecom",
+      asn: "AS64512",
+      userAgent: "Mozilla/5.0 Chrome/109",
+      deviceLabel: "Chrome 109 / Windows 7",
+      deviceId: "web_abc12345",
+      createdAtMillis: nowMs,
+      createdAt: nowTs,
+    })
+  );
+  await assertFails(unauthDb.collection("visitor_logs").doc("v_test_001").get());
+  await assertFails(unauthDb.collection("visitor_logs").get());
+  await assertFails(aliceDb.collection("visitor_logs").get());
+  await assertFails(
+    adminDb.collection("visitor_logs").doc("v_test_001").update({ city: "Tampered" })
+  );
+  await assertFails(
+    unauthDb.collection("visitor_logs").doc("v_bad").set({
+      visitId: "v_bad",
+      eventType: "VISIT",
+      platform: "WEB",
+      ghostField: "hack",
+      createdAtMillis: nowMs,
+    })
+  );
+  await assertSucceeds(adminDb.collection("visitor_logs").get());
+  await assertSucceeds(adminDb.collection("visitor_logs").doc("v_test_001").delete());
+
+  // security_audit: strictly admin-only immutable log
+  await assertFails(
+    aliceDb.collection("security_audit").doc("ev_1").set({
+      eventId: "ev_1",
+      action: "ADMIN_LOGIN",
+      createdAtMillis: nowMs,
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("security_audit").doc("ev_1").set({
+      eventId: "ev_1",
+      action: "BAN_ADD",
+      actorEmail: "waveyaro@gmail.com",
+      actorUid: ADMIN_UID,
+      target: "203.0.113.99",
+      details: "Manual IP ban",
+      platform: "WEB",
+      createdAtMillis: nowMs,
+      createdAt: nowTs,
+    })
+  );
+  await assertFails(aliceDb.collection("security_audit").get());
+  await assertFails(adminDb.collection("security_audit").doc("ev_1").update({ action: "LOGS_PURGE" }));
+  await assertSucceeds(adminDb.collection("security_audit").get());
+
+  // manual_bans: strictly admin-only raw value registry
+  await assertFails(unauthDb.collection("manual_bans").doc(hashId).get());
+  await assertFails(aliceDb.collection("manual_bans").get());
+  await assertSucceeds(
+    adminDb.collection("manual_bans").doc(hashId).set({
+      hashId,
+      kind: "IP",
+      rawValue: "203.0.113.99",
+      active: true,
+      blockedUntilMillis: 0,
+      reason: "Spam bot",
+      createdAtMillis: nowMs,
+      createdBy: "waveyaro@gmail.com",
+    })
+  );
+  await assertSucceeds(adminDb.collection("manual_bans").get());
+  await assertSucceeds(adminDb.collection("manual_bans").doc(hashId).delete());
+});
+

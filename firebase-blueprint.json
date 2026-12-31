@@ -454,6 +454,18 @@
     "/portal_content/{itemId}": {
       "schema": { "$ref": "#/entities/PortalContentItem" },
       "description": "Live OTA publications, ads, giveaways, info pages, and announcements synced in real time across user devices."
+    },
+    "/security_config/global": {
+      "description": "Public zero-PII security toggles, manual blocked ISO country codes, and block screen message (admin write only)."
+    },
+    "/visitor_logs/{visitId}": {
+      "description": "Append-only guest and registered visitor telemetry (IP, country, ISP/ASN, device, referrer) for anti-fraud & cyberpolice export; admin read/delete only."
+    },
+    "/security_audit/{eventId}": {
+      "description": "Immutable admin-only audit log of logins, config changes, bans, country updates, and evidence exports."
+    },
+    "/manual_bans/{banId}": {
+      "description": "Admin-only registry of manually blocked IPs and device IDs mapped to zero-PII blocked_access SHA-256 hashes."
     }
   }
 }

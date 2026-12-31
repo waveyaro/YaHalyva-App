@@ -585,5 +585,156 @@ service cloud.firestore {
       allow create, update: if isAdmin() && isValidHashId(hashId) && isValidBlockedEntry(incoming());
       allow delete: if isAdmin();
     }
+
+    function isValidSecurityConfig(data) {
+      return data.loggingEnabled is bool &&
+             data.countryBlockEnabled is bool &&
+             data.fullScreenBlock is bool &&
+             data.allowSearchBots is bool &&
+             data.blockedCountries is string && data.blockedCountries.size() <= 300 && data.blockedCountries.matches('^[A-Z,]*$') &&
+             (!('blockMessage' in data) || (data.blockMessage is string && data.blockMessage.size() <= 400)) &&
+             (!('updatedAtMillis' in data) || (data.updatedAtMillis is int && data.updatedAtMillis >= 0)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidVisitorEventType(t) {
+      return t is string && t in ['VISIT', 'REGISTER', 'LOGIN', 'ADMIN_AUTH_FAIL', 'BLOCKED_HIT', 'LOGOUT'];
+    }
+
+    function isValidVisitorLog(data) {
+      return data.visitId is string && data.visitId.size() >= 1 && data.visitId.size() <= 128 &&
+             isValidVisitorEventType(data.eventType) &&
+             isValidPlatform(data.platform) &&
+             (!('isRegistered' in data) || data.isRegistered is bool) &&
+             (!('wasBlocked' in data) || data.wasBlocked is bool) &&
+             (!('isProxyHint' in data) || data.isProxyHint is bool) &&
+             (!('accountDocId' in data) || (data.accountDocId is string && data.accountDocId.size() <= 128)) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             (!('ip' in data) || (data.ip is string && data.ip.size() <= 64)) &&
+             (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 8)) &&
+             (!('countryName' in data) || (data.countryName is string && data.countryName.size() <= 80)) &&
+             (!('region' in data) || (data.region is string && data.region.size() <= 80)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+             (!('isp' in data) || (data.isp is string && data.isp.size() <= 140)) &&
+             (!('asn' in data) || (data.asn is string && data.asn.size() <= 40)) &&
+             (!('org' in data) || (data.org is string && data.org.size() <= 140)) &&
+             (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 350)) &&
+             (!('deviceLabel' in data) || (data.deviceLabel is string && data.deviceLabel.size() <= 160)) &&
+             (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 128)) &&
+             (!('screen' in data) || (data.screen is string && data.screen.size() <= 40)) &&
+             (!('language' in data) || (data.language is string && data.language.size() <= 32)) &&
+             (!('timezone' in data) || (data.timezone is string && data.timezone.size() <= 64)) &&
+             (!('referrer' in data) || (data.referrer is string && data.referrer.size() <= 300)) &&
+             (!('entryUrl' in data) || (data.entryUrl is string && data.entryUrl.size() <= 300)) &&
+             (!('blockReason' in data) || (data.blockReason is string && data.blockReason.size() <= 300)) &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             (!('createdAt' in data) || (data.createdAt is timestamp && data.createdAt <= request.time));
+    }
+
+    function isValidAuditAction(a) {
+      return a is string && a in [
+        'ADMIN_LOGIN', 'ADMIN_AUTH_FAIL', 'CONFIG_UPDATE',
+        'BAN_ADD', 'BAN_REMOVE', 'COUNTRY_BLOCK_UPDATE',
+        'EXPORT_REPORT', 'LOGS_PURGE'
+      ];
+    }
+
+    function isValidSecurityAudit(data) {
+      return data.eventId is string && data.eventId.size() >= 1 && data.eventId.size() <= 128 &&
+             isValidAuditAction(data.action) &&
+             (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 160)) &&
+             (!('actorUid' in data) || (data.actorUid is string && data.actorUid.size() <= 128)) &&
+             (!('target' in data) || (data.target is string && data.target.size() <= 180)) &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 500)) &&
+             (!('platform' in data) || isValidPlatform(data.platform)) &&
+             (!('ip' in data) || (data.ip is string && data.ip.size() <= 64)) &&
+             (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 8)) &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             (!('createdAt' in data) || (data.createdAt is timestamp && data.createdAt <= request.time));
+    }
+
+    function isValidManualBan(data) {
+      return data.hashId is string && isValidHashId(data.hashId) &&
+             data.kind is string && data.kind in ['IP', 'DEVICE', 'ACCOUNT'] &&
+             data.rawValue is string && data.rawValue.size() >= 1 && data.rawValue.size() <= 160 &&
+             data.active is bool &&
+             (!('blockedUntilMillis' in data) || (data.blockedUntilMillis is int && data.blockedUntilMillis >= 0)) &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 400)) &&
+             (!('createdAtMillis' in data) || (data.createdAtMillis is int && data.createdAtMillis >= 0)) &&
+             (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 160));
+    }
+
+    match /security_config/{docId} {
+      // Zero-PII public config read for country blocklist & overlay toggle; admin-only writes.
+      allow get: if docId == 'global';
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+                               docId == 'global' &&
+                               incoming().keys().hasAll([
+                                 'loggingEnabled', 'countryBlockEnabled',
+                                 'fullScreenBlock', 'allowSearchBots', 'blockedCountries'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'loggingEnabled', 'countryBlockEnabled',
+                                 'fullScreenBlock', 'allowSearchBots',
+                                 'blockedCountries', 'blockMessage',
+                                 'updatedAtMillis', 'updatedAt'
+                               ]) &&
+                               isValidSecurityConfig(incoming());
+      allow delete: if isAdmin() && docId == 'global';
+    }
+
+    match /visitor_logs/{visitId} {
+      // Append-only write for visitors (no PII leak: read/list/delete strictly admin-only, immutable).
+      allow get, list, delete: if isAdmin();
+      allow update: if false;
+      allow create: if isValidId(visitId) &&
+                       incoming().visitId == visitId &&
+                       incoming().keys().hasAll(['visitId', 'eventType', 'platform', 'createdAtMillis']) &&
+                       incoming().keys().hasOnly([
+                         'visitId', 'eventType', 'platform',
+                         'isRegistered', 'wasBlocked', 'isProxyHint',
+                         'accountDocId', 'displayName', 'email', 'phone',
+                         'ip', 'countryCode', 'countryName', 'region', 'city',
+                         'isp', 'asn', 'org',
+                         'userAgent', 'deviceLabel', 'deviceId',
+                         'screen', 'language', 'timezone',
+                         'referrer', 'entryUrl', 'blockReason',
+                         'createdAtMillis', 'createdAt'
+                       ]) &&
+                       isValidVisitorLog(incoming());
+    }
+
+    match /security_audit/{eventId} {
+      // Strictly admin-only immutable audit log.
+      allow get, list, delete: if isAdmin();
+      allow update: if false;
+      allow create: if isAdmin() &&
+                       isValidId(eventId) &&
+                       incoming().eventId == eventId &&
+                       incoming().keys().hasAll(['eventId', 'action', 'createdAtMillis']) &&
+                       incoming().keys().hasOnly([
+                         'eventId', 'action', 'actorEmail', 'actorUid',
+                         'target', 'details', 'platform', 'ip', 'countryCode',
+                         'createdAtMillis', 'createdAt'
+                       ]) &&
+                       isValidSecurityAudit(incoming());
+    }
+
+    match /manual_bans/{banId} {
+      // Admin-only registry of manually blocked IPs/devices (raw values never exposed publicly).
+      allow get, list, delete: if isAdmin();
+      allow create, update: if isAdmin() &&
+                               isValidHashId(banId) &&
+                               incoming().hashId == banId &&
+                               incoming().keys().hasAll(['hashId', 'kind', 'rawValue', 'active']) &&
+                               incoming().keys().hasOnly([
+                                 'hashId', 'kind', 'rawValue', 'active',
+                                 'blockedUntilMillis', 'reason', 'createdAtMillis', 'createdBy'
+                               ]) &&
+                               isValidManualBan(incoming());
+    }
   }
 }

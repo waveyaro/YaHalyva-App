@@ -1277,6 +1277,14 @@ fun AdminDashboardScreen(
                             )
                         }
 
+                        item(key = "admin_security_card") {
+                            com.example.ui.components.AdminSecurityCard(
+                                language = language,
+                                googleEmail = googleEmail,
+                                onShowMessage = onShowMessage
+                            )
+                        }
+
                         item(key = "fcm_realtime_dispatch_card") {
                             com.example.ui.components.AdminFcmDispatchCard(
                                 language = language,

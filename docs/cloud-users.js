@@ -684,6 +684,8 @@
 
   window.YaHalyavaCloudUsers = {
     ADMIN_EMAIL,
+    FIRESTORE_BASE,
+    getValidIdToken,
     getOrCreateDeviceId,
     getDeviceLabel,
     fetchPublicIp,

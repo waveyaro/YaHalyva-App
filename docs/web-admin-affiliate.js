@@ -30,6 +30,35 @@
     el._yhTimer = setTimeout(function () { el.hidden = true; }, 3200);
   }
 
+  function readJwtInfo(cu) {
+    try {
+      var s = cu && cu.readFbSession ? cu.readFbSession() : null;
+      if (!s || !s.idToken) return "немає токена";
+      var parts = String(s.idToken).split(".");
+      if (parts.length < 2) return s.email || "некоректний токен";
+      var b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      var json = JSON.parse(atob(b64));
+      var expLeft = json.exp ? Math.round((json.exp * 1000 - Date.now()) / 60000) : 0;
+      return (json.email || s.email || "?") +
+        " • verified=" + String(json.email_verified) +
+        " • aud=" + (json.aud || "?") +
+        " • exp=" + (expLeft >= 0 ? expLeft + "хв" : "ПРОСТРОЧЕНО");
+    } catch (e) {
+      var s2 = cu && cu.readFbSession ? cu.readFbSession() : null;
+      return s2 ? (s2.email + " • verified=" + s2.emailVerified) : "помилка токена";
+    }
+  }
+
+  function explainError(e, cu, label) {
+    var msg = (e && e.message) ? String(e.message) : String(e || "");
+    var isPerm = e && (e.code === "AUTH_REQUIRED" || e.code === "PERMISSION_DENIED" || e.status === 401 || e.status === 403);
+    if (isPerm) {
+      return "Немає доступу (" + (label || "запит") + ", HTTP " + (e.status || 403) + "). Сесія: " + readJwtInfo(cu) +
+        ". Натисніть «Перейти до входу Google» і увійдіть через waveyaro@gmail.com.";
+    }
+    return (label ? label + ": " : "") + msg;
+  }
+
   async function refreshAll(container, ctx, ui) {
     var g = G();
     var cu = CU();
@@ -63,7 +92,7 @@
         }
       } catch (e) {
         if (t.key !== "votes") {
-          if (e && (e.code === "AUTH_REQUIRED" || e.status === 401 || e.status === 403)) {
+          if (e && (e.code === "AUTH_REQUIRED" || e.code === "PERMISSION_DENIED" || e.status === 401 || e.status === 403)) {
             state.needAuth = true;
           }
           errs.push(t.key + ": " + ((e && e.status) ? "HTTP " + e.status : (e && e.message || e)));
@@ -71,9 +100,7 @@
       }
     }
     if (state.needAuth) {
-      var sess = cu.readFbSession ? cu.readFbSession() : null;
-      var sInfo = sess ? (sess.email + (sess.emailVerified ? " • verified" : " • unverified")) : "немає сесії";
-      state.error = "Немає доступу до даних партнерки (" + errs.join(", ") + "). Сесія Google: " + sInfo + ". Перезайдіть через Google waveyaro@gmail.com у вкладці «Користувачі» або натисніть «Оновити».";
+      state.error = "Немає доступу до даних партнерки (" + errs.join(", ") + "). Сесія: " + readJwtInfo(cu) + ". Перезайдіть через Google waveyaro@gmail.com у вкладці «Користувачі».";
     } else if (errs.length) {
       state.error = errs.join(" | ");
     }
@@ -121,7 +148,7 @@
 
     container.innerHTML =
       '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">' +
-      '<strong>Партнерка та комісії YaTech (0–100%)</strong>' +
+      '<strong>Партнерка та комісії YaTech (0–100%) <small style="opacity:0.55;font-weight:600;">v3</small></strong>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
       '<button type="button" class="secondary-btn" id="affRefreshBtn">' + (state.loading ? "Оновлення..." : "Оновити") + '</button>' +
       '<button type="button" class="secondary-btn" id="affExportCsvBtn">Експорт CSV</button>' +
@@ -236,7 +263,7 @@
         });
         toast("Налаштування партнерки збережено!");
         refreshAll(container, ctx, ui);
-      } catch (e) { toast("Помилка: " + (e.message || "")); }
+      } catch (e) { state.needAuth = true; state.error = explainError(e, CU(), "Збереження ставки"); draw(container, ctx, ui); toast("Помилка збереження ставки"); }
     };
 
     var pSearch = container.querySelector("#affPartnerSearch");
@@ -284,7 +311,7 @@
         });
         toast("Продаж додано й баланс партнера оновлено!");
         refreshAll(container, ctx, ui);
-      } catch (e) { toast("Помилка: " + (e.message || "")); }
+      } catch (e) { state.needAuth = true; state.error = explainError(e, CU(), "Додавання продажу"); draw(container, ctx, ui); toast("Помилка додавання продажу"); }
     };
 
     container.querySelectorAll("[data-aff-p]").forEach(function (row) {
@@ -297,7 +324,7 @@
           await g.adminUpdatePartnerRate(uid, useC, pct, en);
           toast("Ставку партнера оновлено!");
           refreshAll(container, ctx, ui);
-        } catch (e) { toast("Помилка: " + (e.message || "")); }
+        } catch (e) { state.needAuth = true; state.error = explainError(e, CU(), "Ставка партнера"); draw(container, ctx, ui); toast("Помилка оновлення ставки"); }
       };
     });
 
@@ -311,7 +338,7 @@
             await g.adminUpdateSaleStatus(sale, b.dataset.saleSt);
             toast("Статус змінено: " + b.dataset.saleSt);
             refreshAll(container, ctx, ui);
-          } catch (e) { toast("Помилка: " + (e.message || "")); }
+          } catch (e) { state.needAuth = true; state.error = explainError(e, CU(), "Статус продажу"); draw(container, ctx, ui); toast("Помилка зміни статусу"); }
         };
       });
     });

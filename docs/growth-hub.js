@@ -859,14 +859,20 @@
 
   /* ── 7. Admin APIs (0–100% Commission & Ledger) ── */
   async function adminSaveAffiliateConfig(cfg) {
+    var pct = Number(cfg.defaultPercent);
+    if (!isFinite(pct)) pct = 0;
+    pct = Math.round(Math.max(0, Math.min(100, pct)) * 100) / 100;
     var payload = {
       enabled: Boolean(cfg.enabled),
-      defaultPercent: Math.max(0, Math.min(100, Number(cfg.defaultPercent) || 0)),
+      defaultPercent: pct,
       attributionDays: Math.max(1, Math.min(90, Math.round(Number(cfg.attributionDays) || 30))),
       payoutNote: String(cfg.payoutNote || "").slice(0, 400),
       updatedAtMillis: Date.now()
     };
-    await fsPatch("/affiliate_config/global", payload, true);
+    await fsFetch("/affiliate_config/global", {
+      method: "PATCH",
+      body: JSON.stringify(fsFields(payload))
+    }, true);
     cachedAffConfig = payload;
     await adminLogAudit("AFFILIATE_CONFIG_UPDATE", payload.defaultPercent + "%", "enabled=" + payload.enabled + " days=" + payload.attributionDays);
     return payload;

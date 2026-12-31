@@ -1,5 +1,5 @@
 /* YaHalyava Service Worker — lightweight offline shell & network-first data (Chrome 109 / Win7 safe) */
-var CACHE_VERSION = "yahalyava-static-v14-growth-runquery";
+var CACHE_VERSION = "yahalyava-static-v15-growth-gh3";
 var OFFLINE_URL = "./offline.html";
 var PRECACHE_URLS = [
   "./",
@@ -93,7 +93,7 @@ self.addEventListener("fetch", function (event) {
   if (isNavigation || isData) {
     // Network-first so fresh deals, prices, and guides always win when online
     event.respondWith(
-      fetch(req).then(function (res) {
+      fetch(req, { cache: "no-store" }).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
           caches.open(CACHE_VERSION).then(function (cache) {

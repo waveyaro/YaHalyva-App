@@ -22,8 +22,6 @@
   var toastTimer = null;
   var blurTimer = null;
   var shotLockUntil = 0;
-  var lastReadActivityTs = 0;
-  var blurReason = "";
   var quipIdx = 0;
 
   function isAdmin() {
@@ -97,7 +95,6 @@
         '</div>' +
         '<div class="yh-blur-shield-title">YaHalyava • Контент захищено</div>' +
         '<div class="yh-blur-shield-sub">yahalyva.pp.ua</div>' +
-        '<div class="yh-blur-shield-hint">Прокрутіть або натисніть у вікні, щоб продовжити читання</div>' +
         '</div>';
       document.body.appendChild(shield);
     }
@@ -161,96 +158,83 @@
   }
 
   function flashBlur(durationMs) {
-    var ms = durationMs || 1800;
+    var ms = durationMs || 1500;
     shotLockUntil = Date.now() + ms;
-    blurReason = "shot";
     setBlur(true);
     if (blurTimer) clearTimeout(blurTimer);
     blurTimer = setTimeout(function () {
-      if (!document.hidden && Date.now() >= shotLockUntil) {
-        blurReason = "";
+      if (!document.hidden) {
+        shotLockUntil = 0;
         setBlur(false);
       }
-    }, ms + 30);
+    }, ms + 20);
   }
 
-  function onReadActivity() {
-    if (isAdmin()) return;
-    lastReadActivityTs = Date.now();
-    if (isBlurred() && !document.hidden && Date.now() >= shotLockUntil) {
+  function clearBlurIfVisible() {
+    if (isAdmin()) {
+      shotLockUntil = 0;
+      setBlur(false);
+      return;
+    }
+    if (!document.hidden && isBlurred() && Date.now() >= shotLockUntil) {
       if (blurTimer) clearTimeout(blurTimer);
-      blurReason = "";
+      setBlur(false);
+    }
+  }
+
+  function onUserPointerDown() {
+    if (isAdmin()) return;
+    // If a user is actively clicking inside the visible page, never leave a shield stuck on screen.
+    if (!document.hidden && isBlurred()) {
+      shotLockUntil = 0;
+      if (blurTimer) clearTimeout(blurTimer);
       setBlur(false);
     }
   }
 
   function onVisibilityChange() {
     if (isAdmin()) {
-      blurReason = "";
+      shotLockUntil = 0;
       setBlur(false);
       return;
     }
     if (document.hidden) {
       if (blurTimer) clearTimeout(blurTimer);
-      blurReason = "hidden";
       setBlur(true);
-    } else if (Date.now() >= shotLockUntil) {
+    } else {
       if (blurTimer) clearTimeout(blurTimer);
-      blurTimer = setTimeout(function () {
-        if (!document.hidden && Date.now() >= shotLockUntil) {
-          blurReason = "";
-          setBlur(false);
-        }
-      }, 140);
+      shotLockUntil = 0;
+      setBlur(false);
     }
   }
 
   function onWindowBlur() {
-    if (isAdmin()) {
-      setBlur(false);
-      return;
-    }
-    if (Date.now() < shotLockUntil) {
-      setBlur(true);
-      return;
-    }
+    // Only blur on window.blur for touch/mobile devices (app switcher preview).
+    // On desktop, window.blur fires on scrollbars, dropdowns, keyboard switches, and multi-monitor clicks.
+    if (isAdmin() || !isTouchPrimary()) return;
     if (blurTimer) clearTimeout(blurTimer);
-    var delayMs = isTouchPrimary() ? 60 : 280;
     blurTimer = setTimeout(function () {
-      if (isAdmin()) return;
-      if (isIframeFocused() || isEditable(document.activeElement)) return;
-      // On desktop, don't blur right in the middle of active scrolling/reading.
-      if (!isTouchPrimary() && !document.hidden && (Date.now() - lastReadActivityTs) < 550) {
-        return;
-      }
-      blurReason = "blur";
+      if (isAdmin() || isIframeFocused() || isEditable(document.activeElement)) return;
       setBlur(true);
-    }, delayMs);
+    }, 80);
   }
 
   function onWindowFocus() {
-    if (Date.now() < shotLockUntil) return;
     if (blurTimer) clearTimeout(blurTimer);
-    blurTimer = setTimeout(function () {
-      if (!document.hidden && Date.now() >= shotLockUntil) {
-        blurReason = "";
-        setBlur(false);
-      }
-    }, 100);
+    shotLockUntil = 0;
+    if (!document.hidden) setBlur(false);
   }
 
   function onPageHide() {
     if (!isAdmin()) {
       if (blurTimer) clearTimeout(blurTimer);
-      blurReason = "hidden";
       setBlur(true);
     }
   }
 
   function onPageShow() {
-    if (Date.now() < shotLockUntil) return;
     if (blurTimer) clearTimeout(blurTimer);
-    blurReason = "";
+    shotLockUntil = 0;
     setBlur(false);
   }
 
@@ -369,8 +353,9 @@
     }
 
     // Windows Snipping Tool (Win+Shift+S) & macOS screenshot chords (Cmd+Shift+3/4/5)
-    if (e.metaKey && e.shiftKey && (lower === "s" || lower === "3" || lower === "4" || lower === "5" || key === "Shift" || key === "Meta")) {
-      flashBlur(2000);
+    // Ignore bare Meta/Shift presses so keyboard layout switching never blurs the page.
+    if (e.metaKey && e.shiftKey && (lower === "s" || lower === "3" || lower === "4" || lower === "5")) {
+      flashBlur(1600);
       showNotice(pick(SHOT_QUIPS));
       return;
     }
@@ -426,11 +411,10 @@
   window.addEventListener("focus", onWindowFocus, true);
   window.addEventListener("pagehide", onPageHide, true);
   window.addEventListener("pageshow", onPageShow, true);
-  window.addEventListener("scroll", onReadActivity, true);
-  window.addEventListener("wheel", onReadActivity, true);
-  window.addEventListener("touchmove", onReadActivity, true);
-  document.addEventListener("mousemove", onReadActivity, true);
-  document.addEventListener("pointerdown", onReadActivity, true);
+  window.addEventListener("scroll", clearBlurIfVisible, true);
+  window.addEventListener("wheel", clearBlurIfVisible, true);
+  document.addEventListener("mousedown", onUserPointerDown, true);
+  document.addEventListener("pointerdown", onUserPointerDown, true);
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", applyState);

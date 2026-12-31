@@ -53,7 +53,10 @@ import com.example.ui.PortalText
 
 private val SeoTeal = Color(0xFF00897B)
 private const val SITEMAP_URL = "https://yahalyva.pp.ua/sitemap.xml"
+private const val MERCHANT_FEED_URL = "https://yahalyva.pp.ua/yatech-google-feed.xml"
+private const val TECH_CATALOG_URL = "https://yahalyva.pp.ua/tech/index.html"
 private const val ROBOTS_URL = "https://yahalyva.pp.ua/robots.txt"
+private const val MERCHANT_CENTER_URL = "https://merchants.google.com/"
 private const val GSC_SITEMAPS_URL = "https://search.google.com/search-console/sitemaps"
 private const val RICH_RESULTS_URL = "https://search.google.com/test/rich-results?url=https%3A%2F%2Fyahalyva.pp.ua%2F"
 private const val BING_URL = "https://www.bing.com/webmasters"
@@ -155,6 +158,8 @@ fun AdminSeoCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SeoStatusBadge("sitemap.xml")
+                SeoStatusBadge("Merchant XML")
+                SeoStatusBadge("/tech/ SEO")
                 SeoStatusBadge("Schema.org")
                 SeoStatusBadge("og:image")
                 SeoStatusBadge("App Links")
@@ -194,6 +199,28 @@ fun AdminSeoCard(
 
                 OutlinedButton(
                     onClick = {
+                        copyText(context, "YaTech Merchant XML", MERCHANT_FEED_URL)
+                        onShowMessage(
+                            PortalText.tr(
+                                language,
+                                "Скопійовано yatech-google-feed.xml",
+                                "yatech-google-feed.xml kopiert",
+                                "Copied yatech-google-feed.xml",
+                                "yatech-google-feed.xml הועתק",
+                                "yatech-google-feed.xml copié",
+                                "Скопировано yatech-google-feed.xml"
+                            )
+                        )
+                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("seo_copy_merchant_btn")
+                ) {
+                    Text("Merchant XML")
+                }
+
+                OutlinedButton(
+                    onClick = {
                         copyText(context, "YaHalyava Robots", ROBOTS_URL)
                         onShowMessage(
                             PortalText.tr(
@@ -221,6 +248,18 @@ fun AdminSeoCard(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                SeoExternalButton(
+                    label = "Merchant Center",
+                    url = MERCHANT_CENTER_URL,
+                    testTag = "seo_open_merchant_btn",
+                    context = context
+                )
+                SeoExternalButton(
+                    label = "YaTech /tech/",
+                    url = TECH_CATALOG_URL,
+                    testTag = "seo_open_tech_seo_btn",
+                    context = context
+                )
                 SeoExternalButton(
                     label = "Search Console",
                     url = GSC_SITEMAPS_URL,

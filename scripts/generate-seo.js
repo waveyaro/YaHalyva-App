@@ -84,6 +84,16 @@ function collectSitemapUrls(todayIso) {
   push(SITE_URL + "/games/kyiv-adventure.html", isoDate(path.join(OUT_DIR, "games", "kyiv-adventure.html"), todayIso), "weekly", "0.9");
   push(SITE_URL + "/rss.xml", isoDate(path.join(OUT_DIR, "rss.xml"), todayIso), "hourly", "0.6");
   push(SITE_URL + "/rss-facebook.xml", isoDate(path.join(OUT_DIR, "rss-facebook.xml"), todayIso), "hourly", "0.5");
+  push(SITE_URL + "/yatech-google-feed.xml", isoDate(path.join(OUT_DIR, "yatech-google-feed.xml"), todayIso), "daily", "0.7");
+
+  const techDir = path.join(OUT_DIR, "tech");
+  if (fs.existsSync(techDir)) {
+    const techFiles = fs.readdirSync(techDir).filter((f) => f.endsWith(".html")).sort();
+    for (const f of techFiles) {
+      const p = path.join(techDir, f);
+      push(SITE_URL + "/tech/" + f, isoDate(p, todayIso), f === "index.html" ? "daily" : "weekly", f === "index.html" ? "0.9" : "0.8");
+    }
+  }
 
   const corePages = [
     ["about.html", "monthly", "0.6"],

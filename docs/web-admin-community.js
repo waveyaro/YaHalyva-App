@@ -939,13 +939,19 @@
           <span class="status-pill st-resolved">✓ sitemap.xml (auto)</span>
           <span class="status-pill st-resolved">✓ Schema.org @graph</span>
           <span class="status-pill st-resolved">✓ og:image 1200×630</span>
+          <span class="status-pill st-resolved">✓ Google Merchant XML</span>
+          <span class="status-pill st-resolved">✓ SEO-сторінки /tech/</span>
           <span class="status-pill st-resolved">✓ App Links</span>
           <span class="status-pill st-resolved">✓ IndexNow</span>
         </div>
         <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
           <button class="primary-btn" id="seoCopySitemapBtn" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>Копіювати sitemap.xml</button>
+          <button class="secondary-btn" id="seoCopyMerchantBtn" type="button">Копіювати Merchant XML</button>
           <button class="secondary-btn" id="seoCopyRobotsBtn" type="button">Копіювати robots.txt</button>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="sitemap.xml" target="_blank" rel="noopener noreferrer">↗ Відкрити sitemap.xml</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="tech/index.html" target="_blank" rel="noopener noreferrer">↗ SEO-вітрина /tech/</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="yatech-google-feed.xml" target="_blank" rel="noopener noreferrer">↗ Відкрити Merchant XML</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://merchants.google.com/" target="_blank" rel="noopener noreferrer">↗ Merchant Center</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://search.google.com/search-console/sitemaps" target="_blank" rel="noopener noreferrer">↗ Search Console</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://search.google.com/test/rich-results?url=https%3A%2F%2Fyahalyva.pp.ua%2F" target="_blank" rel="noopener noreferrer">↗ Rich Results Test</a>
           <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.bing.com/webmasters" target="_blank" rel="noopener noreferrer">↗ Bing Webmaster</a>
@@ -1521,6 +1527,16 @@
     if (seoCopySitemapBtn) {
       seoCopySitemapBtn.onclick = () => {
         const u = "https://yahalyva.pp.ua/sitemap.xml";
+        if (window.YaHalyavaFacebook) window.YaHalyavaFacebook.copyPostText(u);
+        else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).catch(() => {});
+        ctx.showToast("Скопійовано: " + u);
+      };
+    }
+
+    const seoCopyMerchantBtn = panel.querySelector("#seoCopyMerchantBtn");
+    if (seoCopyMerchantBtn) {
+      seoCopyMerchantBtn.onclick = () => {
+        const u = "https://yahalyva.pp.ua/yatech-google-feed.xml";
         if (window.YaHalyavaFacebook) window.YaHalyavaFacebook.copyPostText(u);
         else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).catch(() => {});
         ctx.showToast("Скопійовано: " + u);

@@ -51,6 +51,9 @@ jobs:
       - name: Generate RSS 2.0 Feed (locked unapproved links)
         run: node scripts/generate-rss.js _site
 
+      - name: Generate YaTech Google Merchant Feed and SEO Product Pages
+        run: node scripts/generate-yatech-seo.js _site
+
       - name: Generate Sitemap and Schema.org JSON-LD
         run: node scripts/generate-seo.js _site
 

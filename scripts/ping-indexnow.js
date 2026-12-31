@@ -20,12 +20,19 @@ function collectUrls() {
     `https://${HOST}/privacy.html`,
     `https://${HOST}/copyright.html`,
     `https://${HOST}/rss.xml`,
-    `https://${HOST}/rss-facebook.xml`
+    `https://${HOST}/rss-facebook.xml`,
+    `https://${HOST}/yatech-google-feed.xml`
   ];
   const guidesDir = path.resolve("docs", "guides");
   if (fs.existsSync(guidesDir)) {
     for (const f of fs.readdirSync(guidesDir).filter((n) => n.endsWith(".html")).sort()) {
       base.push(`https://${HOST}/guides/${f}`);
+    }
+  }
+  const techDir = path.resolve("docs", "tech");
+  if (fs.existsSync(techDir)) {
+    for (const f of fs.readdirSync(techDir).filter((n) => n.endsWith(".html")).sort().slice(0, 60)) {
+      base.push(`https://${HOST}/tech/${f}`);
     }
   }
   return Array.from(new Set(base));

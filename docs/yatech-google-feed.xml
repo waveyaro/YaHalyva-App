@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+  <channel>
+    <title>YaTech — Каталог техніки та безпеки (YaHalyava)</title>
+    <link>https://yahalyva.pp.ua/tech/index.html</link>
+    <description>Товари YaTech для безкоштовного показу в Google Покупках (Google Merchant Center).</description>
+    <lastBuildDate>Wed, 23 Dec 2026 18:10:26 GMT</lastBuildDate>
+    <item>
+      <g:id>yt_ajax_hub2</g:id>
+      <g:title>Централь охорони Ajax Hub 2 Plus</g:title>
+      <g:description>Флагманський мозок системи Ajax: підтримує до 200 пристроїв, фотопідтвердження тривог за 9 секунд і працює без світла до 15 годин. Навіть коли Wi-Fi пішов у відпустку — Hub тримає оборону.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/tsentral-okhorony-ajax-hub-2-plus.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_alarm.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>13999.00 UAH</g:price>
+      <g:brand>Ajax</g:brand>
+      <g:product_type>Охоронна сигналізація</g:product_type>
+      <g:mpn>AJX-HUB2-4G</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_ajax_motioncam</g:id>
+      <g:title>Вуличний датчик руху Ajax MotionCam Outdoor</g:title>
+      <g:description>Подвійна оптика, інтелектуальний фільтр LISA та фотоверифікація вдень і вночі. Датчик чесно скаже: це злодій чи просто єнот прийшов на шашлик.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/vulychnyy-datchyk-rukhu-ajax-motioncam-outdoor.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_alarm.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>7499.00 UAH</g:price>
+      <g:brand>Ajax</g:brand>
+      <g:product_type>Охоронна сигналізація</g:product_type>
+      <g:mpn>AJX-MCAM-OUT</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_hik_ip4mp</g:id>
+      <g:title>IP-камера Hikvision 4 МП AcuSense (PoE)</g:title>
+      <g:description>Всепогодна циліндрична камера IP67 з мікрофоном і розумним детектором AcuSense. Забуваєте про 100500 тривог через дощ, тіні та гілку абрикоси.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/ip-kamera-hikvision-4-mp-acusense-poe.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_video.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>4250.00 UAH</g:price>
+      <g:brand>Hikvision</g:brand>
+      <g:product_type>Відеоспостереження</g:product_type>
+      <g:mpn>HIK-2CD2043G2</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_dahua_nvr8</g:id>
+      <g:title>Мережевий відеореєстратор Dahua 8-канальний</g:title>
+      <g:description>Тихий і витривалий реєстратор для дому, магазину чи офісу. Поки ви п&apos;єте каву, він уважно пише архів і не плутає вчорашній день із сьогоднішнім.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/merezhevyy-videoreyestrator-dahua-8-kanalnyy.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_video.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>5890.00 UAH</g:price>
+      <g:brand>Dahua</g:brand>
+      <g:product_type>Відеоспостереження</g:product_type>
+      <g:mpn>DAH-NVR4108HS</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_ezviz_h8c</g:id>
+      <g:title>Поворотна Wi-Fi камера Ezviz H8c (2K)</g:title>
+      <g:description>Крутиться спритніше за турбіну вітру, бачить двір у 2K і сама надсилає сповіщення прямо у смартфон. Просте підключення за 5 хвилин.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/povorotna-wi-fi-kamera-ezviz-h8c-2k.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_video.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>2499.00 UAH</g:price>
+      <g:brand>Ezviz</g:brand>
+      <g:product_type>Відеоспостереження</g:product_type>
+      <g:mpn>EZV-H8C-2K</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_imou_ranger2</g:id>
+      <g:title>Кімнатна Wi-Fi камера IMOU Ranger 2 (4 МП)</g:title>
+      <g:description>Ідеальна для квартири, дитячої чи нагляду за улюбленцем. Можете сказати собаці «Фу, капці не їж!» навіть із іншого кінця міста.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/kimnatna-wi-fi-kamera-imou-ranger-2-4-mp.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_video.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>1599.00 UAH</g:price>
+      <g:brand>IMOU</g:brand>
+      <g:product_type>Відеоспостереження</g:product_type>
+      <g:mpn>IMU-RANGER2-4MP</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_deye_6kw</g:id>
+      <g:title>Гібридний інвертор Deye 6 кВт (48V)</g:title>
+      <g:description>Улюбленець українських будинків: тягне котел, холодильник, світло й кавомашину. Перемикання на резерв за мілісекунди — навіть роутер не кліпне.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/hibrydnyy-invertor-deye-6-kvt-48v.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_energy.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>49900.00 UAH</g:price>
+      <g:brand>Deye</g:brand>
+      <g:product_type>Енергетика та автономність</g:product_type>
+      <g:mpn>DEYE-SUN-6K</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_dyness_b4850</g:id>
+      <g:title>Акумулятор LiFePO4 Dyness 2.4 кВт·год (48V)</g:title>
+      <g:description>Довговічна літієва батарея з розумним захистом і можливістю нарощувати ємність у стійку. Спокійний сон під час будь-яких графіків відключень.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/akumulyator-lifepo4-dyness-2-4-kvt-hod-48v.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_energy.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>preorder</g:availability>
+      <g:price>24500.00 UAH</g:price>
+      <g:brand>Dyness</g:brand>
+      <g:product_type>Енергетика та автономність</g:product_type>
+      <g:mpn>DYN-B4850-24</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_ecoflow_d2</g:id>
+      <g:title>Зарядна станція EcoFlow DELTA 2 (1024 Вт·год)</g:title>
+      <g:description>Бліц-зарядка від розетки, підтримка сонячних панелей і керування з додатку. Коли у сусідів темрява — у вас чайник і мемчики.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/zaryadna-stantsiya-ecoflow-delta-2-1024-vt-hod.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_energy.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>34999.00 UAH</g:price>
+      <g:brand>EcoFlow</g:brand>
+      <g:product_type>Енергетика та автономність</g:product_type>
+      <g:mpn>ECO-DELTA2-1K</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_victron_mppt</g:id>
+      <g:title>Контролер заряду Victron SmartSolar 100/30</g:title>
+      <g:description>Витискає максимум сонця навіть у похмурий день. Нідерландська інженерія, що служить роками без зайвих танців із бубном.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/kontroler-zaryadu-victron-smartsolar-100-30.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_energy.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>preorder</g:availability>
+      <g:price>8200.00 UAH</g:price>
+      <g:brand>Victron Energy</g:brand>
+      <g:product_type>Енергетика та автономність</g:product_type>
+      <g:mpn>VIC-MPPT-100-30</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_aiko_455</g:id>
+      <g:title>Сонячна панель Aiko Solar 455 Вт (N-Type)</g:title>
+      <g:description>Елегантна чорна панель, що дає більше кіловатів із кожного метра даху. Сонце працює на вас абсолютно на шару.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/sonyachna-panel-aiko-solar-455-vt-n-type.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_energy.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>4950.00 UAH</g:price>
+      <g:brand>Aiko Solar</g:brand>
+      <g:product_type>Енергетика та автономність</g:product_type>
+      <g:mpn>AIKO-455W-N</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_basip_at07</g:id>
+      <g:title>IP-відеодомофон BAS-IP AT-07L (7&quot;)</g:title>
+      <g:description>Стильний екран у передпокій: відкриває двері, показує камери двору й дозволяє відповісти кур&apos;єру навіть тоді, коли ви ще їдете додому.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/ip-videodomofon-bas-ip-at-07l-7.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_access.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>11200.00 UAH</g:price>
+      <g:brand>BAS-IP</g:brand>
+      <g:product_type>Домофонія та СКУД</g:product_type>
+      <g:mpn>BAS-AT07L-BLK</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_arny_kit</g:id>
+      <g:title>Комплект домофона ARNY AVD-740 + панель</g:title>
+      <g:description>Готове рішення «дістав із коробки — поставив — спокійно живеш». Не боїться дощу й непроханих візитерів.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/komplekt-domofona-arny-avd-740-panel.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_access.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>4750.00 UAH</g:price>
+      <g:brand>ARNY</g:brand>
+      <g:product_type>Домофонія та СКУД</g:product_type>
+      <g:mpn>ARN-AVD740-KIT</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_mikrotik_hapax2</g:id>
+      <g:title>Роутер MikroTik hAP ax² (Wi-Fi 6)</g:title>
+      <g:description>Маленький звір із серйозним характером: тягне VPN, роздільні мережі та гігабіт без перегріву й регулярних перезавантажень.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/router-mikrotik-hap-ax-wi-fi-6.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_network.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>4299.00 UAH</g:price>
+      <g:brand>MikroTik</g:brand>
+      <g:product_type>Мережеве обладнання</g:product_type>
+      <g:mpn>MTK-HAP-AX2</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_reyee_poe8</g:id>
+      <g:title>PoE-комутатор Ruijie Reyee 8 портів + Uplink</g:title>
+      <g:description>Дає камерам і живлення, і інтернет по одному кабелю. Якщо якась камера задумається — сам її акуратно перезавантажить.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/poe-komutator-ruijie-reyee-8-portiv-uplink.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_network.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>3890.00 UAH</g:price>
+      <g:brand>Reyee</g:brand>
+      <g:product_type>Мережеве обладнання</g:product_type>
+      <g:mpn>REY-ES209GC-P</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_tplink_ax53</g:id>
+      <g:title>Дводіапазонний Wi-Fi 6 роутер TP-Link Archer AX53</g:title>
+      <g:description>Стабільний сигнал для фільмів у 4K, ігор і Zoom-дзвінків, коли всі вдома одночасно сидять онлайн.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/dvodiapazonnyy-wi-fi-6-router-tp-link-archer-ax53.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_network.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>2399.00 UAH</g:price>
+      <g:brand>TP-Link</g:brand>
+      <g:product_type>Мережеве обладнання</g:product_type>
+      <g:mpn>TPL-ARCHER-AX53</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_ajax_fireprotect</g:id>
+      <g:title>Датчик диму й тепла Ajax FireProtect 2 RB</g:title>
+      <g:description>Ловить реальний дим і різкий стрибок температури, не ображаючись на пару від борщу. Бездротове кріплення за пару хвилин.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/datchyk-dymu-y-tepla-ajax-fireprotect-2-rb.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_alarm.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>in_stock</g:availability>
+      <g:price>2899.00 UAH</g:price>
+      <g:brand>Ajax</g:brand>
+      <g:product_type>Протипожежні системи</g:product_type>
+      <g:mpn>AJX-FIRE2-HEAT</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+    <item>
+      <g:id>yt_uprox_mp</g:id>
+      <g:title>Охоронний центр U-Prox MP Wi-Fi</g:title>
+      <g:description>Зручний і надійний центр охорони для дому, дачі чи невеликого магазину. Гнучкі сценарії та швидке налаштування.</g:description>
+      <g:link>https://yahalyva.pp.ua/tech/okhoronnyy-tsentr-u-prox-mp-wi-fi.html</g:link>
+      <g:image_link>https://yahalyva.pp.ua/assets/yatech_alarm.jpg</g:image_link>
+      <g:condition>new</g:condition>
+      <g:availability>preorder</g:availability>
+      <g:price>5200.00 UAH</g:price>
+      <g:brand>U-Prox</g:brand>
+      <g:product_type>Охоронна сигналізація</g:product_type>
+      <g:mpn>UPX-MP-WIFI-S</g:mpn>
+      <g:identifier_exists>no</g:identifier_exists>
+    </item>
+  </channel>
+</rss>

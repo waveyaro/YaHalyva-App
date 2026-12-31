@@ -1,5 +1,5 @@
 /* YaHalyava Service Worker — lightweight offline shell & network-first data (Chrome 109 / Win7 safe) */
-var CACHE_VERSION = "yahalyava-static-v8-yatech-card-padding";
+var CACHE_VERSION = "yahalyava-static-v9-seo-og";
 var OFFLINE_URL = "./offline.html";
 var PRECACHE_URLS = [
   "./",

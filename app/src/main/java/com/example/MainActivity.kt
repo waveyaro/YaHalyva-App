@@ -173,6 +173,7 @@ object Routes {
 class MainActivity : ComponentActivity() {
     private val pendingOpenAlerts = mutableStateOf(false)
     private val pendingOpenDealId = mutableStateOf<Long?>(null)
+    private val pendingDeepLinkRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -216,6 +217,7 @@ class MainActivity : ComponentActivity() {
             val activeHoliday by vm.activeHoliday.collectAsStateWithLifecycle()
             val openAlertsSignal by pendingOpenAlerts
             val openDealIdSignal by pendingOpenDealId
+            val deepLinkRouteSignal by pendingDeepLinkRoute
 
             val isDarkTheme = when (themeMode) {
                 ThemeMode.LIGHT -> false
@@ -237,7 +239,9 @@ class MainActivity : ComponentActivity() {
                         openAlertsSignal = openAlertsSignal,
                         onConsumeOpenAlertsSignal = { pendingOpenAlerts.value = false },
                         openDealIdSignal = openDealIdSignal,
-                        onConsumeOpenDealIdSignal = { pendingOpenDealId.value = null }
+                        onConsumeOpenDealIdSignal = { pendingOpenDealId.value = null },
+                        deepLinkRouteSignal = deepLinkRouteSignal,
+                        onConsumeDeepLinkRouteSignal = { pendingDeepLinkRoute.value = null }
                     )
                 }
             }
@@ -270,6 +274,20 @@ class MainActivity : ComponentActivity() {
                 pendingOpenAlerts.value = true
             }
             intent.removeExtra(YaHalyavaNotificationHelper.EXTRA_OPEN_ALERTS)
+            return
+        }
+        if (intent.action == Intent.ACTION_VIEW) {
+            val uri = intent.data ?: return
+            if (uri.scheme == "https" && uri.host.equals("yahalyva.pp.ua", ignoreCase = true)) {
+                val path = (uri.path ?: "").lowercase()
+                val frag = (uri.fragment ?: "").lowercase()
+                pendingDeepLinkRoute.value = when {
+                    frag.contains("yatech") || path.startsWith("/yatech") -> Routes.YATECH
+                    frag.contains("aid") || frag.contains("dopomoha") || path.startsWith("/aid") -> Routes.HUMANITARIAN_AID
+                    frag.contains("yagame") || path.startsWith("/games/") -> Routes.YAGAME
+                    else -> Routes.HOME
+                }
+            }
         }
     }
 }
@@ -282,7 +300,9 @@ fun YaHalyavaApp(
     openAlertsSignal: Boolean = false,
     onConsumeOpenAlertsSignal: () -> Unit = {},
     openDealIdSignal: Long? = null,
-    onConsumeOpenDealIdSignal: () -> Unit = {}
+    onConsumeOpenDealIdSignal: () -> Unit = {},
+    deepLinkRouteSignal: String? = null,
+    onConsumeDeepLinkRouteSignal: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -632,6 +652,15 @@ fun YaHalyavaApp(
             }
             onConsumeOpenDealIdSignal()
         }
+    }
+
+    LaunchedEffect(deepLinkRouteSignal) {
+        val target = deepLinkRouteSignal ?: return@LaunchedEffect
+        navController.navigate(target) {
+            popUpTo(Routes.HOME) { inclusive = false }
+            launchSingleTop = true
+        }
+        onConsumeDeepLinkRouteSignal()
     }
 
     LaunchedEffect(statusMessage) {

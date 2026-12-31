@@ -1270,6 +1270,13 @@ fun AdminDashboardScreen(
                             )
                         }
 
+                        item(key = "admin_seo_card") {
+                            com.example.ui.components.AdminSeoCard(
+                                language = language,
+                                onShowMessage = onShowMessage
+                            )
+                        }
+
                         item(key = "fcm_realtime_dispatch_card") {
                             com.example.ui.components.AdminFcmDispatchCard(
                                 language = language,

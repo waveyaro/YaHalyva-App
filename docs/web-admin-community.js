@@ -930,6 +930,28 @@
         </div>
       </div>
 
+      <div class="device-guide-box stack-sm" id="adminSeoSection" style="border-color:rgba(0,137,123,0.42);">
+        <h3 style="margin:0;display:flex;align-items:center;gap:7px;"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#00897B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>SEO та індексація Google (усі 4 розділи)</h3>
+        <p style="margin:0;font-size:0.84em;color:var(--text-muted);">
+          Автоматично оновлюється кожні 4 години: <strong>sitemap.xml</strong> (Акції, YaTech, Допомога, YaGame, гайди, RSS), <strong>Schema.org JSON-LD</strong> (<code>Organization</code>, <code>SearchAction</code>, <code>Product</code>, <code>VideoGame</code>, <code>MobileApplication</code>), обкладинка <strong>og:image 1200×630</strong> та <strong>IndexNow</strong>.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <span class="status-pill st-resolved">✓ sitemap.xml (auto)</span>
+          <span class="status-pill st-resolved">✓ Schema.org @graph</span>
+          <span class="status-pill st-resolved">✓ og:image 1200×630</span>
+          <span class="status-pill st-resolved">✓ App Links</span>
+          <span class="status-pill st-resolved">✓ IndexNow</span>
+        </div>
+        <div class="btn-row" style="flex-wrap:wrap;gap:8px;">
+          <button class="primary-btn" id="seoCopySitemapBtn" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>Копіювати sitemap.xml</button>
+          <button class="secondary-btn" id="seoCopyRobotsBtn" type="button">Копіювати robots.txt</button>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="sitemap.xml" target="_blank" rel="noopener noreferrer">↗ Відкрити sitemap.xml</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://search.google.com/search-console/sitemaps" target="_blank" rel="noopener noreferrer">↗ Search Console</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://search.google.com/test/rich-results?url=https%3A%2F%2Fyahalyva.pp.ua%2F" target="_blank" rel="noopener noreferrer">↗ Rich Results Test</a>
+          <a class="secondary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="https://www.bing.com/webmasters" target="_blank" rel="noopener noreferrer">↗ Bing Webmaster</a>
+        </div>
+      </div>
+
       <div class="device-guide-box stack-sm" id="adminGoogleAdsSection">
         <h3 style="margin:0;display:flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FF5722" stroke-width="2" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg>Реклама Google (AdSense / AdMob)</h3>
         <label class="admin-check-line"><input type="checkbox" id="gaEnabledChk" ${adCfg.googleAdsEnabled ? "checked" : ""} /> Показувати рекламу Google у стрічці та деталях</label>
@@ -1492,6 +1514,26 @@
           return;
         }
         window.open(u, "_blank", "noopener,noreferrer");
+      };
+    }
+
+    const seoCopySitemapBtn = panel.querySelector("#seoCopySitemapBtn");
+    if (seoCopySitemapBtn) {
+      seoCopySitemapBtn.onclick = () => {
+        const u = "https://yahalyva.pp.ua/sitemap.xml";
+        if (window.YaHalyavaFacebook) window.YaHalyavaFacebook.copyPostText(u);
+        else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).catch(() => {});
+        ctx.showToast("Скопійовано: " + u);
+      };
+    }
+
+    const seoCopyRobotsBtn = panel.querySelector("#seoCopyRobotsBtn");
+    if (seoCopyRobotsBtn) {
+      seoCopyRobotsBtn.onclick = () => {
+        const u = "https://yahalyva.pp.ua/robots.txt";
+        if (window.YaHalyavaFacebook) window.YaHalyavaFacebook.copyPostText(u);
+        else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).catch(() => {});
+        ctx.showToast("Скопійовано: " + u);
       };
     }
 

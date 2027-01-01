@@ -1,5 +1,5 @@
 /* YaHalyava Service Worker — lightweight offline shell & network-first data (Chrome 109 / Win7 safe) */
-var CACHE_VERSION = "yahalyava-static-v21-onesignal-live";
+var CACHE_VERSION = "yahalyava-static-v22-hero-support";
 var OFFLINE_URL = "./offline.html";
 var PRECACHE_URLS = [
   "./",
@@ -14,6 +14,9 @@ var PRECACHE_URLS = [
   "./growth-hub.css",
   "./growth-hub.js",
   "./web-admin-affiliate.js",
+  "./support-hub.css",
+  "./support-hub.js",
+  "./assets/yh-hero-banner.jpg",
   "./seo-integrations.js",
   "./guides/index.html",
   "./guides/faq.html"

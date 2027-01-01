@@ -1019,5 +1019,47 @@ service cloud.firestore {
                        );
       allow delete: if isAdmin();
     }
+
+    function isValidSupportConfig(data) {
+      return data.enabled is bool &&
+             data.heroBannerEnabled is bool &&
+             data.feedCardEnabled is bool &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.subtitle is string && data.subtitle.size() <= 600 &&
+             (!('goalLabel' in data) || (data.goalLabel is string && data.goalLabel.size() <= 180)) &&
+             isValidMoney(data.goalAmountUah) &&
+             isValidMoney(data.raisedAmountUah) &&
+             (!('currencyLabel' in data) || (data.currencyLabel is string && data.currencyLabel.size() <= 12)) &&
+             (!('paypalEmail' in data) || (data.paypalEmail is string && data.paypalEmail.size() <= 160)) &&
+             (!('paypalUrl' in data) || (data.paypalUrl is string && data.paypalUrl.size() <= 400)) &&
+             (!('monobankUrl' in data) || (data.monobankUrl is string && data.monobankUrl.size() <= 400)) &&
+             (!('cardNumber' in data) || (data.cardNumber is string && data.cardNumber.size() <= 64)) &&
+             (!('cardHolder' in data) || (data.cardHolder is string && data.cardHolder.size() <= 120)) &&
+             (!('cryptoLabel' in data) || (data.cryptoLabel is string && data.cryptoLabel.size() <= 60)) &&
+             (!('cryptoAddress' in data) || (data.cryptoAddress is string && data.cryptoAddress.size() <= 160)) &&
+             (!('updatedAtMillis' in data) || (data.updatedAtMillis is int && data.updatedAtMillis >= 0)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    match /support_config/{docId} {
+      // Zero-PII public config read for hero banner & voluntary project support box; admin-only writes.
+      allow get: if docId == 'global';
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin() &&
+                               docId == 'global' &&
+                               incoming().keys().hasAll([
+                                 'enabled', 'heroBannerEnabled', 'feedCardEnabled',
+                                 'title', 'subtitle', 'goalAmountUah', 'raisedAmountUah'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'enabled', 'heroBannerEnabled', 'feedCardEnabled',
+                                 'title', 'subtitle', 'goalLabel',
+                                 'goalAmountUah', 'raisedAmountUah', 'currencyLabel',
+                                 'paypalEmail', 'paypalUrl', 'monobankUrl',
+                                 'cardNumber', 'cardHolder', 'cryptoLabel', 'cryptoAddress',
+                                 'updatedAtMillis', 'updatedAt'
+                               ]) &&
+                               isValidSupportConfig(incoming());
+    }
   }
 }

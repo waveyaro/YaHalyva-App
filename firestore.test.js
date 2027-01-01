@@ -1161,4 +1161,73 @@ test("Growth & YaTech Affiliate Program: admin-only 0-100% rates and sales ledge
   );
 });
 
+test("Support Project config: public get, admin-only write, invalid values rejected", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const nowMs = Date.now() - 1500;
+  const nowTs = new Date(nowMs);
+
+  // Non-admin write denied
+  await assertFails(
+    aliceDb.collection("support_config").doc("global").set({
+      enabled: true,
+      heroBannerEnabled: true,
+      feedCardEnabled: true,
+      title: "Fake Support",
+      subtitle: "Hack",
+      goalAmountUah: 1000,
+      raisedAmountUah: 0,
+    })
+  );
+
+  // Negative amount rejected even for admin
+  await assertFails(
+    adminDb.collection("support_config").doc("global").set({
+      enabled: true,
+      heroBannerEnabled: true,
+      feedCardEnabled: true,
+      title: "Bad Amount",
+      subtitle: "Test",
+      goalAmountUah: 1000,
+      raisedAmountUah: -50,
+    })
+  );
+
+  // Valid admin write succeeds (full parity with Web & Android)
+  await assertSucceeds(
+    adminDb.collection("support_config").doc("global").set({
+      enabled: true,
+      heroBannerEnabled: true,
+      feedCardEnabled: true,
+      title: "Підтримай YaHalyava та Україну",
+      subtitle: "Щоб єнот не переключився на моркву, а сервери працювали без перерв!",
+      goalLabel: "На сервери, каву єноту та допомогу",
+      goalAmountUah: 10000,
+      raisedAmountUah: 1500,
+      currencyLabel: "₴",
+      paypalEmail: "family-radio@ua.fm",
+      paypalUrl: "https://www.paypal.com/donate",
+      monobankUrl: "https://send.monobank.ua/jar/example",
+      cardNumber: "4441 1111 2222 3333",
+      cardHolder: "Yarovoy Studio",
+      cryptoLabel: "USDT TRC20",
+      cryptoAddress: "TExampleAddress1234567890",
+      updatedAtMillis: nowMs,
+      updatedAt: nowTs,
+    })
+  );
+
+  // Public get succeeds; public list denied
+  await assertSucceeds(unauthDb.collection("support_config").doc("global").get());
+  await assertFails(unauthDb.collection("support_config").get());
+});
+
+
 

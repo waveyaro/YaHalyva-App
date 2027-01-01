@@ -189,6 +189,14 @@ fun PortalHomeScreen(
     var bannerDismissedForHoliday by remember(activeHoliday.code, activeHoliday.holidayId) {
         mutableStateOf(false)
     }
+    val supportCfg by com.example.firebase.SupportConfigRepository.config.collectAsStateWithLifecycle()
+    var showSupportDialog by remember { mutableStateOf(false) }
+    var supportFocusStudio by remember { mutableStateOf(false) }
+    var supportFeedCardDismissed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        com.example.firebase.SupportConfigRepository.startListening(context)
+    }
 
     LaunchedEffect(homeScrollSignal) {
         if (homeScrollSignal > 0) {
@@ -331,6 +339,27 @@ fun PortalHomeScreen(
                         .padding(horizontal = hPad)
                         .testTag("search_deals_input")
                 )
+            }
+
+            if (supportCfg.heroBannerEnabled) {
+                item(key = "interactive_hero_banner") {
+                    com.example.ui.components.InteractiveHeroBannerCard(
+                        supportEnabled = supportCfg.enabled,
+                        onOpenYaTech = onOpenYaTech,
+                        onOpenYaGame = onOpenYaGame,
+                        onOpenHumanitarianAid = onOpenHumanitarianAid,
+                        onOpenSupport = {
+                            supportFocusStudio = false
+                            showSupportDialog = true
+                        },
+                        onOpenStudio = {
+                            supportFocusStudio = true
+                            showSupportDialog = true
+                        },
+                        onShowMessage = onShowMessage,
+                        modifier = Modifier.padding(horizontal = hPad)
+                    )
+                }
             }
 
             item(key = "growth_streak_strip") {
@@ -1064,6 +1093,21 @@ fun PortalHomeScreen(
                 )
             }
 
+            if (supportCfg.enabled && supportCfg.feedCardEnabled && !supportFeedCardDismissed) {
+                item(key = "support_feed_card") {
+                    com.example.ui.components.SupportProjectFeedCard(
+                        config = supportCfg,
+                        onOpenSupport = {
+                            supportFocusStudio = false
+                            showSupportDialog = true
+                        },
+                        onDismiss = { supportFeedCardDismissed = true },
+                        onShowMessage = onShowMessage,
+                        modifier = Modifier.padding(horizontal = hPad)
+                    )
+                }
+            }
+
             if (headerAds.isNotEmpty()) {
                 items(headerAds, key = { "header_ad_${it.id}" }) { ad ->
                     AdPlacementBlock(
@@ -1533,6 +1577,16 @@ fun PortalHomeScreen(
                 YarovoyStudioFooter(language = language)
             }
         }
+    }
+
+    if (showSupportDialog) {
+        com.example.ui.components.SupportProjectDialog(
+            config = supportCfg,
+            focusStudio = supportFocusStudio,
+            onDismiss = { showSupportDialog = false },
+            onOpenFeedback = onOpenFeedback,
+            onShowMessage = onShowMessage
+        )
     }
 }
 

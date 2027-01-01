@@ -114,6 +114,7 @@
         <button class="cat-chip focusable ${sub === "users" ? "is-active" : ""}" data-csub="users" type="button">👤 Користувачі (${users.length})</button>
         <button class="cat-chip focusable ${sub === "security" ? "is-active" : ""}" data-csub="security" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>Безпека</button>
         <button class="cat-chip focusable ${sub === "affiliate" ? "is-active" : ""}" data-csub="affiliate" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><path d="M20 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><circle cx="17" cy="13.5" r="1.5" fill="currentColor"/></svg>Партнерка %</button>
+        <button class="cat-chip focusable ${sub === "support" ? "is-active" : ""}" data-csub="support" type="button"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>Підтримка</button>
         <button class="cat-chip focusable ${sub === "advertisers" ? "is-active" : ""}" data-csub="advertisers" type="button">🏢 Рекламодавці (${advertisers.length})</button>
         <button class="cat-chip focusable ${sub === "submissions" ? "is-active" : ""}" data-csub="submissions" type="button">📥 Заявки (${pendingSubs}/${submissions.length})</button>
         <button class="cat-chip focusable ${sub === "giveaways" ? "is-active" : ""}" data-csub="giveaways" type="button">🏆 Розіграші (${giveaways.length})</button>
@@ -129,6 +130,7 @@
     if (sub === "users") renderUsersSub(body, ctx, ui);
     else if (sub === "security" && window.YaHalyavaAdminSecurity) window.YaHalyavaAdminSecurity.render(body, ctx, ui);
     else if (sub === "affiliate" && window.YaHalyavaAdminAffiliate) window.YaHalyavaAdminAffiliate.render(body, ctx, ui);
+    else if (sub === "support" && window.YaHalyavaAdminSupport) window.YaHalyavaAdminSupport.render(body, ctx, ui);
     else if (sub === "advertisers") renderAdvertisersSub(body, ctx, ui);
     else if (sub === "submissions") renderSubmissionsSub(body, ctx, ui);
     else renderGiveawaysSub(body, ctx, ui);

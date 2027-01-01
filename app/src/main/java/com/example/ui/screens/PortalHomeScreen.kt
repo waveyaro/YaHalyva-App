@@ -67,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -258,6 +259,15 @@ fun PortalHomeScreen(
                 }
             }
 
+            item(key = "remote_config_banner") {
+                val remoteCfg by com.example.firebase.RemoteConfigManager.settings.collectAsStateWithLifecycle()
+                com.example.ui.components.RemoteConfigBannerCard(
+                    settings = remoteCfg,
+                    onShowMessage = onShowMessage,
+                    modifier = Modifier.padding(horizontal = hPad)
+                )
+            }
+
             item(key = "header") {
                 PortalTopBar(
                     language = language,
@@ -324,11 +334,14 @@ fun PortalHomeScreen(
             }
 
             item(key = "growth_streak_strip") {
-                com.example.ui.components.DailyStreakStripCard(
-                    onOpenYaTechEnergy = onOpenYaTech,
-                    onShowMessage = onShowMessage,
-                    modifier = Modifier.padding(horizontal = hPad)
-                )
+                val remoteCfg by com.example.firebase.RemoteConfigManager.settings.collectAsStateWithLifecycle()
+                if (remoteCfg.growthHubEnabled) {
+                    com.example.ui.components.DailyStreakStripCard(
+                        onOpenYaTechEnergy = onOpenYaTech,
+                        onShowMessage = onShowMessage,
+                        modifier = Modifier.padding(horizontal = hPad)
+                    )
+                }
             }
 
             item(key = "smart_tools_bar") {

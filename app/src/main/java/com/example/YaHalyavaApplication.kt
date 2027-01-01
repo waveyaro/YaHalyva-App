@@ -12,6 +12,7 @@ class YaHalyavaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         initializeCrashlytics()
+        com.example.firebase.RemoteConfigManager.initialize(this)
         initializeMobileAds()
     }
 

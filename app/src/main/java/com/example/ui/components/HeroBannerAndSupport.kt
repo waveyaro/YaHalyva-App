@@ -628,6 +628,27 @@ fun SupportProjectDialog(
                     )
                 }
 
+                val extraMethods = remember(config.extraMethodsJson) {
+                    SupportConfigRepository.parseExtraMethods(config.extraMethodsJson)
+                        .filter { it.enabled && (it.url.isNotBlank() || it.details.isNotBlank()) }
+                }
+                extraMethods.forEach { method ->
+                    val label = if (method.note.isNotBlank()) "${method.name} — ${method.note}" else method.name
+                    val displayValue = method.details.ifBlank { method.url }
+                    SupportMethodRow(
+                        label = label,
+                        value = displayValue,
+                        copyEnabled = displayValue.isNotBlank(),
+                        openUrl = method.url,
+                        openLabel = "Перейти",
+                        onCopy = {
+                            clipboard.setText(AnnotatedString(displayValue))
+                            onShowMessage("Скопійовано: ${method.name}")
+                        },
+                        onOpen = { openSafeExternalUrl(context, method.url) }
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)

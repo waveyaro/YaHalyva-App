@@ -1219,6 +1219,9 @@ test("Support Project config: public get, admin-only write, invalid values rejec
       cardHolder: "Yarovoy Studio",
       cryptoLabel: "USDT TRC20",
       cryptoAddress: "TExampleAddress1234567890",
+      extraMethodsJson: JSON.stringify([
+        { id: "m1", name: "LiqPay", url: "https://www.liqpay.ua/api/3/checkout", details: "", note: "Visa/MC", enabled: true }
+      ]),
       updatedAtMillis: nowMs,
       updatedAt: nowTs,
     })
@@ -1227,6 +1230,44 @@ test("Support Project config: public get, admin-only write, invalid values rejec
   // Public get succeeds; public list denied
   await assertSucceeds(unauthDb.collection("support_config").doc("global").get());
   await assertFails(unauthDb.collection("support_config").get());
+
+  // Private admin-only donation ledger
+  await assertFails(unauthDb.collection("support_donations").get());
+  await assertFails(aliceDb.collection("support_donations").get());
+  await assertFails(
+    aliceDb.collection("support_donations").doc("don_1").set({
+      amountUah: 500,
+      currency: "₴",
+      provider: "PayPal",
+      donorLabel: "Alice",
+      note: "Spoof",
+      createdAtMillis: nowMs,
+      updatedAtMillis: nowMs,
+      updatedAt: nowTs,
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("support_donations").doc("don_1").set({
+      amountUah: 500,
+      currency: "₴",
+      provider: "LiqPay",
+      donorLabel: "Гість",
+      note: "На каву єноту",
+      createdAtMillis: nowMs,
+      updatedAtMillis: nowMs,
+      updatedAt: nowTs,
+    })
+  );
+  await assertSucceeds(adminDb.collection("support_donations").get());
+  await assertSucceeds(
+    adminDb.collection("support_donations").doc("don_1").update({
+      amountUah: 750,
+      note: "Оновлено",
+      updatedAtMillis: nowMs,
+      updatedAt: nowTs,
+    })
+  );
+  await assertSucceeds(adminDb.collection("support_donations").doc("don_1").delete());
 });
 
 

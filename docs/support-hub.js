@@ -22,8 +22,50 @@
     cardNumber: "",
     cardHolder: "Yarovoy Studio",
     cryptoLabel: "USDT TRC20",
-    cryptoAddress: ""
+    cryptoAddress: "",
+    extraMethodsJson: "[]"
   };
+
+  var ACQUIRING_PRESETS = [
+    { name: "Приват24 Конверт", note: "Швидкий переказ по Україні" },
+    { name: "LiqPay", note: "Visa / Mastercard / Apple Pay / GPay" },
+    { name: "WayForPay", note: "Еквайринг картками по всьому світу" },
+    { name: "Donatello", note: "Підтримка українських авторів" },
+    { name: "Buy Me a Coffee", note: "На каву єноту" },
+    { name: "Patreon", note: "Щомісячна підтримка проєкту" },
+    { name: "Ko-fi", note: "Разова або регулярна кава" },
+    { name: "Stripe", note: "Міжнародні картки" },
+    { name: "Portmone", note: "Переказ карткою" },
+    { name: "Fondy", note: "Онлайн-оплата" },
+    { name: "Revolut", note: "Європа / світ" },
+    { name: "Wise", note: "Міжнародні перекази" },
+    { name: "BTC / TON", note: "Криптопереказ" }
+  ];
+
+  var PROVIDER_OPTIONS = [
+    "PayPal", "Monobank", "Приват24", "LiqPay", "WayForPay",
+    "Donatello", "Buy Me a Coffee", "Patreon", "Ko-fi", "Stripe",
+    "Portmone", "Fondy", "Revolut", "Wise", "Crypto", "Картка", "Інше"
+  ];
+
+  function parseExtraMethods(rawJson) {
+    try {
+      var arr = JSON.parse(String(rawJson || "[]"));
+      if (!Array.isArray(arr)) return [];
+      return arr.slice(0, 20).map(function (it, idx) {
+        return {
+          id: String((it && it.id) || ("m_" + idx)).slice(0, 40),
+          name: String((it && it.name) || "").trim().slice(0, 80),
+          url: safeUrl((it && it.url) || "").slice(0, 400),
+          details: String((it && it.details) || "").trim().slice(0, 180),
+          note: String((it && it.note) || "").trim().slice(0, 140),
+          enabled: !it || it.enabled !== false
+        };
+      }).filter(function (it) { return !!it.name; });
+    } catch (e) {
+      return [];
+    }
+  }
 
   var RACCOON_JOKES = [
     "Єнот перевірив: знижка 100% на усмішку діє цілодобово!",
@@ -242,6 +284,19 @@
     if (cfg.cryptoAddress) {
       rows += payRow(cfg.cryptoLabel || "Crypto", cfg.cryptoAddress);
     }
+    var extras = parseExtraMethods(cfg.extraMethodsJson).filter(function (m) {
+      return m.enabled && (m.url || m.details);
+    });
+    extras.forEach(function (m) {
+      var lbl = m.name + (m.note ? " — " + m.note : "");
+      if (m.details) {
+        rows += payRow(lbl, m.details, m.url, "Перейти ↗");
+      } else if (m.url) {
+        rows += '<div class="yh-pay-row"><div class="yh-pay-info"><small>' + esc(lbl) + '</small><span class="yh-pay-val">' + esc(m.url) + '</span></div>' +
+          '<div class="yh-pay-btns"><button type="button" class="secondary-btn" data-yh-copy="' + esc(m.url) + '" data-yh-lbl="' + esc(m.name) + '">' + SVG.copy + ' Копіювати</button>' +
+          '<a class="primary-btn" style="text-decoration:none;display:inline-flex;align-items:center;" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer">Перейти ↗</a></div></div>';
+      }
+    });
 
     var title = focusStudio ? "Yarovoy Studio & Підтримка YaHalyava" : (cfg.title || DEFAULTS.title);
     el.innerHTML =
@@ -422,6 +477,7 @@
       cardHolder: String(nextObj.cardHolder || "").trim().slice(0, 120),
       cryptoLabel: String(nextObj.cryptoLabel || "USDT TRC20").trim().slice(0, 60),
       cryptoAddress: String(nextObj.cryptoAddress || "").trim().slice(0, 160),
+      extraMethodsJson: String(nextObj.extraMethodsJson || "[]").slice(0, 8000),
       updatedAtMillis: nowMs,
       updatedAt: new Date(nowMs - 500)
     };
@@ -444,21 +500,99 @@
     return cfg;
   }
 
+  var DONATIONS_COL = "/support_donations";
+  var adminDonations = [];
+  var adminDonationsLoaded = false;
+
+  async function adminFetchDonations() {
+    var cu = CU();
+    var token = cu && cu.getValidIdToken ? await cu.getValidIdToken() : "";
+    if (!token) return [];
+    var res = await fetch(fsBase() + DONATIONS_COL + "?pageSize=100", {
+      method: "GET",
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store"
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    var json = await res.json();
+    var docs = (json && Array.isArray(json.documents)) ? json.documents : [];
+    var list = docs.map(function (doc) {
+      var obj = fromFsDoc(doc) || {};
+      var parts = String(doc.name || "").split("/");
+      obj.docId = parts[parts.length - 1] || "";
+      return obj;
+    });
+    list.sort(function (a, b) { return (Number(b.createdAtMillis) || 0) - (Number(a.createdAtMillis) || 0); });
+    adminDonations = list;
+    adminDonationsLoaded = true;
+    return list;
+  }
+
+  async function adminSaveDonation(docId, rec) {
+    var cu = CU();
+    var token = cu && cu.getValidIdToken ? await cu.getValidIdToken() : "";
+    if (!token) throw new Error("AUTH_REQUIRED");
+    var nowMs = Date.now();
+    var payload = {
+      amountUah: Math.max(0, Number(rec.amountUah) || 0),
+      currency: String(rec.currency || "₴").trim().slice(0, 12) || "₴",
+      provider: String(rec.provider || "Інше").trim().slice(0, 80) || "Інше",
+      donorLabel: String(rec.donorLabel || "").trim().slice(0, 120),
+      note: String(rec.note || "").trim().slice(0, 300),
+      createdAtMillis: Number(rec.createdAtMillis) || nowMs,
+      updatedAtMillis: nowMs,
+      updatedAt: new Date(nowMs - 500)
+    };
+    var id = docId || ("don_" + nowMs + "_" + Math.random().toString(36).slice(2, 6));
+    var res = await fetch(fsBase() + DONATIONS_COL + "/" + encodeURIComponent(id), {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token
+      },
+      body: JSON.stringify(toFsFields(payload))
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return Object.assign({ docId: id }, payload);
+  }
+
+  async function adminDeleteDonation(docId) {
+    var cu = CU();
+    var token = cu && cu.getValidIdToken ? await cu.getValidIdToken() : "";
+    if (!token) throw new Error("AUTH_REQUIRED");
+    var res = await fetch(fsBase() + DONATIONS_COL + "/" + encodeURIComponent(docId), {
+      method: "DELETE",
+      headers: { Authorization: "Bearer " + token }
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+  }
+
   function renderAdminSupport(container) {
     var cu = CU();
     if (!cu || !cu.isAdminSignedIn()) {
       container.innerHTML =
         '<div class="info-note" style="padding:14px;">' +
-        '<strong>Підтримка проєкту та збір коштів</strong>' +
-        '<p style="margin:6px 0 0;font-size:0.9em;opacity:0.85;">Увійдіть через Google <b>waveyaro@gmail.com</b> у вкладці <b>Користувачі</b>, щоб редагувати банер, ціль збору, PayPal, Монобанку, картку та криптогаманець.</p>' +
+        '<strong>Підтримка проєкту, еквайринги та журнал донатів</strong>' +
+        '<p style="margin:6px 0 0;font-size:0.9em;opacity:0.85;">Увійдіть через Google <b>waveyaro@gmail.com</b> у вкладці <b>Користувачі</b>, щоб керувати банером, ціллю збору, підключити будь-які платіжні сервіси (Monobank, Приват24, LiqPay, WayForPay, Donatello, Stripe, PayPal, крипто) та вести приватний журнал донатів.</p>' +
         '</div>';
       return;
     }
 
+    var extraDraft = parseExtraMethods(cfg.extraMethodsJson);
+    var editingDonationId = "";
+
+    var presetBtnsHtml = ACQUIRING_PRESETS.map(function (p, idx) {
+      return '<button type="button" class="secondary-btn" data-add-preset="' + idx + '" style="font-size:12px;padding:5px 9px;">+ ' + esc(p.name) + '</button>';
+    }).join("") + '<button type="button" class="secondary-btn" id="supAddCustomSvc" style="font-size:12px;padding:5px 9px;">+ Свій сервіс</button>';
+
+    var providerOptsHtml = PROVIDER_OPTIONS.map(function (p) {
+      return '<option value="' + esc(p) + '">' + esc(p) + '</option>';
+    }).join("");
+
     container.innerHTML =
       '<div class="admin-row-card is-column" style="padding:12px;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
-      '<strong>Банер та збір коштів «Підтримати проєкт»</strong>' +
+      '<strong>Банер, збір та платіжні сервіси «Підтримати проєкт»</strong>' +
       '<button type="button" class="secondary-btn" id="supAdmPreviewBtn">Відкрити вікно</button>' +
       '</div>' +
       '<div id="supAdmErr" class="empty-inline-hint" style="display:none;border-color:rgba(255,87,34,0.6);margin-bottom:8px;"></div>' +
@@ -492,15 +626,46 @@
       '<label style="font-size:0.84em;">Крипто мережа<input type="text" id="supAdmCryptoLbl" class="admin-inline-input" style="width:100%;margin-top:3px;" value="' + esc(cfg.cryptoLabel) + '" placeholder="USDT TRC20" /></label>' +
       '<label style="font-size:0.84em;grid-column:1 / -1;">Криптогаманець (опційно)<input type="text" id="supAdmCryptoAddr" class="admin-inline-input" style="width:100%;margin-top:3px;" value="' + esc(cfg.cryptoAddress) + '" /></label>' +
       '</div>' +
+      '<hr style="border:none;border-top:1px solid rgba(128,128,128,0.25);margin:14px 0 10px;" />' +
+      '<strong>Інші еквайринги та платіжні сервіси</strong>' +
+      '<p style="margin:4px 0 8px;font-size:0.84em;opacity:0.82;">Натисніть кнопку нижче, щоб підключити LiqPay, WayForPay, Приват24 Конверт, Donatello, Buy Me a Coffee, Patreon, Stripe або будь-який власний сервіс за посиланням чи реквізитами (потім натисніть «Зберегти налаштування»).</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' + presetBtnsHtml + '</div>' +
+      '<div id="supExtrasList" style="display:flex;flex-direction:column;gap:8px;"></div>' +
       '<div style="display:flex;justify-content:flex-end;margin-top:12px;">' +
-      '<button type="button" class="primary-btn" id="supAdmSaveBtn">Зберегти підтримку проєкту</button>' +
-      '</div></div>';
+      '<button type="button" class="primary-btn" id="supAdmSaveBtn">Зберегти налаштування та сервіси</button>' +
+      '</div></div>' +
+
+      '<div class="admin-row-card is-column" style="padding:12px;margin-top:12px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">' +
+      '<strong>Приватний журнал донатів (видно тільки адміну)</strong>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+      '<button type="button" class="secondary-btn" id="supDonRecalcBtn">Перерахувати «Зібрано»</button>' +
+      '<button type="button" class="secondary-btn" id="supDonReloadBtn">Оновити</button>' +
+      '</div></div>' +
+      '<div id="supDonErr" class="empty-inline-hint" style="display:none;border-color:rgba(255,87,34,0.6);margin-bottom:8px;"></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">' +
+      '<label style="font-size:0.84em;">Сума<input type="number" min="0" step="any" id="supDonAmt" class="admin-inline-input" style="width:100%;margin-top:3px;" placeholder="250" /></label>' +
+      '<label style="font-size:0.84em;">Валюта<input type="text" id="supDonCur" class="admin-inline-input" style="width:100%;margin-top:3px;" value="' + esc(cfg.currencyLabel || "₴") + '" /></label>' +
+      '<label style="font-size:0.84em;">Сервіс / еквайринг<select id="supDonProv" class="admin-inline-input" style="width:100%;margin-top:3px;">' + providerOptsHtml + '</select></label>' +
+      '<label style="font-size:0.84em;">Від кого (опційно)<input type="text" id="supDonDonor" class="admin-inline-input" style="width:100%;margin-top:3px;" placeholder="Анонім / Ім\'я" /></label>' +
+      '</div>' +
+      '<label style="display:block;font-size:0.84em;margin-top:8px;">Коментар<input type="text" id="supDonNote" class="admin-inline-input" style="width:100%;margin-top:3px;" placeholder="На хостинг / каву єноту" /></label>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;">' +
+      '<label style="font-size:0.84em;"><input type="checkbox" id="supDonSyncTotal" checked /> Додати суму до прогрес-бару</label>' +
+      '<div style="display:flex;gap:6px;">' +
+      '<button type="button" class="secondary-btn" id="supDonCancelEdit" style="display:none;">Скасувати</button>' +
+      '<button type="button" class="primary-btn" id="supDonSaveBtn">+ Додати донат</button>' +
+      '</div></div>' +
+      '<div id="supDonList" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>' +
+      '</div>';
 
     var gEl = container.querySelector("#supAdmGoal");
     var rEl = container.querySelector("#supAdmRaised");
     var lEl = container.querySelector("#supAdmGoalLbl");
     var cEl = container.querySelector("#supAdmCur");
     var prev = container.querySelector("#supAdmProgPreview");
+    var extrasBox = container.querySelector("#supExtrasList");
+
     function updatePrev() {
       prev.innerHTML = buildProgressHtml({
         goalLabel: lEl.value,
@@ -509,6 +674,78 @@
         currencyLabel: cEl.value || "₴"
       });
     }
+
+    function renderExtrasEditor() {
+      if (!extraDraft.length) {
+        extrasBox.innerHTML = '<div style="font-size:0.84em;opacity:0.75;padding:6px 2px;">Додаткових сервісів ще не додано — оберіть пресет вище або «+ Свій сервіс».</div>';
+        return;
+      }
+      extrasBox.innerHTML = extraDraft.map(function (m, idx) {
+        return '<div style="border:1px solid rgba(128,128,128,0.28);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+          '<label style="font-weight:700;font-size:0.86em;"><input type="checkbox" data-ex-en="' + idx + '" ' + (m.enabled ? "checked" : "") + ' /> Увімкнено</label>' +
+          '<button type="button" class="secondary-btn" data-ex-del="' + idx + '" style="font-size:12px;padding:3px 8px;">Видалити</button>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;">' +
+          '<input type="text" class="admin-inline-input" data-ex-name="' + idx + '" placeholder="Назва сервісу" value="' + esc(m.name) + '" />' +
+          '<input type="url" class="admin-inline-input" data-ex-url="' + idx + '" placeholder="https:// посилання на оплату" value="' + esc(m.url) + '" />' +
+          '<input type="text" class="admin-inline-input" data-ex-det="' + idx + '" placeholder="Реквізит / IBAN / тег (опційно)" value="' + esc(m.details) + '" />' +
+          '<input type="text" class="admin-inline-input" data-ex-note="' + idx + '" placeholder="Підпис (напр. Visa/MC)" value="' + esc(m.note) + '" />' +
+          '</div></div>';
+      }).join("");
+
+      extrasBox.querySelectorAll("[data-ex-en]").forEach(function (el) {
+        el.onchange = function () { extraDraft[Number(el.getAttribute("data-ex-en"))].enabled = el.checked; };
+      });
+      extrasBox.querySelectorAll("[data-ex-name]").forEach(function (el) {
+        el.oninput = function () { extraDraft[Number(el.getAttribute("data-ex-name"))].name = el.value; };
+      });
+      extrasBox.querySelectorAll("[data-ex-url]").forEach(function (el) {
+        el.oninput = function () { extraDraft[Number(el.getAttribute("data-ex-url"))].url = el.value; };
+      });
+      extrasBox.querySelectorAll("[data-ex-det]").forEach(function (el) {
+        el.oninput = function () { extraDraft[Number(el.getAttribute("data-ex-det"))].details = el.value; };
+      });
+      extrasBox.querySelectorAll("[data-ex-note]").forEach(function (el) {
+        el.oninput = function () { extraDraft[Number(el.getAttribute("data-ex-note"))].note = el.value; };
+      });
+      extrasBox.querySelectorAll("[data-ex-del]").forEach(function (el) {
+        el.onclick = function () {
+          extraDraft.splice(Number(el.getAttribute("data-ex-del")), 1);
+          renderExtrasEditor();
+        };
+      });
+    }
+
+    renderExtrasEditor();
+    container.querySelectorAll("[data-add-preset]").forEach(function (btn) {
+      btn.onclick = function () {
+        var preset = ACQUIRING_PRESETS[Number(btn.getAttribute("data-add-preset"))];
+        if (!preset || extraDraft.length >= 20) return;
+        extraDraft.push({
+          id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+          name: preset.name,
+          url: "",
+          details: "",
+          note: preset.note,
+          enabled: true
+        });
+        renderExtrasEditor();
+      };
+    });
+    container.querySelector("#supAddCustomSvc").onclick = function () {
+      if (extraDraft.length >= 20) return;
+      extraDraft.push({
+        id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+        name: "Новий сервіс",
+        url: "",
+        details: "",
+        note: "",
+        enabled: true
+      });
+      renderExtrasEditor();
+    };
+
     [gEl, rEl, lEl, cEl].forEach(function (inp) { inp.addEventListener("input", updatePrev); });
     container.querySelector("#supAdd500").onclick = function () { rEl.value = String((Number(rEl.value) || 0) + 500); updatePrev(); };
     container.querySelector("#supAdd1000").onclick = function () { rEl.value = String((Number(rEl.value) || 0) + 1000); updatePrev(); };
@@ -517,38 +754,194 @@
 
     var saveBtn = container.querySelector("#supAdmSaveBtn");
     var errBox = container.querySelector("#supAdmErr");
+
+    async function persistConfig(customRaised) {
+      var cleanExtras = extraDraft.map(function (m) {
+        return {
+          id: String(m.id || ("m_" + Date.now())).slice(0, 40),
+          name: String(m.name || "").trim().slice(0, 80),
+          url: safeUrl(m.url || "").slice(0, 400),
+          details: String(m.details || "").trim().slice(0, 180),
+          note: String(m.note || "").trim().slice(0, 140),
+          enabled: m.enabled !== false
+        };
+      }).filter(function (m) { return !!m.name; });
+
+      await saveConfigAdmin({
+        enabled: container.querySelector("#supAdmEnabled").checked,
+        heroBannerEnabled: container.querySelector("#supAdmHero").checked,
+        feedCardEnabled: container.querySelector("#supAdmFeed").checked,
+        title: container.querySelector("#supAdmTitle").value,
+        subtitle: container.querySelector("#supAdmSub").value,
+        goalLabel: lEl.value,
+        goalAmountUah: gEl.value,
+        raisedAmountUah: (customRaised !== undefined ? customRaised : rEl.value),
+        currencyLabel: cEl.value,
+        paypalEmail: container.querySelector("#supAdmPaypal").value,
+        paypalUrl: container.querySelector("#supAdmPaypalUrl").value,
+        monobankUrl: container.querySelector("#supAdmMono").value,
+        cardNumber: container.querySelector("#supAdmCard").value,
+        cardHolder: container.querySelector("#supAdmHolder").value,
+        cryptoLabel: container.querySelector("#supAdmCryptoLbl").value,
+        cryptoAddress: container.querySelector("#supAdmCryptoAddr").value,
+        extraMethodsJson: JSON.stringify(cleanExtras).slice(0, 8000)
+      });
+    }
+
     saveBtn.onclick = async function () {
       errBox.style.display = "none";
       saveBtn.disabled = true;
       saveBtn.textContent = "Збереження...";
       try {
-        await saveConfigAdmin({
-          enabled: container.querySelector("#supAdmEnabled").checked,
-          heroBannerEnabled: container.querySelector("#supAdmHero").checked,
-          feedCardEnabled: container.querySelector("#supAdmFeed").checked,
-          title: container.querySelector("#supAdmTitle").value,
-          subtitle: container.querySelector("#supAdmSub").value,
-          goalLabel: lEl.value,
-          goalAmountUah: gEl.value,
-          raisedAmountUah: rEl.value,
-          currencyLabel: cEl.value,
-          paypalEmail: container.querySelector("#supAdmPaypal").value,
-          paypalUrl: container.querySelector("#supAdmPaypalUrl").value,
-          monobankUrl: container.querySelector("#supAdmMono").value,
-          cardNumber: container.querySelector("#supAdmCard").value,
-          cardHolder: container.querySelector("#supAdmHolder").value,
-          cryptoLabel: container.querySelector("#supAdmCryptoLbl").value,
-          cryptoAddress: container.querySelector("#supAdmCryptoAddr").value
-        });
-        toast("Налаштування підтримки збережено та оновлено!");
+        await persistConfig();
+        toast("Налаштування та платіжні сервіси збережено!");
       } catch (e) {
         errBox.textContent = "Помилка збереження: " + (e && e.message ? e.message : String(e));
         errBox.style.display = "block";
       } finally {
         saveBtn.disabled = false;
-        saveBtn.textContent = "Зберегти підтримку проєкту";
+        saveBtn.textContent = "Зберегти налаштування та сервіси";
       }
     };
+
+    // Private Donations Journal
+    var donListBox = container.querySelector("#supDonList");
+    var donErr = container.querySelector("#supDonErr");
+    var donAmt = container.querySelector("#supDonAmt");
+    var donCur = container.querySelector("#supDonCur");
+    var donProv = container.querySelector("#supDonProv");
+    var donDonor = container.querySelector("#supDonDonor");
+    var donNote = container.querySelector("#supDonNote");
+    var donSync = container.querySelector("#supDonSyncTotal");
+    var donSaveBtn = container.querySelector("#supDonSaveBtn");
+    var donCancelBtn = container.querySelector("#supDonCancelEdit");
+
+    function resetDonForm() {
+      editingDonationId = "";
+      donAmt.value = "";
+      donDonor.value = "";
+      donNote.value = "";
+      donSync.checked = true;
+      donSaveBtn.textContent = "+ Додати донат";
+      donCancelBtn.style.display = "none";
+    }
+
+    function renderDonationsList() {
+      if (!adminDonations.length) {
+        donListBox.innerHTML = '<div style="font-size:0.84em;opacity:0.75;padding:4px 0;">Записів ще немає. Додайте перший донат вище — він буде видно лише вам в адмінці.</div>';
+        return;
+      }
+      var sum = adminDonations.reduce(function (acc, d) { return acc + (Number(d.amountUah) || 0); }, 0);
+      donListBox.innerHTML =
+        '<div style="font-size:0.84em;font-weight:700;opacity:0.88;margin-bottom:2px;">Усього в журналі: ' + adminDonations.length + ' • Сума: ' + fmtMoney(sum, cfg.currencyLabel || "₴") + '</div>' +
+        adminDonations.map(function (d, idx) {
+          var dt = d.createdAtMillis ? new Date(Number(d.createdAtMillis)).toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+          return '<div style="border:1px solid rgba(128,128,128,0.25);border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+            '<div><b>' + fmtMoney(d.amountUah, d.currency || "₴") + '</b> • ' + esc(d.provider || "Інше") +
+            (d.donorLabel ? ' • ' + esc(d.donorLabel) : '') +
+            '<div style="font-size:0.8em;opacity:0.78;">' + esc(dt) + (d.note ? ' — ' + esc(d.note) : '') + '</div></div>' +
+            '<div style="display:flex;gap:6px;">' +
+            '<button type="button" class="secondary-btn" data-don-edit="' + idx + '" style="font-size:12px;padding:4px 8px;">Ред.</button>' +
+            '<button type="button" class="secondary-btn" data-don-del="' + idx + '" style="font-size:12px;padding:4px 8px;">Вид.</button>' +
+            '</div></div>';
+        }).join("");
+
+      donListBox.querySelectorAll("[data-don-edit]").forEach(function (btn) {
+        btn.onclick = function () {
+          var d = adminDonations[Number(btn.getAttribute("data-don-edit"))];
+          if (!d) return;
+          editingDonationId = d.docId;
+          donAmt.value = String(d.amountUah || 0);
+          donCur.value = d.currency || "₴";
+          donProv.value = d.provider || "Інше";
+          donDonor.value = d.donorLabel || "";
+          donNote.value = d.note || "";
+          donSync.checked = false;
+          donSaveBtn.textContent = "Зберегти правку";
+          donCancelBtn.style.display = "inline-flex";
+        };
+      });
+      donListBox.querySelectorAll("[data-don-del]").forEach(function (btn) {
+        btn.onclick = async function () {
+          var d = adminDonations[Number(btn.getAttribute("data-don-del"))];
+          if (!d || !d.docId) return;
+          try {
+            await adminDeleteDonation(d.docId);
+            await reloadDonations();
+            toast("Запис видалено");
+          } catch (e) {
+            donErr.textContent = "Помилка видалення: " + (e && e.message ? e.message : String(e));
+            donErr.style.display = "block";
+          }
+        };
+      });
+    }
+
+    async function reloadDonations() {
+      donErr.style.display = "none";
+      donListBox.innerHTML = '<div style="font-size:0.84em;opacity:0.75;">Завантаження журналу…</div>';
+      try {
+        await adminFetchDonations();
+        renderDonationsList();
+      } catch (e) {
+        donErr.textContent = "Не вдалося завантажити журнал: " + (e && e.message ? e.message : String(e));
+        donErr.style.display = "block";
+      }
+    }
+
+    donCancelBtn.onclick = resetDonForm;
+    container.querySelector("#supDonReloadBtn").onclick = reloadDonations;
+    container.querySelector("#supDonRecalcBtn").onclick = async function () {
+      var sum = adminDonations.reduce(function (acc, d) { return acc + (Number(d.amountUah) || 0); }, 0);
+      rEl.value = String(Math.round(sum * 100) / 100);
+      updatePrev();
+      try {
+        await persistConfig(sum);
+        toast("Прогрес-бар оновлено з журналу: " + fmtMoney(sum, cEl.value || "₴"));
+      } catch (e) {
+        donErr.textContent = "Помилка оновлення суми: " + (e && e.message ? e.message : String(e));
+        donErr.style.display = "block";
+      }
+    };
+
+    donSaveBtn.onclick = async function () {
+      donErr.style.display = "none";
+      var amt = Math.max(0, Number(donAmt.value) || 0);
+      if (amt <= 0) {
+        donErr.textContent = "Вкажіть суму донату більше 0.";
+        donErr.style.display = "block";
+        return;
+      }
+      var existing = editingDonationId ? adminDonations.find(function (x) { return x.docId === editingDonationId; }) : null;
+      donSaveBtn.disabled = true;
+      try {
+        await adminSaveDonation(editingDonationId, {
+          amountUah: amt,
+          currency: donCur.value || "₴",
+          provider: donProv.value || "Інше",
+          donorLabel: donDonor.value || "",
+          note: donNote.value || "",
+          createdAtMillis: existing ? existing.createdAtMillis : Date.now()
+        });
+        if (!editingDonationId && donSync.checked) {
+          var nextRaised = (Number(rEl.value) || 0) + amt;
+          rEl.value = String(Math.round(nextRaised * 100) / 100);
+          updatePrev();
+          await persistConfig(nextRaised);
+        }
+        resetDonForm();
+        await reloadDonations();
+        toast("Донат збережено!");
+      } catch (e) {
+        donErr.textContent = "Помилка збереження донату: " + (e && e.message ? e.message : String(e));
+        donErr.style.display = "block";
+      } finally {
+        donSaveBtn.disabled = false;
+      }
+    };
+
+    if (adminDonationsLoaded) renderDonationsList();
+    reloadDonations();
   }
 
   window.YaHalyavaSupport = {

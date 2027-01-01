@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.max
@@ -43,7 +45,27 @@ data class SupportConfig(
     val cardHolder: String = "Yarovoy Studio",
     val cryptoLabel: String = "USDT TRC20",
     val cryptoAddress: String = "",
+    val extraMethodsJson: String = "[]",
     val updatedAtMillis: Long = 0L
+)
+
+data class ExtraPaymentMethod(
+    val id: String = "",
+    val name: String = "",
+    val url: String = "",
+    val details: String = "",
+    val note: String = "",
+    val enabled: Boolean = true
+)
+
+data class SupportDonationRecord(
+    val docId: String = "",
+    val amountUah: Double = 0.0,
+    val currency: String = "₴",
+    val provider: String = "PayPal",
+    val donorLabel: String = "",
+    val note: String = "",
+    val createdAtMillis: Long = 0L
 )
 
 data class SupportProgressInfo(
@@ -57,6 +79,29 @@ data class SupportProgressInfo(
 object SupportConfigRepository {
     private const val COLLECTION = "support_config"
     private const val DOC_ID = "global"
+    private const val DONATIONS_COLLECTION = "support_donations"
+
+    val ACQUIRING_PRESETS: List<Pair<String, String>> = listOf(
+        "Приват24 Конверт" to "Швидкий переказ по Україні",
+        "LiqPay" to "Visa / Mastercard / Apple Pay / GPay",
+        "WayForPay" to "Еквайринг картками по всьому світу",
+        "Donatello" to "Підтримка українських авторів",
+        "Buy Me a Coffee" to "На каву єноту",
+        "Patreon" to "Щомісячна підтримка проєкту",
+        "Ko-fi" to "Разова або регулярна кава",
+        "Stripe" to "Міжнародні картки",
+        "Portmone" to "Переказ карткою",
+        "Fondy" to "Онлайн-оплата",
+        "Revolut" to "Європа / світ",
+        "Wise" to "Міжнародні перекази",
+        "BTC / TON" to "Криптопереказ"
+    )
+
+    val PROVIDER_OPTIONS: List<String> = listOf(
+        "PayPal", "Monobank", "Приват24", "LiqPay", "WayForPay",
+        "Donatello", "Buy Me a Coffee", "Patreon", "Ko-fi", "Stripe",
+        "Portmone", "Fondy", "Revolut", "Wise", "Crypto", "Картка", "Інше"
+    )
 
     private val _config = MutableStateFlow(SupportConfig())
     val config: StateFlow<SupportConfig> = _config.asStateFlow()
@@ -135,6 +180,7 @@ object SupportConfigRepository {
                 "cardHolder" to clean.cardHolder,
                 "cryptoLabel" to clean.cryptoLabel,
                 "cryptoAddress" to clean.cryptoAddress,
+                "extraMethodsJson" to clean.extraMethodsJson,
                 "updatedAtMillis" to clean.updatedAtMillis,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -171,6 +217,7 @@ object SupportConfigRepository {
             cardHolder = draft.cardHolder.trim().take(120),
             cryptoLabel = draft.cryptoLabel.trim().take(60),
             cryptoAddress = draft.cryptoAddress.trim().take(160),
+            extraMethodsJson = encodeExtraMethods(parseExtraMethods(draft.extraMethodsJson)).take(8000),
             updatedAtMillis = nowMillis.coerceAtLeast(0L)
         )
     }
@@ -201,9 +248,150 @@ object SupportConfigRepository {
             cardHolder = snap.getString("cardHolder") ?: d.cardHolder,
             cryptoLabel = snap.getString("cryptoLabel") ?: d.cryptoLabel,
             cryptoAddress = snap.getString("cryptoAddress") ?: d.cryptoAddress,
+            extraMethodsJson = snap.getString("extraMethodsJson") ?: "[]",
             updatedAtMillis = runCatching { snap.getLong("updatedAtMillis") }.getOrNull() ?: 0L
         )
     }
+
+    fun parseExtraMethods(rawJson: String): List<ExtraPaymentMethod> = runCatching {
+        val arr = JSONArray(rawJson.ifBlank { "[]" })
+        buildList {
+            val count = min(arr.length(), 20)
+            for (i in 0 until count) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val name = obj.optString("name").trim().take(80)
+                if (name.isBlank()) continue
+                add(
+                    ExtraPaymentMethod(
+                        id = obj.optString("id", "m_$i").take(40),
+                        name = name,
+                        url = safeHttpsOrMailtoUrl(obj.optString("url")).take(400),
+                        details = obj.optString("details").trim().take(180),
+                        note = obj.optString("note").trim().take(140),
+                        enabled = if (obj.has("enabled")) obj.optBoolean("enabled", true) else true
+                    )
+                )
+            }
+        }
+    }.getOrDefault(emptyList())
+
+    fun encodeExtraMethods(list: List<ExtraPaymentMethod>): String {
+        val arr = JSONArray()
+        list.take(20).forEachIndexed { idx, m ->
+            val cleanName = m.name.trim().take(80)
+            if (cleanName.isBlank()) return@forEachIndexed
+            val obj = JSONObject().apply {
+                put("id", m.id.ifBlank { "m_$idx" }.take(40))
+                put("name", cleanName)
+                put("url", safeHttpsOrMailtoUrl(m.url).take(400))
+                put("details", m.details.trim().take(180))
+                put("note", m.note.trim().take(140))
+                put("enabled", m.enabled)
+            }
+            arr.put(obj)
+        }
+        return arr.toString().take(8000)
+    }
+
+    suspend fun adminListDonations(context: Context): Result<List<SupportDonationRecord>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val snap = db(context.applicationContext)
+                    .collection(DONATIONS_COLLECTION)
+                    .limit(100)
+                    .get()
+                    .await()
+                val items = snap.documents.map { doc ->
+                    val amount = runCatching { doc.getDouble("amountUah") }.getOrNull()
+                        ?: runCatching { doc.getLong("amountUah") }.getOrNull()?.toDouble()
+                        ?: 0.0
+                    SupportDonationRecord(
+                        docId = doc.id,
+                        amountUah = amount.coerceAtLeast(0.0),
+                        currency = doc.getString("currency")?.ifBlank { "₴" } ?: "₴",
+                        provider = doc.getString("provider")?.ifBlank { "Інше" } ?: "Інше",
+                        donorLabel = doc.getString("donorLabel") ?: "",
+                        note = doc.getString("note") ?: "",
+                        createdAtMillis = runCatching { doc.getLong("createdAtMillis") }.getOrNull() ?: 0L
+                    )
+                }.sortedByDescending { it.createdAtMillis }
+                Result.success(items)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    suspend fun adminSaveDonation(
+        context: Context,
+        existingDocId: String?,
+        amountUah: Double,
+        currency: String,
+        provider: String,
+        donorLabel: String,
+        note: String,
+        createdAtMillis: Long? = null
+    ): Result<SupportDonationRecord> = withContext(Dispatchers.IO) {
+        try {
+            val now = System.currentTimeMillis()
+            val safeCreated = (createdAtMillis ?: now).coerceAtLeast(0L)
+            val safeAmount = roundMoney(amountUah.coerceIn(0.0, 100_000_000.0))
+            val safeCur = currency.trim().take(12).ifBlank { "₴" }
+            val safeProvider = provider.trim().take(80).ifBlank { "Інше" }
+            val safeDonor = donorLabel.trim().take(120)
+            val safeNote = note.trim().take(300)
+            val docId = existingDocId?.takeIf { it.isNotBlank() }
+                ?: "don_${now}_${(1000..9999).random()}"
+
+            val payload = hashMapOf<String, Any>(
+                "amountUah" to safeAmount,
+                "currency" to safeCur,
+                "provider" to safeProvider,
+                "donorLabel" to safeDonor,
+                "note" to safeNote,
+                "createdAtMillis" to safeCreated,
+                "updatedAtMillis" to now,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db(context.applicationContext)
+                .collection(DONATIONS_COLLECTION)
+                .document(docId)
+                .set(payload, SetOptions.merge())
+                .await()
+            Result.success(
+                SupportDonationRecord(
+                    docId = docId,
+                    amountUah = safeAmount,
+                    currency = safeCur,
+                    provider = safeProvider,
+                    donorLabel = safeDonor,
+                    note = safeNote,
+                    createdAtMillis = safeCreated
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminDeleteDonation(context: Context, docId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                db(context.applicationContext)
+                    .collection(DONATIONS_COLLECTION)
+                    .document(docId)
+                    .delete()
+                    .await()
+                Result.success(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
 
     fun progressInfo(cfg: SupportConfig): SupportProgressInfo {
         val goal = max(0.0, cfg.goalAmountUah)

@@ -1,5 +1,5 @@
 /* YaHalyava Service Worker — lightweight offline shell & network-first data (Chrome 109 / Win7 safe) */
-var CACHE_VERSION = "yahalyava-static-v19-llms-aff";
+var CACHE_VERSION = "yahalyava-static-v21-onesignal-live";
 var OFFLINE_URL = "./offline.html";
 var PRECACHE_URLS = [
   "./",
@@ -67,6 +67,7 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;
 
   var path = url.pathname || "";
+  if (path.indexOf("/push/onesignal/") === 0) return;
   var isGameAsset = path.indexOf("/games/") !== -1;
   var isNavigation = req.mode === "navigate" || (req.headers.get("accept") || "").indexOf("text/html") !== -1;
   var isData = /\.(json|xml|txt)$/i.test(path);

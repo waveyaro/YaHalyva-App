@@ -4,7 +4,8 @@
 
   var CONFIG = {
     googleTagId: "",
-    ga4MeasurementId: "G-PJ8YLZ4D4E"
+    ga4MeasurementId: "G-PJ8YLZ4D4E",
+    oneSignalAppId: "a52377de-8343-4ad9-a7c5-a4975aa619f9"
   };
 
   function isValidGa4Id(id) {
@@ -13,6 +14,10 @@
 
   function isValidGtmId(id) {
     return /^GTM-[A-Z0-9]{5,15}$/.test(String(id || "").trim().toUpperCase());
+  }
+
+  function isValidUuid(id) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || "").trim());
   }
 
   function hasTagScript(tagId) {
@@ -25,6 +30,7 @@
 
   var gtmId = String(CONFIG.googleTagId || "").trim().toUpperCase();
   var gaId = String(CONFIG.ga4MeasurementId || "").trim().toUpperCase();
+  var osId = String(CONFIG.oneSignalAppId || "").trim();
   var enabled = false;
 
   if (isValidGtmId(gtmId)) {
@@ -64,6 +70,27 @@
     }
   }
 
+  var pushEnabled = false;
+  if (isValidUuid(osId) && "serviceWorker" in navigator) {
+    pushEnabled = true;
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function (OneSignal) {
+      try {
+        await OneSignal.init({
+          appId: osId,
+          serviceWorkerPath: "push/onesignal/OneSignalSDKWorker.js",
+          serviceWorkerParam: { scope: "/push/onesignal/" }
+        });
+      } catch (e) {}
+    });
+    if (!document.querySelector('script[src*="OneSignalSDK.page.js"]')) {
+      var sOs = document.createElement("script");
+      sOs.defer = true;
+      sOs.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
+      (document.head || document.documentElement).appendChild(sOs);
+    }
+  }
+
   window.YaHalyavaGA = {
     enabled: enabled,
     googleTagId: isValidGtmId(gtmId) ? gtmId : "",
@@ -73,6 +100,20 @@
       try {
         window.gtag("event", String(name || "custom_event").slice(0, 40), params || {});
       } catch (e) {}
+    }
+  };
+
+  window.YaHalyavaPush = {
+    enabled: pushEnabled,
+    prompt: function () {
+      if (!pushEnabled || !window.OneSignalDeferred) return;
+      window.OneSignalDeferred.push(function (OneSignal) {
+        try {
+          if (OneSignal.Slidedown && typeof OneSignal.Slidedown.promptPush === "function") {
+            OneSignal.Slidedown.promptPush();
+          }
+        } catch (e) {}
+      });
     }
   };
 })();

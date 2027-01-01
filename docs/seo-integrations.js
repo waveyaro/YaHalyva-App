@@ -3,8 +3,8 @@
   "use strict";
 
   var CONFIG = {
-    googleTagId: "GTM-WS52ZB9C",
-    ga4MeasurementId: ""
+    googleTagId: "",
+    ga4MeasurementId: "G-PJ8YLZ4D4E"
   };
 
   function isValidGa4Id(id) {
@@ -49,11 +49,14 @@
       window.gtag = function () { window.dataLayer.push(arguments); };
       window.gtag("js", new Date());
     }
-    window.gtag("config", gaId, {
-      anonymize_ip: true,
-      send_page_view: true
-    });
-    if (!isValidGtmId(gtmId) && !hasTagScript(gaId)) {
+    if (!window.__yhGa4Configured) {
+      window.gtag("config", gaId, {
+        anonymize_ip: true,
+        send_page_view: true
+      });
+      window.__yhGa4Configured = true;
+    }
+    if (!hasTagScript(gaId)) {
       var sGa = document.createElement("script");
       sGa.async = true;
       sGa.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(gaId);

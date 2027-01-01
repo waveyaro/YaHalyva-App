@@ -1,0 +1,38 @@
+# YaHalyava
+
+> YaHalyava — український портал і Android-додаток із перевіреними безкоштовними пробниками, промокодами, розіграшами, гуманітарною допомогою (UA та DE), каталогом техніки YaTech (резервне живлення, інвертори, сонячні панелі, відеонагляд), практичними калькуляторами економії та власною браузерною грою YaGame.
+
+Усі посилання та акції проходять модерацію. Сайт працює безкоштовно для смартфонів, ПК (у тому числі старіших браузерів Chrome 109+) та Smart TV.
+
+## Основні розділи
+- [Головна сторінка YaHalyava](https://yahalyva.pp.ua/): Акції, безкоштовні пробники, промокоди, розіграші, каталог техніки YaTech, допомога UA/DE, партнерський кабінет та адмін-панель.
+- [Калькулятори економії та резервного живлення](https://yahalyva.pp.ua/calculators.html): Інтерактивні калькулятори бюджету до зарплати, часу автономної роботи інвертора/акумулятора та підбору сонячної станції.
+- [База гайдів YaHalyava](https://yahalyva.pp.ua/guides/index.html): Практичні інструкції з економії, перевірки акцій і вибору техніки.
+- [Часті питання (FAQ)](https://yahalyva.pp.ua/guides/faq.html): Відповіді про акції, безпеку посилань, YaTech та додаток YaHalyava.
+- [Гра «Пригоди на дорогах Києва» (YaGame)](https://yahalyva.pp.ua/games/kyiv-adventure.html): Безкоштовна браузерна аркадна гра.
+
+## Популярні гайди
+- [Безкоштовні пробники в Україні](https://yahalyva.pp.ua/guides/bezkoshtovni-probnyky-ukraina.html): Як отримувати пробники без шахрайства та прихованих підписок.
+- [Промокоди та кешбек](https://yahalyva.pp.ua/guides/promokody-ta-keshbek.html): Як поєднувати знижки, промокоди та кешбек.
+- [Розіграші без шахраїв](https://yahalyva.pp.ua/guides/rozigrashi-bez-shahrayiv.html): Як перевірити чесність конкурсу.
+- [Економія до зарплати](https://yahalyva.pp.ua/guides/ekonomiia-do-zarplaty.html): Простий план збереження сімейного бюджету.
+- [Інвертор та акумулятор для дому](https://yahalyva.pp.ua/guides/invertor-ta-akumuliator.html): Як вибрати резервне живлення.
+- [Резервне освітлення та інтернет](https://yahalyva.pp.ua/guides/rezervne-osvitlennia-ta-internet.html): Що працює під час відключень світла.
+- [Сонячна станція вдома](https://yahalyva.pp.ua/guides/soniachna-stantsiia-doma.html): Базовий розрахунок та вибір обладнання.
+- [Відеонагляд для дому](https://yahalyva.pp.ua/guides/videonagliad-dlia-domu.html): Поради з вибору камер і запису.
+- [Перевірка б/у техніки](https://yahalyva.pp.ua/guides/perevirka-bu-tehniky.html): Чек-лист перед покупкою.
+
+## Технічні ресурси та стрічки
+- [Карта сайту (Sitemap XML)](https://yahalyva.pp.ua/sitemap.xml): Повний список проіндексованих сторінок YaHalyava.
+- [RSS-стрічка новин та акцій](https://yahalyva.pp.ua/rss.xml): Актуальні схвалені акції та оновлення.
+- [Каталог YaTech (JSON)](https://yahalyva.pp.ua/yatech-catalog.json): Структурований каталог техніки та брендів.
+- [Фід товарів YaTech (Google Merchant XML)](https://yahalyva.pp.ua/yatech-google-feed.xml): Товарний фід YaTech.
+
+## Про проєкт і правила
+- [Про YaHalyava](https://yahalyva.pp.ua/about.html)
+- [Політика конфіденційності](https://yahalyva.pp.ua/privacy.html)
+- [Умови використання](https://yahalyva.pp.ua/terms.html)
+- [Політика даних](https://yahalyva.pp.ua/data-policy.html)
+- [Telegram-канал YaHalyava](https://t.me/yahalyavaua)
+- [Facebook-сторінка YaHalyava](https://www.facebook.com/profile.php?id=61598380733374)
+- [Facebook-група YaHalyava](https://www.facebook.com/groups/1499259262360308)

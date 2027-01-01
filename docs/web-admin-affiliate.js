@@ -169,7 +169,7 @@
       '<div class="yh-kpi-card is-gold"><small>Всього виплачено</small><strong>' + money(totalPaid) + '</strong></div>' +
       '</div>' +
 
-      '<div class="admin-row-card" style="padding:12px;margin-bottom:10px;">' +
+      '<div class="admin-row-card is-column" style="padding:12px;margin-bottom:10px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">Базові налаштування програми</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
       '<label style="display:flex;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="affEnabledCb" ' + (state.cfg.enabled ? "checked" : "") + ' /> Увімкнена</label>' +
@@ -181,7 +181,7 @@
       '<button type="button" class="primary-btn" id="affSaveCfgBtn">Зберегти ставку</button>' +
       '</div></div>' +
 
-      '<div class="admin-row-card" style="padding:12px;margin-bottom:10px;">' +
+      '<div class="admin-row-card is-column" style="padding:12px;margin-bottom:10px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">Додати / підтвердити продаж техніки YaTech</div>' +
       (state.partners.length === 0
         ? '<div class="empty-inline-hint">Ще немає зареєстрованих партнерів. Щойно користувач відкриє «Заробіток YaTech», він з\'явиться тут.</div>'
@@ -207,7 +207,7 @@
       '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">' +
       filteredPartners.map(function (p) {
         var curPct = p.useCustomPercent ? p.customPercent : state.cfg.defaultPercent;
-        return '<div class="admin-row-card" style="padding:10px;" data-aff-p="' + esc(p.userId) + '">' +
+        return '<div class="admin-row-card is-column" style="padding:10px;" data-aff-p="' + esc(p.userId) + '">' +
           '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;">' +
           '<div><b>' + esc(p.displayName || p.email || p.userId) + '</b> • <code>' + esc(p.refCode) + '</code>' +
           '<div style="font-size:0.82em;opacity:0.8;">' + esc(p.email || "") + (p.payoutContact ? " • " + esc(p.payoutContact) : "") + ' • Замовлень: ' + (p.ordersCount || 0) + '</div></div>' +

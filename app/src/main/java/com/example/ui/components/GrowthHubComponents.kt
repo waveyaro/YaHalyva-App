@@ -64,12 +64,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.model.PortalLanguage
 import com.example.firebase.AffiliateConfig
 import com.example.firebase.AffiliatePartner
 import com.example.firebase.AffiliateSale
 import com.example.firebase.DealVoteStats
 import com.example.firebase.GrowthAffiliateRepository
 import com.example.firebase.RetentionState
+import com.example.ui.PortalText
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
@@ -81,7 +83,8 @@ import kotlin.math.ceil
 fun DailyStreakStripCard(
     onOpenYaTechEnergy: () -> Unit,
     onShowMessage: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    language: PortalLanguage = PortalLanguage.UK
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -133,9 +136,17 @@ fun DailyStreakStripCard(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
-                            text = "Серія: ${state.currentStreak} дн. • ${state.bonusPoints} балів",
+                            text = PortalText.tr(
+                                language,
+                                uk = "Серія: ${state.currentStreak} дн. • ${state.bonusPoints} балів",
+                                ru = "Серия: ${state.currentStreak} дн. • ${state.bonusPoints} баллов",
+                                en = "Streak: ${state.currentStreak}d • ${state.bonusPoints} pts",
+                                de = "Serie: ${state.currentStreak} T. • ${state.bonusPoints} Pkt.",
+                                fr = "Série : ${state.currentStreak} j. • ${state.bonusPoints} pts",
+                                he = "רצף: ${state.currentStreak} ימים • ${state.bonusPoints} נק'"
+                            ),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -143,13 +154,13 @@ fun DailyStreakStripCard(
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             repeat(7) { idx ->
                                 val active = idx < (state.currentStreak % 7).let { if (it == 0 && state.currentStreak > 0) 7 else it }
                                 Box(
                                     modifier = Modifier
-                                        .size(10.dp)
+                                        .size(9.dp)
                                         .clip(CircleShape)
                                         .background(if (active) EmeraldSecondary else MaterialTheme.colorScheme.outlineVariant)
                                 )
@@ -157,7 +168,7 @@ fun DailyStreakStripCard(
                             if (state.freezeCharges > 0) {
                                 Icon(
                                     Icons.Rounded.AcUnit,
-                                    contentDescription = "Заморозка серії",
+                                    contentDescription = "Freeze",
                                     tint = EmeraldSecondary,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -170,6 +181,7 @@ fun DailyStreakStripCard(
                         }
                     }
                 }
+                Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
                         scope.launch {
@@ -186,7 +198,15 @@ fun DailyStreakStripCard(
                         .heightIn(min = 48.dp)
                         .testTag("claim_daily_bonus_button")
                 ) {
-                    Text(if (claimedToday) "Отримано" else "Забрати")
+                    Text(
+                        text = if (claimedToday) {
+                            PortalText.tr(language, uk = "Отримано", ru = "Получено", en = "Claimed", de = "Erhalten", fr = "Reçu", he = "התקבל")
+                        } else {
+                            PortalText.tr(language, uk = "Забрати", ru = "Забрать", en = "Claim", de = "Abholen", fr = "Prendre", he = "קבל")
+                        },
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
@@ -206,7 +226,14 @@ fun DailyStreakStripCard(
                 ) {
                     Icon(Icons.Rounded.Tag, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (tagsCount > 0) "Теги ($tagsCount)" else "Мої теги")
+                    Text(
+                        text = if (tagsCount > 0) {
+                            PortalText.tr(language, uk = "Теги ($tagsCount)", ru = "Теги ($tagsCount)", en = "Tags ($tagsCount)", de = "Tags ($tagsCount)", fr = "Tags ($tagsCount)", he = "תגיות ($tagsCount)")
+                        } else {
+                            PortalText.tr(language, uk = "Мої теги", ru = "Мои теги", en = "My tags", de = "Meine Tags", fr = "Mes tags", he = "התגיות שלי")
+                        },
+                        maxLines = 1
+                    )
                 }
                 OutlinedButton(
                     onClick = { showCalculators = true },
@@ -216,7 +243,10 @@ fun DailyStreakStripCard(
                 ) {
                     Icon(Icons.Rounded.Calculate, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Калькулятори")
+                    Text(
+                        PortalText.tr(language, uk = "Калькулятори", ru = "Калькуляторы", en = "Calculators", de = "Rechner", fr = "Calculateurs", he = "מחשבונים"),
+                        maxLines = 1
+                    )
                 }
                 OutlinedButton(
                     onClick = { showPartnerWallet = true },
@@ -232,7 +262,11 @@ fun DailyStreakStripCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Заробіток YaTech", color = EmeraldSecondary)
+                    Text(
+                        PortalText.tr(language, uk = "Заробіток YaTech", ru = "Заработок YaTech", en = "YaTech Rewards", de = "YaTech-Bonus", fr = "Gains YaTech", he = "הכנסות YaTech"),
+                        color = EmeraldSecondary,
+                        maxLines = 1
+                    )
                 }
             }
         }

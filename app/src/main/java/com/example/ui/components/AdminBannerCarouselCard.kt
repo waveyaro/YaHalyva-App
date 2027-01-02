@@ -231,7 +231,7 @@ fun AdminBannerCarouselCard(
                 OutlinedButton(
                     onClick = { slides = BannerCarouselRepository.DEFAULT_SLIDES },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("5 стартових") }
+                ) { Text("Стартові (3D)") }
             }
 
             slides.forEachIndexed { idx, slide ->

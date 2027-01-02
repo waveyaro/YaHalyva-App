@@ -65,6 +65,8 @@ object BannerCarouselRepository {
     val VALID_ACTIONS = listOf("HOTSPOTS", "SUPPORT", "URL", "YATECH", "YAGAME", "AID", "JOKE")
 
     val BUILTIN_DRAWABLES: Map<String, Int> = mapOf(
+        "deals_3d" to R.drawable.yh_banner_deals_3d,
+        "support_3d" to R.drawable.yh_banner_support_3d,
         "dark_hub" to R.drawable.yh_hero_banner,
         "light_hub" to R.drawable.yh_banner_light,
         "phone_raccoon" to R.drawable.yh_banner_phone,
@@ -74,15 +76,27 @@ object BannerCarouselRepository {
 
     val DEFAULT_SLIDES: List<BannerSlide> = listOf(
         BannerSlide(
-            id = "dark_hub",
-            title = "Головний інтерактивний (темний)",
-            imageKey = "dark_hub",
-            actionType = "HOTSPOTS"
+            id = "deals_3d",
+            title = "YaHalyava — світ халяви та подарунків (3D)",
+            imageKey = "deals_3d",
+            actionType = "JOKE"
         ),
         BannerSlide(
             id = "light_hub",
             title = "Інтерактивний банер (світлий)",
             imageKey = "light_hub",
+            actionType = "HOTSPOTS"
+        ),
+        BannerSlide(
+            id = "support_3d",
+            title = "Підтримай проєкт — кава та добро (3D)",
+            imageKey = "support_3d",
+            actionType = "SUPPORT"
+        ),
+        BannerSlide(
+            id = "dark_hub",
+            title = "Головний інтерактивний (темний)",
+            imageKey = "dark_hub",
             actionType = "HOTSPOTS"
         ),
         BannerSlide(

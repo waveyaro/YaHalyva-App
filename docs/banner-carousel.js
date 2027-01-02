@@ -4,9 +4,11 @@
 
   var DOC_PATH = "/banner_config/global";
   var FIRESTORE_FALLBACK = "https://firestore.googleapis.com/v1/projects/gen-lang-client-0180690735/databases/ai-studio-android-yahalyav-8c739cee-f8a4-4107-b17c-e111cec345a9/documents";
-  var FALLBACK_IMG = "assets/yh-hero-banner.jpg?v=1";
+  var FALLBACK_IMG = "assets/yh-banner-deals-3d.jpg?v=1";
 
   var BUILTIN_IMAGES = {
+    deals_3d: "assets/yh-banner-deals-3d.jpg?v=1",
+    support_3d: "assets/yh-banner-support-3d.jpg?v=1",
     dark_hub: "assets/yh-hero-banner.jpg?v=1",
     light_hub: "assets/yh-banner-light.jpg?v=1",
     phone_raccoon: "assets/yh-banner-phone.jpg?v=1",
@@ -15,8 +17,10 @@
   };
 
   var DEFAULT_SLIDES = [
-    { id: "dark_hub", title: "Головний інтерактивний (темний)", imageKey: "dark_hub", imageUrl: "", actionType: "HOTSPOTS", targetUrl: "", showInHero: true, showInFeed: true, enabled: true },
+    { id: "deals_3d", title: "YaHalyava — світ халяви та подарунків (3D)", imageKey: "deals_3d", imageUrl: "", actionType: "JOKE", targetUrl: "", showInHero: true, showInFeed: true, enabled: true },
     { id: "light_hub", title: "Інтерактивний банер (світлий)", imageKey: "light_hub", imageUrl: "", actionType: "HOTSPOTS", targetUrl: "", showInHero: true, showInFeed: true, enabled: true },
+    { id: "support_3d", title: "Підтримай проєкт — кава та добро (3D)", imageKey: "support_3d", imageUrl: "", actionType: "SUPPORT", targetUrl: "", showInHero: true, showInFeed: true, enabled: true },
+    { id: "dark_hub", title: "Головний інтерактивний (темний)", imageKey: "dark_hub", imageUrl: "", actionType: "HOTSPOTS", targetUrl: "", showInHero: true, showInFeed: true, enabled: true },
     { id: "phone_raccoon", title: "Єнот зі смартфоном — акції й промокоди", imageKey: "phone_raccoon", imageUrl: "", actionType: "SUPPORT", targetUrl: "", showInHero: true, showInFeed: true, enabled: true },
     { id: "chest_raccoon", title: "Єнот у кріслі зі скринею знижок", imageKey: "chest_raccoon", imageUrl: "", actionType: "SUPPORT", targetUrl: "", showInHero: true, showInFeed: true, enabled: true },
     { id: "yarprint_robot", title: "YarPrint — ваш стиль у нас", imageKey: "yarprint_robot", imageUrl: "", actionType: "URL", targetUrl: "https://yarprint.pp.ua", showInHero: true, showInFeed: true, enabled: true }
@@ -316,12 +320,12 @@
     wrap.innerHTML =
       buildCarouselChrome(slides, heroIdx) +
       '<div class="yh-hero-quickbar" aria-label="Швидкі кнопки банера">' +
-      '<button type="button" class="yh-hq-btn is-yatech" data-hs="yatech">' + SVG.bolt + ' YaTech</button>' +
-      '<button type="button" class="yh-hq-btn" data-hs="yagame">' + SVG.game + ' YaGame</button>' +
-      '<button type="button" class="yh-hq-btn is-aid" data-hs="aid">' + SVG.heart + ' Допомога</button>' +
-      '<button type="button" class="yh-hq-btn" data-hs="yarprint">' + SVG.print + ' YarPrint ↗</button>' +
-      '<button type="button" class="yh-hq-btn" data-hs="studio">' + SVG.film + ' Studio</button>' +
-      (supEnabled ? '<button type="button" class="yh-hq-btn is-support" data-hs="support">' + SVG.heart + ' Підтримати</button>' : '') +
+      '<button type="button" class="yh-hq-btn is-yatech" data-hs="yatech"><span class="yh-hq-ico is-yatech">' + SVG.bolt + '</span><span>YaTech</span></button>' +
+      '<button type="button" class="yh-hq-btn" data-hs="yagame"><span class="yh-hq-ico is-yagame">' + SVG.game + '</span><span>YaGame</span></button>' +
+      (supEnabled ? '<button type="button" class="yh-hq-btn is-support" data-hs="support"><span class="yh-hq-ico is-support">' + SVG.heart + '</span><span>Підтримати</span></button>' : '') +
+      '<button type="button" class="yh-hq-btn is-aid" data-hs="aid"><span class="yh-hq-ico is-aid">' + SVG.heart + '</span><span>Допомога</span></button>' +
+      '<button type="button" class="yh-hq-btn" data-hs="yarprint"><span class="yh-hq-ico is-yarprint">' + SVG.print + '</span><span>YarPrint</span></button>' +
+      '<button type="button" class="yh-hq-btn" data-hs="studio"><span class="yh-hq-ico is-studio">' + SVG.film + '</span><span>Studio</span></button>' +
       '</div>';
 
     searchBox.parentNode.insertBefore(wrap, searchBox.nextSibling);
@@ -564,7 +568,7 @@
       '</div>' +
       '<div id="banSlidesBox" style="display:flex;flex-direction:column;gap:8px;"></div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;">' +
-      '<button type="button" class="secondary-btn" id="banRestoreDefaults">Повернути 5 стартових</button>' +
+      '<button type="button" class="secondary-btn" id="banRestoreDefaults">Повернути стартові (3D)</button>' +
       '<button type="button" class="primary-btn" id="banSaveBtn">Зберегти карусель</button>' +
       '</div></div>';
 

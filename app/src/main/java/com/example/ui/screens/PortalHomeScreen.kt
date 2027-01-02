@@ -82,6 +82,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.GitHubSyncUiState
@@ -299,13 +300,15 @@ fun PortalHomeScreen(
                         Text(
                             PortalText.tr(
                                 language,
-                                uk = "Шукати шару, пробники, промокоди...",
-                                de = "Aktionen, Gratisproben, Gutscheine suchen...",
+                                uk = "Шукати акції, пробники, промокоди...",
+                                de = "Aktionen, Proben, Gutscheine suchen...",
                                 en = "Search freebies, giveaways, coupons...",
                                 he = "חיפוש מתנות, דוגמיות וקופונים...",
-                                fr = "Rechercher bons plans, cadeaux, codes...",
-                                ru = "Поиск акций, пробников, промокодов..."
-                            )
+                                fr = "Rechercher bons plans, cadeaux...",
+                                ru = "Поиск акций, промокодов..."
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     },
                     leadingIcon = {
@@ -361,7 +364,8 @@ fun PortalHomeScreen(
                             showSupportDialog = true
                         },
                         onShowMessage = onShowMessage,
-                        modifier = Modifier.padding(horizontal = hPad)
+                        modifier = Modifier.padding(horizontal = hPad),
+                        language = language
                     )
                 }
             }
@@ -372,7 +376,8 @@ fun PortalHomeScreen(
                     com.example.ui.components.DailyStreakStripCard(
                         onOpenYaTechEnergy = onOpenYaTech,
                         onShowMessage = onShowMessage,
-                        modifier = Modifier.padding(horizontal = hPad)
+                        modifier = Modifier.padding(horizontal = hPad),
+                        language = language
                     )
                 }
             }
@@ -1409,7 +1414,8 @@ fun PortalHomeScreen(
                                     showSupportDialog = true
                                 },
                                 onShowMessage = onShowMessage,
-                                modifier = Modifier.padding(vertical = 4.dp)
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                language = language
                             )
                         }
                     }
@@ -1637,151 +1643,164 @@ fun PortalTopBar(
 ) {
     var langMenuExpanded by remember { mutableStateOf(false) }
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        YaHalyavaLogo(
-            language = language,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .padding(end = 4.dp)
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val isCompactPhone = maxWidth < 430.dp
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (isUserLoggedIn) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, if (isUserLoggedIn) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline),
+            YaHalyavaLogo(
+                language = language,
+                compact = isCompactPhone,
+                showKicker = !isCompactPhone,
+                showTagline = !isCompactPhone,
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onOpenUserCabinet)
-                    .testTag("open_user_cabinet_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Person,
-                    contentDescription = PortalText.tr(
-                        language,
-                        uk = "Кабінет користувача",
-                        de = "Mitgliederbereich",
-                        en = "Member Cabinet",
-                        he = "אזור אישי",
-                        fr = "Espace Membre",
-                        ru = "Кабинет пользователя"
-                    ),
-                    tint = if (isUserLoggedIn) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(10.dp).size(19.dp)
-                )
-            }
+                    .weight(1f, fill = false)
+                    .padding(end = 4.dp)
+            )
 
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onToggleTheme)
-                    .testTag("theme_toggle_button")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(if (isCompactPhone) 2.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                    contentDescription = PortalText.tr(
-                        language,
-                        uk = "Змінити тему",
-                        de = "Design wechseln",
-                        en = "Switch theme",
-                        he = "החלף ערכת נושא",
-                        fr = "Changer de thème",
-                        ru = "Сменить тему"
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(10.dp).size(19.dp)
-                )
-            }
-
-            Box {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    color = if (isUserLoggedIn) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, if (isUserLoggedIn) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { langMenuExpanded = true }
-                        .testTag("language_toggle_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${language.flag} ${language.shortLabel}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowDropDown,
-                            contentDescription = stringResource(R.string.cd_language_switch),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                DropdownMenu(
-                    expanded = langMenuExpanded,
-                    onDismissRequest = { langMenuExpanded = false }
-                ) {
-                    PortalLanguage.entries.forEach { langOption ->
-                        DropdownMenuItem(
-                            text = {
-                                Text("${langOption.flag}  ${langOption.nativeName}")
-                            },
-                            trailingIcon = {
-                                if (langOption == language) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = CoralPrimary
-                                    )
-                                }
-                            },
-                            onClick = {
-                                langMenuExpanded = false
-                                onSelectLanguage(langOption)
-                            }
-                        )
-                    }
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.3f)),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onOpenAdmin)
-                    .testTag("open_admin_button")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .clickable(onClick = onOpenUserCabinet)
+                        .testTag("open_user_cabinet_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AdminPanelSettings,
-                        contentDescription = stringResource(R.string.cd_admin_panel),
-                        tint = CoralPrimary,
-                        modifier = Modifier.size(19.dp)
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = PortalText.tr(
+                            language,
+                            uk = "Кабінет користувача",
+                            de = "Mitgliederbereich",
+                            en = "Member Cabinet",
+                            he = "אזור אישי",
+                            fr = "Espace Membre",
+                            ru = "Кабинет пользователя"
+                        ),
+                        tint = if (isUserLoggedIn) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(if (isCompactPhone) 8.dp else 10.dp).size(19.dp)
                     )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onToggleTheme)
+                        .testTag("theme_toggle_button")
+                ) {
+                    Icon(
+                        imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        contentDescription = PortalText.tr(
+                            language,
+                            uk = "Змінити тему",
+                            de = "Design wechseln",
+                            en = "Switch theme",
+                            he = "החלף ערכת נושא",
+                            fr = "Changer de thème",
+                            ru = "Сменить тему"
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(if (isCompactPhone) 8.dp else 10.dp).size(19.dp)
+                    )
+                }
+
+                Box {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { langMenuExpanded = true }
+                            .testTag("language_toggle_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                start = if (isCompactPhone) 7.dp else 10.dp,
+                                end = if (isCompactPhone) 3.dp else 6.dp,
+                                top = if (isCompactPhone) 8.dp else 9.dp,
+                                bottom = if (isCompactPhone) 8.dp else 9.dp
+                            ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isCompactPhone) language.shortLabel else "${language.flag} ${language.shortLabel}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ArrowDropDown,
+                                contentDescription = stringResource(R.string.cd_language_switch),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = langMenuExpanded,
+                        onDismissRequest = { langMenuExpanded = false }
+                    ) {
+                        PortalLanguage.entries.forEach { langOption ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text("${langOption.flag}  ${langOption.nativeName}")
+                                },
+                                trailingIcon = {
+                                    if (langOption == language) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = CoralPrimary
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    langMenuExpanded = false
+                                    onSelectLanguage(langOption)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, CoralPrimary.copy(alpha = 0.3f)),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onOpenAdmin)
+                        .testTag("open_admin_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = if (isCompactPhone) 8.dp else 10.dp, vertical = if (isCompactPhone) 8.dp else 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AdminPanelSettings,
+                            contentDescription = stringResource(R.string.cd_admin_panel),
+                            tint = CoralPrimary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
                 }
             }
         }

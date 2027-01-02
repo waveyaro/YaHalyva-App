@@ -79,28 +79,28 @@ fun SupportHelpFab(
     )
     Surface(
         shape = CircleShape,
-        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.55f)),
-        shadowElevation = 6.dp,
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.72f)),
+        shadowElevation = 4.dp,
         color = Color.Transparent,
         modifier = modifier
     ) {
         FloatingActionButton(
             onClick = onClick,
             shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.secondary,
+            containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.94f),
             contentColor = MaterialTheme.colorScheme.onSecondary,
             elevation = FloatingActionButtonDefaults.elevation(
                 defaultElevation = 0.dp,
                 pressedElevation = 2.dp
             ),
             modifier = Modifier
-                .size(50.dp)
+                .size(48.dp)
                 .testTag("support_help_fab")
         ) {
             Icon(
                 imageVector = Icons.Rounded.QuestionMark,
                 contentDescription = label,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
     }

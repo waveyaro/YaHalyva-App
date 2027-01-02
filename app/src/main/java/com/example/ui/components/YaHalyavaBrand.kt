@@ -285,12 +285,13 @@ fun YaHalyavaLogo(
     modifier: Modifier = Modifier,
     showTagline: Boolean = true,
     language: PortalLanguage = PortalLanguage.UK,
-    compact: Boolean = false
+    compact: Boolean = false,
+    showKicker: Boolean = true
 ) {
     val badgeSize = if (compact) 34.dp else 40.dp
     val badgeRadius = if (compact) 10.dp else 12.dp
     val wordmarkSize = if (compact) 18.sp else 20.sp
-    val kickerTopSpace = if (compact) 11.dp else 13.dp
+    val kickerTopSpace = if (showKicker) (if (compact) 11.dp else 13.dp) else 0.dp
     val subDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
     Row(
@@ -316,7 +317,7 @@ fun YaHalyavaLogo(
             )
         }
 
-        Spacer(modifier = Modifier.width(if (compact) 8.dp else 9.dp))
+        Spacer(modifier = Modifier.width(if (compact) 7.dp else 9.dp))
 
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(verticalArrangement = Arrangement.Center) {
@@ -342,33 +343,36 @@ fun YaHalyavaLogo(
                         },
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontSize = wordmarkSize,
-                            letterSpacing = (-0.5).sp,
+                            letterSpacing = (-0.4).sp,
                             platformStyle = PlatformTextStyle(includeFontPadding = false)
                         ),
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = kickerTopSpace)
                     )
 
-                    CompositionLocalProvider(LocalLayoutDirection provides subDirection) {
-                        Text(
-                            text = PortalText.brandWorldTagline(language),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = InterFamily,
-                                fontSize = if (compact) 9.sp else 10.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 0.2.sp,
-                                lineHeight = 11.sp,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(end = 2.dp)
-                                .testTag("yahalyava_world_kicker")
-                        )
+                    if (showKicker) {
+                        CompositionLocalProvider(LocalLayoutDirection provides subDirection) {
+                            Text(
+                                text = PortalText.brandWorldTagline(language),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = InterFamily,
+                                    fontSize = if (compact) 9.sp else 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    letterSpacing = 0.2.sp,
+                                    lineHeight = 11.sp,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(end = 2.dp)
+                                    .testTag("yahalyava_world_kicker")
+                            )
+                        }
                     }
                 }
 

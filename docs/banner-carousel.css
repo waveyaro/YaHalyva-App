@@ -1,10 +1,10 @@
-/* YaHalyava Rotating Banner Carousel & Ad-Guard Feed Slot (Chrome 109 / Win7 safe) */
+/* YaHalyava Rotating Banner Carousel & Ad-Guard Feed Slot — Warm Light/Dark Adaptive Ecosystem (Chrome 109 / Win7 safe) */
 .yh-car-stage {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: #0E2036;
+  background: var(--surface-alt, #F4F0E8);
 }
 
 .yh-car-slide {
@@ -48,35 +48,38 @@
   width: 34px;
   height: 34px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(14, 32, 54, 0.72);
-  color: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.88);
+  color: #1E293B;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
-  transition: background 0.16s ease, transform 0.16s ease;
+  transition: background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 .yh-car-nav-btn:hover,
 .yh-car-nav-btn:focus-visible {
-  background: rgba(14, 32, 54, 0.94);
-  border-color: #FFD54F;
+  background: #FFFFFF;
+  border-color: rgba(255, 87, 34, 0.55);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.24);
+  transform: translateY(-50%) scale(1.05);
   outline: none;
 }
 
-.yh-car-prev { left: 8px; }
-.yh-car-next { right: 8px; }
+.yh-car-prev { left: 10px; }
+.yh-car-next { right: 10px; }
 
 .yh-car-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
-  background: rgba(11, 26, 44, 0.95);
-  border-top: 1px solid rgba(255, 213, 79, 0.22);
+  padding: 7px 12px;
+  background: var(--surface, #FFFFFF);
+  border-top: 1px solid var(--outline, #E6DFD3);
 }
 
 .yh-car-dots {
@@ -87,50 +90,54 @@
 }
 
 .yh-car-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  background: rgba(255, 255, 255, 0.2);
+  border: 0;
+  background: rgba(100, 116, 139, 0.34);
   padding: 0;
   cursor: pointer;
   transition: width 0.2s ease, background 0.2s ease;
 }
 
+html[data-theme="dark"] .yh-car-dot {
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .yh-car-dot.is-active {
   width: 22px;
-  background: #FFD54F;
-  border-color: #FFD54F;
+  background: #FF5722;
 }
 
 .yh-car-pause {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 26px;
-  padding: 3px 9px;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.1);
-  color: #FFF7E8;
+  border: 1px solid var(--outline, #E6DFD3);
+  background: var(--surface-alt, #F4F0E8);
+  color: var(--text, #1A1C1E);
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .yh-car-pause:hover {
-  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 87, 34, 0.45);
 }
 
-/* Feed carousel slot with clear separation from Google AdSense */
+/* Feed carousel slot with clear airy separation from Google AdSense */
 .yh-feed-carousel-slot {
   grid-column: 1 / -1;
   margin: 14px 0;
-  border-radius: 16px;
+  border-radius: 18px;
   overflow: hidden;
-  border: 1.5px solid rgba(0, 112, 186, 0.35);
-  background: #0E2036;
-  box-shadow: 0 6px 18px rgba(14, 32, 54, 0.14);
+  border: 1px solid rgba(0, 112, 186, 0.24);
+  background: var(--surface, #FFFFFF);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 
 .yh-feed-carousel-head {
@@ -138,32 +145,38 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 5px 12px;
-  background: linear-gradient(90deg, #0E2036, #163150);
-  color: #FFF7E8;
+  padding: 7px 14px;
+  background: var(--surface-alt, #F4F0E8);
+  border-bottom: 1px solid var(--outline, #E6DFD3);
+  color: var(--text-muted, #5C616B);
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .yh-feed-carousel-tag {
-  color: #FFD54F;
+  color: #0070BA;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .yh-feed-carousel-tag {
+  color: #64B5F6;
 }
 
 .yh-feed-carousel-slot .yh-car-stage {
   aspect-ratio: 16 / 9;
-  max-height: 360px;
+  max-height: 380px;
 }
 
 /* Admin slides editor */
 .yh-ban-slide-row {
-  border: 1px solid rgba(128, 128, 128, 0.28);
+  border: 1px solid var(--outline, rgba(128, 128, 128, 0.28));
   border-radius: 12px;
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: rgba(128, 128, 128, 0.04);
+  background: var(--surface-alt, rgba(128, 128, 128, 0.04));
 }
 
 .yh-ban-slide-top {
@@ -178,8 +191,8 @@
   height: 54px;
   border-radius: 8px;
   object-fit: cover;
-  background: #0E2036;
-  border: 1px solid rgba(128, 128, 128, 0.3);
+  background: var(--surface-alt, #F4F0E8);
+  border: 1px solid var(--outline, rgba(128, 128, 128, 0.3));
   flex-shrink: 0;
 }
 

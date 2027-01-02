@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
@@ -777,7 +778,7 @@ fun YaHalyavaApp(
                                     contentDescription = null
                                 )
                             },
-                            label = { Text(navHomeLabel) },
+                            label = { Text(navHomeLabel, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.testTag("nav_home")
                         )
                         NavigationBarItem(
@@ -795,7 +796,7 @@ fun YaHalyavaApp(
                                     contentDescription = null
                                 )
                             },
-                            label = { Text(navSavedLabel) },
+                            label = { Text(navSavedLabel, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.testTag("nav_saved")
                         )
                         if (yaTechSettings.isEnabled) {
@@ -814,7 +815,7 @@ fun YaHalyavaApp(
                                         contentDescription = "YaTech"
                                     )
                                 },
-                                label = { Text("YaTech", maxLines = 1) },
+                                label = { Text("YaTech", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                                 modifier = Modifier.testTag("nav_yatech")
                             )
                         }
@@ -833,7 +834,7 @@ fun YaHalyavaApp(
                                     contentDescription = "YaGame"
                                 )
                             },
-                            label = { Text("YaGame", maxLines = 1) },
+                            label = { Text("YaGame", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.testTag("nav_yagame")
                         )
                         NavigationBarItem(
@@ -845,26 +846,8 @@ fun YaHalyavaApp(
                                     contentDescription = navMenuLabel
                                 )
                             },
-                            label = { Text(navMenuLabel) },
+                            label = { Text(navMenuLabel, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.testTag("nav_menu")
-                        )
-                        NavigationBarItem(
-                            selected = !showMenuSheet && currentRoute == Routes.ADMIN,
-                            onClick = {
-                                showMenuSheet = false
-                                navController.navigate(Routes.ADMIN) {
-                                    popUpTo(Routes.HOME) { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = if (currentRoute == Routes.ADMIN) Icons.Rounded.AdminPanelSettings else Icons.Outlined.AdminPanelSettings,
-                                    contentDescription = null
-                                )
-                            },
-                            label = { Text(navAdminLabel) },
-                            modifier = Modifier.testTag("nav_admin")
                         )
                     }
                 }

@@ -113,17 +113,17 @@ fun InteractiveHeroBannerCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("interactive_hero_banner"),
-        shape = RoundedCornerShape(18.dp),
-        color = BannerDeepNavy,
-        border = BorderStroke(1.5.dp, CoralPrimary.copy(alpha = 0.45f)),
-        shadowElevation = 4.dp
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+        shadowElevation = 3.dp
     ) {
         Column {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .background(BannerDeepNavy)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 val w = maxWidth
                 val h = maxHeight
@@ -196,9 +196,9 @@ fun InteractiveHeroBannerCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.horizontalGradient(listOf(BannerDeepNavy, BannerMidNavy, BannerDeepNavy)))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -218,11 +218,11 @@ fun InteractiveHeroBannerCard(
                 HeroQuickPill(
                     label = "YarPrint",
                     icon = Icons.Rounded.Print,
-                    accent = Color(0xFFFFB74D),
+                    accent = Color(0xFFF57C00),
                     tag = "hero_pill_yarprint",
                     onClick = { openSafeExternalUrl(context, "https://yarprint.pp.ua") }
                 )
-                HeroQuickPill("Yarovoy Studio", Icons.Rounded.Movie, Color(0xFF90CAF9), "hero_pill_studio", onOpenStudio)
+                HeroQuickPill("Studio", Icons.Rounded.Movie, Color(0xFF5C6BC0), "hero_pill_studio", onOpenStudio)
             }
         }
     }
@@ -261,22 +261,23 @@ private fun HeroQuickPill(
     filled: Boolean = false
 ) {
     Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = if (filled) PayPalBlue else Color.White.copy(alpha = 0.1f),
+        shape = RoundedCornerShape(14.dp),
+        color = if (filled) PayPalBlue else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.dp,
-            if (filled) Color.White.copy(alpha = 0.45f) else accent.copy(alpha = 0.6f)
+            if (filled) Color.White.copy(alpha = 0.35f) else accent.copy(alpha = 0.35f)
         ),
+        shadowElevation = if (filled) 2.dp else 1.dp,
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .testTag(tag)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
                 imageVector = icon,
@@ -288,7 +289,7 @@ private fun HeroQuickPill(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFFFF7E8),
+                color = if (filled) Color.White else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
         }

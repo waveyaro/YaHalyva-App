@@ -1087,5 +1087,37 @@ service cloud.firestore {
                                ]) &&
                                isValidSupportDonation(incoming());
     }
+
+    function isValidBannerConfig(data) {
+      return data.autoPlay is bool &&
+             data.rotationSeconds is int && data.rotationSeconds >= 3 && data.rotationSeconds <= 60 &&
+             data.heroCarouselEnabled is bool &&
+             data.feedCarouselEnabled is bool &&
+             data.feedAfterCard is int && data.feedAfterCard >= 1 && data.feedAfterCard <= 20 &&
+             data.adGuardEnabled is bool &&
+             data.slidesJson is string && data.slidesJson.size() >= 2 && data.slidesJson.size() <= 12000 &&
+             (!('updatedAtMillis' in data) || (data.updatedAtMillis is int && data.updatedAtMillis >= 0)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    match /banner_config/{docId} {
+      // Zero-PII public config read for rotating promo banner carousel; admin-only writes.
+      allow get: if docId == 'global';
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin() &&
+                               docId == 'global' &&
+                               incoming().keys().hasAll([
+                                 'autoPlay', 'rotationSeconds',
+                                 'heroCarouselEnabled', 'feedCarouselEnabled',
+                                 'feedAfterCard', 'adGuardEnabled', 'slidesJson'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'autoPlay', 'rotationSeconds',
+                                 'heroCarouselEnabled', 'feedCarouselEnabled',
+                                 'feedAfterCard', 'adGuardEnabled', 'slidesJson',
+                                 'updatedAtMillis', 'updatedAt'
+                               ]) &&
+                               isValidBannerConfig(incoming());
+    }
   }
 }

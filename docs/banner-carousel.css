@@ -1,0 +1,191 @@
+/* YaHalyava Rotating Banner Carousel & Ad-Guard Feed Slot (Chrome 109 / Win7 safe) */
+.yh-car-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0E2036;
+}
+
+.yh-car-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.42s ease;
+}
+
+.yh-car-slide.is-active {
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 1;
+}
+
+.yh-car-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.yh-car-link-cover {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.yh-car-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(14, 32, 54, 0.72);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.yh-car-nav-btn:hover,
+.yh-car-nav-btn:focus-visible {
+  background: rgba(14, 32, 54, 0.94);
+  border-color: #FFD54F;
+  outline: none;
+}
+
+.yh-car-prev { left: 8px; }
+.yh-car-next { right: 8px; }
+
+.yh-car-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(11, 26, 44, 0.95);
+  border-top: 1px solid rgba(255, 213, 79, 0.22);
+}
+
+.yh-car-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.yh-car-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0;
+  cursor: pointer;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.yh-car-dot.is-active {
+  width: 22px;
+  background: #FFD54F;
+  border-color: #FFD54F;
+}
+
+.yh-car-pause {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFF7E8;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.yh-car-pause:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Feed carousel slot with clear separation from Google AdSense */
+.yh-feed-carousel-slot {
+  grid-column: 1 / -1;
+  margin: 14px 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid rgba(0, 112, 186, 0.35);
+  background: #0E2036;
+  box-shadow: 0 6px 18px rgba(14, 32, 54, 0.14);
+}
+
+.yh-feed-carousel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  background: linear-gradient(90deg, #0E2036, #163150);
+  color: #FFF7E8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.yh-feed-carousel-tag {
+  color: #FFD54F;
+}
+
+.yh-feed-carousel-slot .yh-car-stage {
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+}
+
+/* Admin slides editor */
+.yh-ban-slide-row {
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(128, 128, 128, 0.04);
+}
+
+.yh-ban-slide-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.yh-ban-thumb {
+  width: 96px;
+  height: 54px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #0E2036;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  flex-shrink: 0;
+}
+
+.yh-ban-order-btns {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}

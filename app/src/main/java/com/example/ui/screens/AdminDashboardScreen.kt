@@ -1297,6 +1297,12 @@ fun AdminDashboardScreen(
                             )
                         }
 
+                        item(key = "admin_banner_carousel_card") {
+                            com.example.ui.components.AdminBannerCarouselCard(
+                                onShowMessage = onShowMessage
+                            )
+                        }
+
                         item(key = "fcm_realtime_dispatch_card") {
                             com.example.ui.components.AdminFcmDispatchCard(
                                 language = language,

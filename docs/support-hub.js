@@ -336,6 +336,10 @@
   }
 
   function mountHeroBanner() {
+    if (window.YaHalyavaBannerCarousel && window.YaHalyavaBannerCarousel.mountHero) {
+      window.YaHalyavaBannerCarousel.mountHero();
+      return;
+    }
     var old = document.getElementById("yhHeroBannerWrap");
     if (old) old.remove();
     if (!cfg.heroBannerEnabled) return;

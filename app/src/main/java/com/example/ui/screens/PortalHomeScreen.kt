@@ -190,12 +190,14 @@ fun PortalHomeScreen(
         mutableStateOf(false)
     }
     val supportCfg by com.example.firebase.SupportConfigRepository.config.collectAsStateWithLifecycle()
+    val bannerCfg by com.example.firebase.BannerCarouselRepository.config.collectAsStateWithLifecycle()
     var showSupportDialog by remember { mutableStateOf(false) }
     var supportFocusStudio by remember { mutableStateOf(false) }
     var supportFeedCardDismissed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         com.example.firebase.SupportConfigRepository.startListening(context)
+        com.example.firebase.BannerCarouselRepository.startListening(context)
     }
 
     LaunchedEffect(homeScrollSignal) {
@@ -341,10 +343,12 @@ fun PortalHomeScreen(
                 )
             }
 
-            if (supportCfg.heroBannerEnabled) {
+            if (bannerCfg.heroCarouselEnabled) {
                 item(key = "interactive_hero_banner") {
-                    com.example.ui.components.InteractiveHeroBannerCard(
+                    com.example.ui.components.BannerCarouselHeroCard(
+                        bannerConfig = bannerCfg,
                         supportEnabled = supportCfg.enabled,
+                        pauseExternal = showSupportDialog,
                         onOpenYaTech = onOpenYaTech,
                         onOpenYaGame = onOpenYaGame,
                         onOpenHumanitarianAid = onOpenHumanitarianAid,
@@ -1296,6 +1300,15 @@ fun PortalHomeScreen(
                 val hasInFeedGoogleAd = rowAdMap.values.any {
                     it is ScheduledFeedAd.GoogleBanner || it is ScheduledFeedAd.GoogleNative
                 }
+                val safeFeedBannerRow = if (bannerCfg.feedCarouselEnabled) {
+                    com.example.firebase.BannerCarouselRepository.pickSafeFeedRowIndex(
+                        rowCount = dealRows.size,
+                        adRowIndices = rowAdMap.keys,
+                        desiredAfterCard = bannerCfg.feedAfterCard,
+                        feedColumns = adaptive.feedColumns,
+                        adGuardEnabled = bannerCfg.adGuardEnabled
+                    )
+                } else -1
 
                 itemsIndexed(dealRows, key = { _, row -> "deal_row_${row.first().id}" }) { rowIndex, rowDeals ->
                     Column(
@@ -1377,6 +1390,27 @@ fun PortalHomeScreen(
                                 )
                             }
                             null -> Unit
+                        }
+
+                        if (rowIndex == safeFeedBannerRow) {
+                            com.example.ui.components.BannerCarouselFeedCard(
+                                bannerConfig = bannerCfg,
+                                supportEnabled = supportCfg.enabled,
+                                pauseExternal = showSupportDialog,
+                                onOpenYaTech = onOpenYaTech,
+                                onOpenYaGame = onOpenYaGame,
+                                onOpenHumanitarianAid = onOpenHumanitarianAid,
+                                onOpenSupport = {
+                                    supportFocusStudio = false
+                                    showSupportDialog = true
+                                },
+                                onOpenStudio = {
+                                    supportFocusStudio = true
+                                    showSupportDialog = true
+                                },
+                                onShowMessage = onShowMessage,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
                         }
                     }
                 }

@@ -1270,5 +1270,64 @@ test("Support Project config: public get, admin-only write, invalid values rejec
   await assertSucceeds(adminDb.collection("support_donations").doc("don_1").delete());
 });
 
+test("Banner Carousel config: public get, admin-only write, timer bounds enforced", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const nowMs = Date.now() - 1500;
+  const nowTs = new Date(nowMs);
+  const slidesJson = JSON.stringify([
+    { id: "dark_hub", title: "YaHalyava", imageKey: "dark_hub", imageUrl: "", actionType: "HOTSPOTS", targetUrl: "", showInHero: true, showInFeed: true, enabled: true }
+  ]);
+
+  await assertFails(
+    aliceDb.collection("banner_config").doc("global").set({
+      autoPlay: true,
+      rotationSeconds: 7,
+      heroCarouselEnabled: true,
+      feedCarouselEnabled: true,
+      feedAfterCard: 2,
+      adGuardEnabled: true,
+      slidesJson,
+    })
+  );
+
+  // rotationSeconds out of 3..60 bounds rejected
+  await assertFails(
+    adminDb.collection("banner_config").doc("global").set({
+      autoPlay: true,
+      rotationSeconds: 1,
+      heroCarouselEnabled: true,
+      feedCarouselEnabled: true,
+      feedAfterCard: 2,
+      adGuardEnabled: true,
+      slidesJson,
+    })
+  );
+
+  await assertSucceeds(
+    adminDb.collection("banner_config").doc("global").set({
+      autoPlay: true,
+      rotationSeconds: 7,
+      heroCarouselEnabled: true,
+      feedCarouselEnabled: true,
+      feedAfterCard: 2,
+      adGuardEnabled: true,
+      slidesJson,
+      updatedAtMillis: nowMs,
+      updatedAt: nowTs,
+    })
+  );
+
+  await assertSucceeds(unauthDb.collection("banner_config").doc("global").get());
+  await assertFails(unauthDb.collection("banner_config").get());
+});
+
 
 

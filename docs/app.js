@@ -3230,6 +3230,10 @@
       }
     });
 
+    if (window.YaHalyavaBannerCarousel && window.YaHalyavaBannerCarousel.mountFeedCarousel) {
+      window.YaHalyavaBannerCarousel.mountFeedCarousel(dealsGrid, adInterval, filtered.length);
+    }
+
     // Saved grid
     const savedDeals = state.deals.filter((d) => state.savedKeys.includes(d.syncKey));
     const savedGrid = document.getElementById("savedGrid");

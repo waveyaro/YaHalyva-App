@@ -125,7 +125,10 @@
   }
 
   function resolveSlideSrc(slide) {
-    if (slide.imageUrl) return slide.imageUrl;
+    if (slide.imageUrl) {
+      var cdn = window.YaHalyavaMediaCdn;
+      return (cdn && typeof cdn.optimizeUrl === "function") ? cdn.optimizeUrl(slide.imageUrl) : slide.imageUrl;
+    }
     if (slide.imageKey && BUILTIN_IMAGES[slide.imageKey]) return BUILTIN_IMAGES[slide.imageKey];
     return FALLBACK_IMG;
   }
@@ -193,9 +196,10 @@
     }
   }
 
-  function buildSlideInnerHtml(slide) {
+  function buildSlideInnerHtml(slide, isFeed) {
     var src = resolveSlideSrc(slide);
-    var img = '<img class="yh-car-img" src="' + esc(src) + '" alt="' + esc(slide.title) + '" loading="eager" data-fallback="' + esc(FALLBACK_IMG) + '" />';
+    var loadingAttr = isFeed ? 'loading="lazy" decoding="async"' : 'loading="eager" decoding="async"';
+    var img = '<img class="yh-car-img" src="' + esc(src) + '" alt="' + esc(slide.title) + '" ' + loadingAttr + ' data-fallback="' + esc(FALLBACK_IMG) + '" />';
     if (slide.actionType === "HOTSPOTS") {
       return img +
         '<button type="button" class="yh-hotspot yh-hs-yatech" data-hs="yatech" aria-label="YaTech"><span class="yh-hotspot-label">YaTech</span></button>' +
@@ -279,13 +283,13 @@
     restartTimer();
   }
 
-  function buildCarouselChrome(slides, startIdx) {
+  function buildCarouselChrome(slides, startIdx, isFeed) {
     var dots = slides.map(function (s, i) {
       return '<button type="button" class="yh-car-dot' + (i === startIdx ? " is-active" : "") + '" data-dot="' + i + '" aria-label="Слайд ' + (i + 1) + ': ' + esc(s.title) + '"></button>';
     }).join("");
     return '<div class="yh-car-stage">' +
       slides.map(function (s, i) {
-        return '<div class="yh-car-slide' + (i === startIdx ? " is-active" : "") + '">' + buildSlideInnerHtml(s) + '</div>';
+        return '<div class="yh-car-slide' + (i === startIdx ? " is-active" : "") + '">' + buildSlideInnerHtml(s, !!isFeed) + '</div>';
       }).join("") +
       (slides.length > 1
         ? '<button type="button" class="yh-car-nav-btn yh-car-prev" aria-label="Попередній слайд">' + SVG.prev + '</button>' +
@@ -393,7 +397,7 @@
       '<span class="yh-feed-carousel-tag">ПРОМО ПРОЄКТУ • YaHalyava</span>' +
       '<span>' + (cfg.adGuardEnabled ? "Окремо від реклами Google" : "Карусель") + '</span>' +
       '</div>' +
-      buildCarouselChrome(slides, feedIdx);
+      buildCarouselChrome(slides, feedIdx, true);
 
     var anchor = cards[targetIdx];
     if (anchor.nextSibling) dealsGrid.insertBefore(slot, anchor.nextSibling);
@@ -547,13 +551,14 @@
     var draftSlides = parseSlides(cfg.slidesJson);
 
     container.innerHTML =
+      '<div id="yhMediaCdnAdminSlot"></div>' +
       '<div class="admin-row-card is-column" style="padding:12px;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
       '<strong>Карусель банерів (головний + слот у стрічці)</strong>' +
       '<button type="button" class="secondary-btn" id="banAddSlideBtn">+ Додати банер</button>' +
       '</div>' +
       '<div class="info-note" style="margin:0 0 8px;padding:8px 10px;font-size:0.82em;line-height:1.45;">' +
-      '<strong>Як додати свою картинку:</strong> 1) вставте пряме <b>https://</b> посилання в поле слайда, <em>або</em> 2) натисніть <b>«З ПК / телефону»</b> — картинка автоматично стиснеться до 1280px, завантажиться у GitHub (<code>docs/assets/</code>) і посилання підставиться само (потрібен токен у розділі <b>Синхронізація</b>). Потім натисніть <b>«Зберегти карусель»</b>.' +
+      '<strong>Як додати свою картинку:</strong> 1) вставте пряме <b>https://</b> посилання, <em>або</em> 2) натисніть <b>«З ПК / телефону»</b> — якщо налаштовано <b>Cloudinary</b> вище, фото піде туди (без лімітів GitHub + авто-WebP), інакше завантажиться в GitHub (<code>docs/assets/</code>). Потім натисніть <b>«Зберегти карусель»</b>.' +
       '</div>' +
       '<div id="banAdmErr" class="empty-inline-hint" style="display:none;border-color:rgba(255,87,34,0.6);margin-bottom:8px;"></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:12px;margin:6px 0;">' +
@@ -656,21 +661,27 @@
           el.value = "";
           if (!file) return;
           if (errBox) errBox.style.display = "none";
-          var token = getAdminGitHubToken(ui);
-          if (!token) {
-            showBannerErr("Щоб завантажувати файли з ПК/телефону, спершу вставте GitHub Token (Contents: Read and write) у розділі «Синхронізація». Або просто вставте готове https:// посилання.");
+          var cdn = window.YaHalyavaMediaCdn;
+          var useCloudinary = cdn && typeof cdn.isCloudinaryReady === "function" && cdn.isCloudinaryReady();
+          var token = useCloudinary ? "" : getAdminGitHubToken(ui);
+          if (!useCloudinary && !token) {
+            showBannerErr("Вкажіть Cloudinary (картка вище — без лімітів GitHub) або вставте GitHub Token у розділі «Синхронізація». Також можна просто вставити готове https:// посилання.");
             return;
           }
           var lbl = slidesBox.querySelector('[data-bs-uplbl="' + i + '"] span');
-          if (lbl) lbl.textContent = "Завантаження…";
+          if (lbl) lbl.textContent = useCloudinary ? "Cloudinary…" : "GitHub…";
           try {
-            var uploadedUrl = await uploadBannerImageToGitHub(file, token);
+            var uploadedUrl = useCloudinary
+              ? await cdn.uploadToCloudinary(file)
+              : await uploadBannerImageToGitHub(file, token);
             draftSlides[i].imageUrl = uploadedUrl;
             var imgInput = slidesBox.querySelector('[data-bs-img="' + i + '"]');
             if (imgInput) imgInput.value = uploadedUrl;
             var thumb = slidesBox.querySelector('[data-bs-thumb="' + i + '"]');
             if (thumb) thumb.src = uploadedUrl;
-            toast("Картинку завантажено! Натисніть «Зберегти карусель».");
+            toast(useCloudinary
+              ? "Завантажено в Cloudinary (авто-оптимізація)! Натисніть «Зберегти карусель»."
+              : "Картинку завантажено в GitHub! Натисніть «Зберегти карусель».");
           } catch (e) {
             showBannerErr((e && e.message) ? e.message : "Не вдалося завантажити картинку.");
           } finally {
@@ -703,6 +714,10 @@
           renderSlidesEditor();
         };
       });
+    }
+
+    if (window.YaHalyavaMediaCdn && typeof window.YaHalyavaMediaCdn.renderAdminCard === "function") {
+      window.YaHalyavaMediaCdn.renderAdminCard(container.querySelector("#yhMediaCdnAdminSlot"));
     }
 
     renderSlidesEditor();

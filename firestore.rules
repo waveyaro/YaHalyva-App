@@ -1119,5 +1119,36 @@ service cloud.firestore {
                                ]) &&
                                isValidBannerConfig(incoming());
     }
+
+    function isValidMediaConfig(data) {
+      return (data.provider in ['CLOUDINARY', 'GITHUB', 'URL_ONLY']) &&
+             data.cloudinaryCloudName is string && data.cloudinaryCloudName.size() <= 64 &&
+             data.cloudinaryCloudName.matches('^[a-z0-9_-]*$') &&
+             data.cloudinaryUploadPreset is string && data.cloudinaryUploadPreset.size() <= 80 &&
+             data.cloudinaryUploadPreset.matches('^[A-Za-z0-9_-]*$') &&
+             (!('imagekitEndpoint' in data) || (data.imagekitEndpoint is string && data.imagekitEndpoint.size() <= 200)) &&
+             data.autoOptimize is bool &&
+             data.defaultMaxWidth is int && data.defaultMaxWidth >= 640 && data.defaultMaxWidth <= 1920 &&
+             (!('updatedAtMillis' in data) || (data.updatedAtMillis is int && data.updatedAtMillis >= 0)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    match /media_config/{docId} {
+      // Zero-PII, zero-secret public config (unsigned Cloudinary cloudName/preset only); admin-only writes.
+      allow get: if docId == 'global';
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin() &&
+                               docId == 'global' &&
+                               incoming().keys().hasAll([
+                                 'provider', 'cloudinaryCloudName', 'cloudinaryUploadPreset',
+                                 'autoOptimize', 'defaultMaxWidth'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'provider', 'cloudinaryCloudName', 'cloudinaryUploadPreset',
+                                 'imagekitEndpoint', 'autoOptimize', 'defaultMaxWidth',
+                                 'updatedAtMillis', 'updatedAt'
+                               ]) &&
+                               isValidMediaConfig(incoming());
+    }
   }
 }

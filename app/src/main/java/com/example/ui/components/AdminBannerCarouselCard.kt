@@ -65,6 +65,8 @@ import com.example.data.local.AdminPreferencesRepository
 import com.example.firebase.BannerCarouselRepository
 import com.example.firebase.BannerConfig
 import com.example.firebase.BannerSlide
+import com.example.firebase.MediaCdnConfig
+import com.example.firebase.MediaConfigRepository
 import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.EmeraldSecondary
 import kotlinx.coroutines.launch
@@ -83,6 +85,7 @@ fun AdminBannerCarouselCard(
     var saving by remember { mutableStateOf(false) }
     var pendingUploadIndex by remember { mutableStateOf<Int?>(null) }
     var uploadingIndex by remember { mutableStateOf<Int?>(null) }
+    var mediaCdnCfg by remember { mutableStateOf(MediaCdnConfig()) }
 
     var autoPlay by remember { mutableStateOf(true) }
     var heroEnabled by remember { mutableStateOf(true) }
@@ -99,20 +102,29 @@ fun AdminBannerCarouselCard(
         pendingUploadIndex = null
         if (uri == null || targetIdx == null || targetIdx !in slides.indices) return@rememberLauncherForActivityResult
         scope.launch {
-            val token = adminPrefs.getGitHubToken()
-            if (token.isBlank()) {
-                onShowMessage("Спершу додайте GitHub Token у налаштуваннях адміна або вставте https:// посилання")
+            val useCloudinary = mediaCdnCfg.isCloudinaryReady
+            val token = if (useCloudinary) "" else adminPrefs.getGitHubToken()
+            if (!useCloudinary && token.isBlank()) {
+                onShowMessage("Вкажіть Cloudinary вище (без лімітів GitHub) або додайте GitHub Token")
                 return@launch
             }
             uploadingIndex = targetIdx
-            BannerCarouselRepository.uploadBannerImageToGitHub(context, uri, token)
+            val uploadResult = if (useCloudinary) {
+                MediaConfigRepository.uploadImageToCloudinary(context, uri, mediaCdnCfg)
+            } else {
+                BannerCarouselRepository.uploadBannerImageToGitHub(context, uri, token)
+            }
+            uploadResult
                 .onSuccess { uploadedUrl ->
                     if (targetIdx in slides.indices) {
                         slides = slides.toMutableList().also {
                             it[targetIdx] = it[targetIdx].copy(imageUrl = uploadedUrl)
                         }
                     }
-                    onShowMessage("Картинку завантажено! Натисніть «Зберегти карусель»")
+                    onShowMessage(
+                        if (useCloudinary) "Завантажено в Cloudinary (авто-оптимізація)! Натисніть «Зберегти карусель»"
+                        else "Картинку завантажено в GitHub! Натисніть «Зберегти карусель»"
+                    )
                 }
                 .onFailure { err ->
                     onShowMessage(err.message ?: "Не вдалося завантажити картинку")
@@ -134,6 +146,7 @@ fun AdminBannerCarouselCard(
     suspend fun reload() {
         loading = true
         applyConfig(BannerCarouselRepository.refreshOnce(context))
+        mediaCdnCfg = MediaConfigRepository.refreshOnce(context)
         loading = false
     }
 
@@ -171,13 +184,19 @@ fun AdminBannerCarouselCard(
 
             if (loading) Text("Завантаження…", style = MaterialTheme.typography.bodySmall)
 
+            AdminMediaCdnCard(
+                config = mediaCdnCfg,
+                onConfigSaved = { mediaCdnCfg = it },
+                onShowMessage = onShowMessage
+            )
+
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Як додати картинку: вставте https:// посилання або натисніть «З телефону» (стиснеться до 1280px і завантажиться в GitHub docs/assets/ через ваш GitHub Token).",
+                    text = "Як додати картинку: вставте https:// посилання або натисніть «З телефону» (якщо вказано Cloudinary вище — без лімітів GitHub + авто-WebP).",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(10.dp)
                 )

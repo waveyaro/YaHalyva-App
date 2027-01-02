@@ -199,6 +199,7 @@ fun PortalHomeScreen(
     LaunchedEffect(Unit) {
         com.example.firebase.SupportConfigRepository.startListening(context)
         com.example.firebase.BannerCarouselRepository.startListening(context)
+        com.example.firebase.MediaConfigRepository.startListening(context)
     }
 
     LaunchedEffect(homeScrollSignal) {

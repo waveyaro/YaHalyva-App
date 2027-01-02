@@ -398,7 +398,7 @@ private fun CarouselStageBox(
                 val drawableRes = BannerCarouselRepository.BUILTIN_DRAWABLES[activeSlide.imageKey]
                 if (activeSlide.imageUrl.isNotBlank()) {
                     AsyncImage(
-                        model = activeSlide.imageUrl,
+                        model = com.example.firebase.MediaConfigRepository.optimizeImageUrl(activeSlide.imageUrl),
                         contentDescription = activeSlide.title,
                         placeholder = painterResource(drawableRes ?: R.drawable.yh_banner_deals_3d),
                         error = painterResource(drawableRes ?: R.drawable.yh_banner_deals_3d),

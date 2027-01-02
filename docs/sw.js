@@ -1,5 +1,5 @@
 /* YaHalyava Service Worker — lightweight offline shell & network-first data (Chrome 109 / Win7 safe) */
-var CACHE_VERSION = "yahalyava-static-v27-eco-polish";
+var CACHE_VERSION = "yahalyava-static-v28-media-cdn";
 var OFFLINE_URL = "./offline.html";
 var PRECACHE_URLS = [
   "./",
@@ -17,6 +17,7 @@ var PRECACHE_URLS = [
   "./support-hub.css",
   "./support-hub.js",
   "./banner-carousel.css",
+  "./media-cdn.js",
   "./banner-carousel.js",
   "./assets/yh-banner-deals-3d.jpg",
   "./assets/yh-banner-support-3d.jpg",

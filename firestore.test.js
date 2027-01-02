@@ -1329,5 +1329,81 @@ test("Banner Carousel config: public get, admin-only write, timer bounds enforce
   await assertFails(unauthDb.collection("banner_config").get());
 });
 
+test("Media CDN config: public get allowed, admin writes validated, non-admin and invalid fields rejected", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, {
+    email: "waveyaro@gmail.com",
+    email_verified: true,
+  }).firestore();
+  const nowMs = Date.now();
+  const nowTs = new Date(nowMs - 500);
+
+  // Non-admin cannot write media_config
+  await assertFails(
+    aliceDb.collection("media_config").doc("global").set({
+      provider: "CLOUDINARY",
+      cloudinaryCloudName: "demo_cloud",
+      cloudinaryUploadPreset: "yh_unsigned",
+      autoOptimize: true,
+      defaultMaxWidth: 1280,
+    })
+  );
+
+  // Reject invalid provider or secret-like field
+  await assertFails(
+    adminDb.collection("media_config").doc("global").set({
+      provider: "CLOUDINARY",
+      cloudinaryCloudName: "demo_cloud",
+      cloudinaryUploadPreset: "yh_unsigned",
+      apiSecret: "forbidden_secret",
+      autoOptimize: true,
+      defaultMaxWidth: 1280,
+    })
+  );
+
+  // Reject uppercase/invalid cloud name or out-of-range max width
+  await assertFails(
+    adminDb.collection("media_config").doc("global").set({
+      provider: "CLOUDINARY",
+      cloudinaryCloudName: "BAD CLOUD!",
+      cloudinaryUploadPreset: "yh_unsigned",
+      autoOptimize: true,
+      defaultMaxWidth: 1280,
+    })
+  );
+  await assertFails(
+    adminDb.collection("media_config").doc("global").set({
+      provider: "CLOUDINARY",
+      cloudinaryCloudName: "demo_cloud",
+      cloudinaryUploadPreset: "yh_unsigned",
+      autoOptimize: true,
+      defaultMaxWidth: 4000,
+    })
+  );
+
+  // Valid admin write succeeds
+  await assertSucceeds(
+    adminDb.collection("media_config").doc("global").set({
+      provider: "CLOUDINARY",
+      cloudinaryCloudName: "demo_cloud",
+      cloudinaryUploadPreset: "yh_unsigned",
+      imagekitEndpoint: "https://ik.imagekit.io/demo",
+      autoOptimize: true,
+      defaultMaxWidth: 1280,
+      updatedAtMillis: nowMs,
+      updatedAt: nowTs,
+    })
+  );
+
+  // Public get works; list is admin-only
+  await assertSucceeds(unauthDb.collection("media_config").doc("global").get());
+  await assertFails(unauthDb.collection("media_config").get());
+});
+
+
 
 

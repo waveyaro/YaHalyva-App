@@ -10,8 +10,8 @@
     dark_hub: "assets/yh-hero-banner.jpg?v=1",
     light_hub: "assets/yh-banner-light.jpg?v=1",
     phone_raccoon: "assets/yh-banner-phone.jpg?v=1",
-    chest_raccoon: "assets/yh-banner-chest.jpg?v=1",
-    yarprint_robot: "assets/yh-banner-yarprint.jpg?v=1"
+    chest_raccoon: "assets/yh-banner-chest.jpg?v=2",
+    yarprint_robot: "assets/yh-banner-yarprint.jpg?v=2"
   };
 
   var DEFAULT_SLIDES = [

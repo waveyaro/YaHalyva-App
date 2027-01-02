@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -18,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Collections
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -56,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.local.AdminPreferencesRepository
 import com.example.firebase.BannerCarouselRepository
 import com.example.firebase.BannerConfig
 import com.example.firebase.BannerSlide
@@ -71,8 +77,12 @@ fun AdminBannerCarouselCard(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val adminPrefs = remember(context) { AdminPreferencesRepository(context.applicationContext) }
+
     var loading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var pendingUploadIndex by remember { mutableStateOf<Int?>(null) }
+    var uploadingIndex by remember { mutableStateOf<Int?>(null) }
 
     var autoPlay by remember { mutableStateOf(true) }
     var heroEnabled by remember { mutableStateOf(true) }
@@ -81,6 +91,35 @@ fun AdminBannerCarouselCard(
     var secondsText by remember { mutableStateOf("7") }
     var feedPosText by remember { mutableStateOf("2") }
     var slides by remember { mutableStateOf(BannerCarouselRepository.DEFAULT_SLIDES) }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val targetIdx = pendingUploadIndex
+        pendingUploadIndex = null
+        if (uri == null || targetIdx == null || targetIdx !in slides.indices) return@rememberLauncherForActivityResult
+        scope.launch {
+            val token = adminPrefs.getGitHubToken()
+            if (token.isBlank()) {
+                onShowMessage("Спершу додайте GitHub Token у налаштуваннях адміна або вставте https:// посилання")
+                return@launch
+            }
+            uploadingIndex = targetIdx
+            BannerCarouselRepository.uploadBannerImageToGitHub(context, uri, token)
+                .onSuccess { uploadedUrl ->
+                    if (targetIdx in slides.indices) {
+                        slides = slides.toMutableList().also {
+                            it[targetIdx] = it[targetIdx].copy(imageUrl = uploadedUrl)
+                        }
+                    }
+                    onShowMessage("Картинку завантажено! Натисніть «Зберегти карусель»")
+                }
+                .onFailure { err ->
+                    onShowMessage(err.message ?: "Не вдалося завантажити картинку")
+                }
+            uploadingIndex = null
+        }
+    }
 
     fun applyConfig(cfg: BannerConfig) {
         autoPlay = cfg.autoPlay
@@ -131,6 +170,18 @@ fun AdminBannerCarouselCard(
             }
 
             if (loading) Text("Завантаження…", style = MaterialTheme.typography.bodySmall)
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Як додати картинку: вставте https:// посилання або натисніть «З телефону» (стиснеться до 1280px і завантажиться в GitHub docs/assets/ через ваш GitHub Token).",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
 
             BannerSwitchRow("Автозміна слайдів", autoPlay) { autoPlay = it }
             BannerSwitchRow("Головний банер під пошуком", heroEnabled) { heroEnabled = it }
@@ -276,6 +327,37 @@ fun AdminBannerCarouselCard(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                             modifier = Modifier.fillMaxWidth()
                         )
+                        val isUploadingThis = uploadingIndex == idx
+                        OutlinedButton(
+                            onClick = {
+                                pendingUploadIndex = idx
+                                imagePickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            enabled = uploadingIndex == null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("admin_banner_upload_btn_$idx")
+                        ) {
+                            if (isUploadingThis) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Завантаження…")
+                            } else {
+                                Icon(
+                                    Icons.Rounded.AddPhotoAlternate,
+                                    contentDescription = "Вибрати картинку з телефону",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("З телефону (галерея)")
+                            }
+                        }
 
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),

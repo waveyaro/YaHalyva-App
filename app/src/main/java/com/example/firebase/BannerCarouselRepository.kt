@@ -1,7 +1,14 @@
 package com.example.firebase
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.net.Uri
+import android.util.Base64
 import androidx.annotation.Keep
+import com.example.BuildConfig
 import com.example.R
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -18,8 +25,13 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 data class BannerSlide(
     val id: String = "",
@@ -280,6 +292,109 @@ object BannerCarouselRepository {
             if (isSafe(desiredRow - offset)) return desiredRow - offset
         }
         return (0 until rowCount).firstOrNull { it !in adRowIndices } ?: -1
+    }
+
+    suspend fun uploadBannerImageToGitHub(
+        context: Context,
+        uri: Uri,
+        githubToken: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val cleanToken = githubToken.trim()
+        if (cleanToken.isEmpty()) {
+            return@withContext Result.failure(IllegalStateException("NO_TOKEN"))
+        }
+        var conn: HttpURLConnection? = null
+        try {
+            val jpegBytes = decodeAndResizeToJpeg(context.applicationContext, uri)
+            val contentB64 = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+            val fileName = "yh-upload-${System.currentTimeMillis()}.jpg"
+            val path = "docs/assets/$fileName"
+            val endpoint = "https://api.github.com/repos/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/contents/$path"
+            val body = JSONObject().apply {
+                put("message", "chore(banners): upload $fileName from Android admin")
+                put("content", contentB64)
+                put("branch", BuildConfig.GITHUB_BRANCH)
+            }.toString()
+
+            conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 25_000
+                requestMethod = "PUT"
+                doOutput = true
+                useCaches = false
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Authorization", "Bearer $cleanToken")
+                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("User-Agent", "YaHalyava-Android/${BuildConfig.VERSION_NAME}")
+            }
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                runCatching { conn.inputStream?.close() }
+                val rawUrl = "https://raw.githubusercontent.com/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/${BuildConfig.GITHUB_BRANCH}/$path"
+                Result.success(rawUrl)
+            } else {
+                runCatching { conn.errorStream?.close() }
+                val msg = if (code == 401 || code == 403) {
+                    "GitHub відхилив токен (HTTP $code). Перевірте дозвіл Contents: Read and write."
+                } else {
+                    "Помилка завантаження в GitHub (HTTP $code)"
+                }
+                Result.failure(IllegalStateException(msg))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            runCatching { conn?.disconnect() }
+        }
+    }
+
+    private fun decodeAndResizeToJpeg(context: Context, uri: Uri): ByteArray {
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        } ?: throw IllegalStateException("Не вдалося прочитати вибраний файл")
+
+        val maxW = 1280
+        var sample = 1
+        val rawW = bounds.outWidth
+        if (rawW > 0) {
+            while ((rawW / sample) > maxW * 2) {
+                sample *= 2
+            }
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        val decoded = resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, opts)
+        } ?: throw IllegalStateException("Не вдалося відкрити картинку")
+
+        var scaled: Bitmap = decoded
+        var flattened: Bitmap? = null
+        try {
+            if (decoded.width > maxW) {
+                val targetH = max(1, (decoded.height * (maxW.toFloat() / decoded.width)).roundToInt())
+                scaled = Bitmap.createScaledBitmap(decoded, maxW, targetH, true)
+            }
+            val rgb = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
+            flattened = rgb
+            val canvas = Canvas(rgb)
+            canvas.drawColor(Color.parseColor("#0E2036"))
+            canvas.drawBitmap(scaled, 0f, 0f, null)
+
+            val out = ByteArrayOutputStream()
+            rgb.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            val bytes = out.toByteArray()
+            if (bytes.isEmpty()) throw IllegalStateException("Порожнє зображення після стиснення")
+            return bytes
+        } finally {
+            runCatching { flattened?.recycle() }
+            if (scaled !== decoded) runCatching { scaled.recycle() }
+            runCatching { decoded.recycle() }
+        }
     }
 
     fun safeHttpsImageUrl(raw: String): String {

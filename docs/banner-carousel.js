@@ -441,7 +441,95 @@
     return cfg;
   }
 
-  function renderAdminBanners(container) {
+  function getAdminGitHubToken(ui) {
+    try {
+      if (ui && typeof ui.getGitHubToken === "function") {
+        var mem = String(ui.getGitHubToken() || "").trim();
+        if (mem) return mem;
+      }
+      return String(localStorage.getItem("yahalyava_gh_token") || "").trim();
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function resizeImageToJpegBase64(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//i.test(file.type || "")) {
+        reject(new Error("Оберіть файл зображення (JPG, PNG, WebP)."));
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        reject(new Error("Файл завеликий (макс. 15 МБ)."));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("Не вдалося прочитати файл.")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("Не вдалося відкрити картинку.")); };
+        img.onload = function () {
+          var maxW = 1280;
+          var w = img.naturalWidth || img.width || 1280;
+          var h = img.naturalHeight || img.height || 720;
+          if (w > maxW) {
+            h = Math.max(1, Math.round(h * (maxW / w)));
+            w = maxW;
+          }
+          var canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          var ctx2d = canvas.getContext("2d");
+          ctx2d.fillStyle = "#0E2036";
+          ctx2d.fillRect(0, 0, w, h);
+          ctx2d.drawImage(img, 0, 0, w, h);
+          var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          var comma = dataUrl.indexOf(",");
+          resolve(comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadBannerImageToGitHub(file, token) {
+    var st = window.YaHalyavaStore || {};
+    var owner = st.GITHUB_OWNER || "waveyaro";
+    var repo = st.GITHUB_REPO || "YaHalyva-App";
+    var branch = st.GITHUB_BRANCH || "main";
+    var cleanToken = String(token || "").trim();
+    if (!cleanToken) {
+      throw new Error("NO_TOKEN");
+    }
+    var base64Content = await resizeImageToJpegBase64(file);
+    var fileName = "yh-upload-" + Date.now() + ".jpg";
+    var path = "docs/assets/" + fileName;
+    var endpoint = "https://api.github.com/repos/" + owner + "/" + repo + "/contents/" + path;
+    var res = await fetch(endpoint, {
+      method: "PUT",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: "Bearer " + cleanToken,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: "chore(banners): upload " + fileName + " from Web admin",
+        content: base64Content,
+        branch: branch
+      })
+    });
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("GitHub відхилив токен (HTTP " + res.status + "). Перевірте дозвіл Contents: Read and write.");
+      }
+      throw new Error("Помилка завантаження в GitHub (HTTP " + res.status + ").");
+    }
+    return "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + branch + "/" + path;
+  }
+
+  function renderAdminBanners(container, ctx, ui) {
     var cu = CU();
     if (!cu || !cu.isAdminSignedIn()) {
       container.innerHTML =
@@ -459,6 +547,9 @@
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
       '<strong>Карусель банерів (головний + слот у стрічці)</strong>' +
       '<button type="button" class="secondary-btn" id="banAddSlideBtn">+ Додати банер</button>' +
+      '</div>' +
+      '<div class="info-note" style="margin:0 0 8px;padding:8px 10px;font-size:0.82em;line-height:1.45;">' +
+      '<strong>Як додати свою картинку:</strong> 1) вставте пряме <b>https://</b> посилання в поле слайда, <em>або</em> 2) натисніть <b>«З ПК / телефону»</b> — картинка автоматично стиснеться до 1280px, завантажиться у GitHub (<code>docs/assets/</code>) і посилання підставиться само (потрібен токен у розділі <b>Синхронізація</b>). Потім натисніть <b>«Зберегти карусель»</b>.' +
       '</div>' +
       '<div id="banAdmErr" class="empty-inline-hint" style="display:none;border-color:rgba(255,87,34,0.6);margin-bottom:8px;"></div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:12px;margin:6px 0;">' +
@@ -478,6 +569,13 @@
       '</div></div>';
 
     var slidesBox = container.querySelector("#banSlidesBox");
+    var errBox = container.querySelector("#banAdmErr");
+
+    function showBannerErr(msg) {
+      if (!errBox) return;
+      errBox.textContent = msg;
+      errBox.style.display = "block";
+    }
 
     function renderSlidesEditor() {
       slidesBox.innerHTML = draftSlides.map(function (s, idx) {
@@ -497,7 +595,7 @@
 
         return '<div class="yh-ban-slide-row">' +
           '<div class="yh-ban-slide-top">' +
-          '<img class="yh-ban-thumb" src="' + esc(thumb) + '" alt="" />' +
+          '<img class="yh-ban-thumb" data-bs-thumb="' + idx + '" src="' + esc(thumb) + '" alt="" />' +
           '<div style="display:flex;flex-direction:column;gap:4px;">' +
           '<label style="font-weight:700;font-size:0.86em;"><input type="checkbox" data-bs-en="' + idx + '" ' + (s.enabled ? "checked" : "") + ' /> Слайд #' + (idx + 1) + ' активний</label>' +
           '<div style="display:flex;gap:10px;font-size:0.8em;">' +
@@ -512,8 +610,15 @@
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;">' +
           '<input type="text" class="admin-inline-input" data-bs-title="' + idx + '" placeholder="Назва слайда" value="' + esc(s.title) + '" />' +
           '<select class="admin-inline-input" data-bs-act="' + idx + '">' + opts + '</select>' +
-          '<input type="url" class="admin-inline-input" data-bs-img="' + idx + '" placeholder="https:// посилання на нову картинку" value="' + esc(s.imageUrl) + '" />' +
-          '<input type="url" class="admin-inline-input" data-bs-url="' + idx + '" placeholder="https:// посилання при кліку" value="' + esc(s.targetUrl) + '" />' +
+          '<div style="display:flex;gap:6px;align-items:center;grid-column:1 / -1;flex-wrap:wrap;">' +
+          '<input type="url" class="admin-inline-input" style="flex:1 1 220px;" data-bs-img="' + idx + '" placeholder="https:// посилання на нову картинку" value="' + esc(s.imageUrl) + '" />' +
+          '<label class="secondary-btn" data-bs-uplbl="' + idx + '" style="cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;margin:0;">' +
+          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>' +
+          '<span>З ПК / телефону</span>' +
+          '<input type="file" accept="image/*" data-bs-file="' + idx + '" style="display:none;" />' +
+          '</label>' +
+          '</div>' +
+          '<input type="url" class="admin-inline-input" style="grid-column:1 / -1;" data-bs-url="' + idx + '" placeholder="https:// посилання при кліку (необов’язково)" value="' + esc(s.targetUrl) + '" />' +
           '</div></div>';
       }).join("");
 
@@ -536,6 +641,37 @@
         el.oninput = function () {
           var i = Number(el.getAttribute("data-bs-img"));
           draftSlides[i].imageUrl = el.value;
+          var thumb = slidesBox.querySelector('[data-bs-thumb="' + i + '"]');
+          if (thumb && /^https:\/\//i.test(el.value.trim())) thumb.src = el.value.trim();
+        };
+      });
+      slidesBox.querySelectorAll("[data-bs-file]").forEach(function (el) {
+        el.onchange = async function () {
+          var i = Number(el.getAttribute("data-bs-file"));
+          var file = el.files && el.files[0];
+          el.value = "";
+          if (!file) return;
+          if (errBox) errBox.style.display = "none";
+          var token = getAdminGitHubToken(ui);
+          if (!token) {
+            showBannerErr("Щоб завантажувати файли з ПК/телефону, спершу вставте GitHub Token (Contents: Read and write) у розділі «Синхронізація». Або просто вставте готове https:// посилання.");
+            return;
+          }
+          var lbl = slidesBox.querySelector('[data-bs-uplbl="' + i + '"] span');
+          if (lbl) lbl.textContent = "Завантаження…";
+          try {
+            var uploadedUrl = await uploadBannerImageToGitHub(file, token);
+            draftSlides[i].imageUrl = uploadedUrl;
+            var imgInput = slidesBox.querySelector('[data-bs-img="' + i + '"]');
+            if (imgInput) imgInput.value = uploadedUrl;
+            var thumb = slidesBox.querySelector('[data-bs-thumb="' + i + '"]');
+            if (thumb) thumb.src = uploadedUrl;
+            toast("Картинку завантажено! Натисніть «Зберегти карусель».");
+          } catch (e) {
+            showBannerErr((e && e.message) ? e.message : "Не вдалося завантажити картинку.");
+          } finally {
+            if (lbl) lbl.textContent = "З ПК / телефону";
+          }
         };
       });
       slidesBox.querySelectorAll("[data-bs-url]").forEach(function (el) {
@@ -589,7 +725,6 @@
     };
 
     var saveBtn = container.querySelector("#banSaveBtn");
-    var errBox = container.querySelector("#banAdmErr");
     saveBtn.onclick = async function () {
       errBox.style.display = "none";
       var cleanSlides = draftSlides.map(function (s, i) {
@@ -607,8 +742,7 @@
       }).filter(function (s) { return !!(s.imageKey || s.imageUrl); });
 
       if (!cleanSlides.length) {
-        errBox.textContent = "Додайте хоча б 1 слайд із вбудованою картинкою або https:// посиланням.";
-        errBox.style.display = "block";
+        showBannerErr("Додайте хоча б 1 слайд із вбудованою картинкою або https:// посиланням.");
         return;
       }
 
@@ -626,8 +760,7 @@
         });
         toast("Карусель банерів збережено та оновлено!");
       } catch (e) {
-        errBox.textContent = "Помилка збереження: " + (e && e.message ? e.message : String(e));
-        errBox.style.display = "block";
+        showBannerErr("Помилка збереження: " + (e && e.message ? e.message : String(e)));
       } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = "Зберегти карусель";
